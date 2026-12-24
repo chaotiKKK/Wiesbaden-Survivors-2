@@ -1,4 +1,5 @@
 #include "WS2WaveDirector.h"
+#include "WS2ProofCompat.h"
 
 #include "Engine/World.h"
 #include "Misc/Crc.h"
@@ -227,8 +228,8 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 
 	UE_LOG(LogWS2Wave, Display, TEXT("Arena %s: %d boss(es), %d waves%s%s%s"),
 		*ArenaId, BossDefIndices.Num(), MaxWaves,
-		bShortRun ? TEXT(", short proof") : TEXT(", full run"),
-		bAllTypes ? TEXT(", roster proof") : TEXT(""),
+		bShortRun ? WS2_PROOF_TEXT(TEXT(", short proof"), TEXT("")) : TEXT(", full run"),
+		bAllTypes ? WS2_PROOF_TEXT(TEXT(", roster proof"), TEXT("")) : TEXT(""),
 		bSpawnBoss ? TEXT("") : TEXT(", bosses off"));
 
 	if (Resume)
@@ -260,7 +261,7 @@ void UWS2WaveDirector::SpawnRoster()
 	if (GameMode) GameMode->SetFrameTag(TEXT("roster"));
 	const FVector2D PlayerPos = GameMode->GetPlayerPawn() ? GameMode->GetPlayerPawn()->GetArenaPos() : Arena->GetCenter();
 	const int32 Spawned = Crowd->SpawnRoster(PlayerPos, 360.f);
-	UE_LOG(LogWS2Wave, Display, TEXT("ROSTER proof spawned %d enemy types (arena=%s)"),
+	UE_LOG(LogWS2Wave, Display, WS2_PROOF_TEXT(TEXT("ROSTER proof spawned %d enemy types (arena=%s)"), TEXT("%d%s")),
 		Spawned, *Arena->GetDef().Id);
 }
 
@@ -287,7 +288,7 @@ void UWS2WaveDirector::PreviewWave(int32 InWave, WS2ArenaEvents::EWaveEvent& Out
 	static const bool bStageOneProof = []()
 	{
 		FString ProofMode;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2proof="), ProofMode)
+		return WS2_PROOF_VALUE("ws2proof=", ProofMode)
 			&& ProofMode.Equals(TEXT("stageone"), ESearchCase::IgnoreCase);
 	}();
 	const bool bEventsAllowed = !bAllTypes && !bOutBossWave && ArenaEventsOverride != 0
@@ -395,7 +396,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	static const bool bStageOneProof = []()
 	{
 		FString ProofMode;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2proof="), ProofMode)
+		return WS2_PROOF_VALUE("ws2proof=", ProofMode)
 			&& ProofMode.Equals(TEXT("stageone"), ESearchCase::IgnoreCase);
 	}();
 	const bool bEventsAllowed = !bAllTypes && !bBossWave && ArenaEventsOverride != 0
@@ -796,10 +797,12 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		// Timed waves close at the horn and remove remaining enemies.
 		bActive = false;
 		ClearSpawnBeat(TEXT("wave_end"));
+#if !UE_BUILD_SHIPPING
 		if (bTraceWaveApproach && bUseCadence)
 		{
 			Crowd->FinishWaveApproachAtHorn(Wave);
 		}
+#endif
 		TraceWaveLeftovers(TEXT("wave_end"));
 		TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("timer"));
 		Crowd->ClearCompletedWave();
@@ -827,13 +830,13 @@ bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
 	static const int32 TargetWave = []
 	{
 		int32 RequestedWave = 0;
-		FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadenceproof="), RequestedWave);
+		WS2_PROOF_VALUE("ws2wavecadenceproof=", RequestedWave);
 		return RequestedWave;
 	}();
 	static const int32 CoopProofPlayers = []
 	{
 		int32 Requested = 0;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), Requested) && Requested > 0)
+		if (WS2_PROOF_VALUE("ws2wavecadencecoopproof=", Requested) && Requested > 0)
 		{
 			return Requested > 1 ? Requested : 2;
 		}
@@ -1170,10 +1173,12 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			WS2PackageTrace::Write(Approach);
 			UE_LOG(LogWS2Wave, Display, TEXT("%s"), *Approach);
 		}
+#if !UE_BUILD_SHIPPING
 		if (Entry.ApproachLimit > 0.0)
 		{
 			Crowd.TrackWaveApproachRelease(Wave, SpawnBeatIndex, Entry.Serial, EnemySlot, Def.Id);
 		}
+#endif
 		if (bTraceCadence)
 		{
 			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);

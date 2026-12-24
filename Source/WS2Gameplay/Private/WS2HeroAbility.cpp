@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2ProofCompat.h"
 #include "WS2AbilityTuning.h"
 #include "WS2EvadeFeel.h"
 #include "WS2StageOneFeel.h"
@@ -850,7 +851,7 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 			TickHeroAbility(GameMode);
 			const bool bThreePressureTicks = bWaitsForPressure && AfterFirst < TargetDef.Hp
 				&& AfterSecond < AfterFirst && AfterThird < AfterSecond && FMath::IsNearlyEqual(EnemyHp(Front), AfterThird);
-			Report(FString::Printf(TEXT("ABILITY WATER PROOF frontLoss=%.2f rearLoss=%.2f firstLoss=%.2f secondLoss=%.2f thirdLoss=%.2f timedPressure=%d projectiles=%d"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY WATER PROOF frontLoss=%.2f rearLoss=%.2f firstLoss=%.2f secondLoss=%.2f thirdLoss=%.2f timedPressure=%d projectiles=%d"), TEXT("%.2f%.2f%.2f%.2f%.2f%d%d")),
 				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back), TargetDef.Hp - AfterFirst,
 				AfterFirst - AfterSecond, AfterSecond - AfterThird, bThreePressureTicks ? 1 : 0,
 				Crowd->GetProjectileFires() - ShotsBeforeAbility));
@@ -860,7 +861,7 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 			const float FrontBefore = EnemyHp(Front);
 			const float BackBefore = EnemyHp(Back);
 			Crowd->DamageArea(Start, 300.f, 20.f, false, FString(), 0.f, 0.f, 0.f, 0.f);
-			Report(FString::Printf(TEXT("ABILITY MARK PROOF frontLoss=%.2f rearLoss=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY MARK PROOF frontLoss=%.2f rearLoss=%.2f"), TEXT("%.2f%.2f")),
 				FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
 		}
 		else if (Power == EHeroPower::Dash)
@@ -870,23 +871,23 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 			const float ProtectedLoss = HpBefore - Hp;
 			AbilityProtectionUntil = 0.f;
 			ApplyContactDamage(18.f);
-			Report(FString::Printf(TEXT("ABILITY DASH PROOF moved=%.1f protectedLoss=%.2f normalLoss=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY DASH PROOF moved=%.1f protectedLoss=%.2f normalLoss=%.2f"), TEXT("%.1f%.2f%.2f")),
 				FVector2D::Distance(Start, GetArenaPos()), ProtectedLoss, HpBefore - Hp));
 		}
 		else if (Power == EHeroPower::Heal)
 		{
-			Report(FString::Printf(TEXT("ABILITY HEAL PROOF gain=%.2f armor=%.2f poisonProtected=%d"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY HEAL PROOF gain=%.2f armor=%.2f poisonProtected=%d"), TEXT("%.2f%.2f%d")),
 				Hp - MaxHp * 0.45f, AbilityArmorBonus, IsProtectedFromPoison() ? 1 : 0));
 		}
 		else if (Power == EHeroPower::Speech)
 		{
-			Report(FString::Printf(TEXT("ABILITY SPEECH PROOF frontLoss=%.2f rearLoss=%.2f text=%s cueSeconds=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY SPEECH PROOF frontLoss=%.2f rearLoss=%.2f text=%s cueSeconds=%.2f"), TEXT("%.2f%.2f%s%.2f")),
 				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back), *HeroAbilityCue.Text,
 				HeroAbilityCue.EndTime - HeroAbilityCue.StartTime));
 		}
 		else if (Power == EHeroPower::Wisdom)
 		{
-			Report(FString::Printf(TEXT("ABILITY WISDOM PROOF heal=%.2f armor=%.2f attack=%.2f frontLoss=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY WISDOM PROOF heal=%.2f armor=%.2f attack=%.2f frontLoss=%.2f"), TEXT("%.2f%.2f%.2f%.2f")),
 				Hp - MaxHp * 0.45f, AbilityArmorBonus, AbilityAttackBonus, TargetDef.Hp - EnemyHp(Front)));
 		}
 		else if (Power == EHeroPower::Bullseye)
@@ -898,19 +899,19 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 			const float EarlyLoss = FrontBefore - EnemyHp(Front) + BackBefore - EnemyHp(Back);
 			AbilityEmitterNext = HeroAbilityNow();
 			TickHeroAbility(GameMode);
-			Report(FString::Printf(TEXT("ABILITY BULLSEYE PROOF darts=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY BULLSEYE PROOF darts=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"), TEXT("%d%.2f%.2f%.2f")),
 				Crowd->GetProjectileHits() - HitsBefore, EarlyLoss, FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
 		}
 		else if (Power == EHeroPower::Emergency)
 		{
 			HeroAbilityReadyAt = 0.f;
 			const bool bAfterCooldownSameWave = TryHeroAbility(GameMode, true);
-			Report(FString::Printf(TEXT("ABILITY EMERGENCY PROOF hpFraction=%.3f secondSameWave=%d"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY EMERGENCY PROOF hpFraction=%.3f secondSameWave=%d"), TEXT("%.3f%d")),
 				Hp / MaxHp, bAfterCooldownSameWave ? 1 : 0));
 		}
 		else if (Power == EHeroPower::Fortune || Power == EHeroPower::Kiosk)
 		{
-			Report(FString::Printf(TEXT("ABILITY DROP PROOF id=%s pickups=%d"), *Hero.Ability.Id, Crowd->GetPickupCount()));
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY DROP PROOF id=%s pickups=%d"), TEXT("%s%d")), *Hero.Ability.Id, Crowd->GetPickupCount()));
 		}
 		else if (Power == EHeroPower::Turret || Power == EHeroPower::Blast)
 		{
@@ -921,7 +922,7 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 			const float EarlyLoss = FrontBefore - EnemyHp(Front) + BackBefore - EnemyHp(Back);
 			AbilityEmitterNext = HeroAbilityNow();
 			TickHeroAbility(GameMode);
-			Report(FString::Printf(TEXT("ABILITY EMITTER PROOF id=%s shots=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"),
+			Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY EMITTER PROOF id=%s shots=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"), TEXT("%s%d%.2f%.2f%.2f")),
 				*Hero.Ability.Id, Crowd->GetProjectileFires() - ShotsBefore, EarlyLoss,
 				FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
 		}
@@ -939,7 +940,7 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 		ApplyStat(TEXT("abilityRank"), 1.f);
 		ApplyStat(TEXT("abilityCdMod"), 12.f);
 		TryHeroAbility(GameMode, false);
-		Report(FString::Printf(TEXT("ABILITY UPGRADE PROOF rank=%d base=%.2f boosted=%.2f cdBefore=%.3f cdAfter=%.3f"),
+		Report(FString::Printf(WS2_PROOF_TEXT(TEXT("ABILITY UPGRADE PROOF rank=%d base=%.2f boosted=%.2f cdBefore=%.3f cdAfter=%.3f"), TEXT("%d%.2f%.2f%.3f%.3f")),
 			GetHeroAbilityHud().Rank, BaseBonus, GetAttackSpeedPct() - AttackSpeedPct, BeforeCd, HeroAbilityCooldownLength));
 	}
 

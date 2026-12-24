@@ -1,4 +1,5 @@
 #include "WS2InterfaceStyle.h"
+#include "WS2ProofCompat.h"
 
 #include "CoreMinimal.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -22,10 +23,25 @@ namespace
 	constexpr TCHAR ReduceFlashKey[] = TEXT("ReduceFlash");
 	constexpr TCHAR InterfaceScaleKey[] = TEXT("InterfaceScalePercent");
 	constexpr TCHAR OnboardingHiddenKey[] = TEXT("OnboardingHidden");
+	constexpr TCHAR HudProfileKey[] = TEXT("HudProfile");
 
 	int32 ClampInterfaceScale(int32 Percent)
 	{
 		return FMath::Clamp(Percent, 80, 140);
+	}
+
+	int32& HudProfilePreference()
+	{
+		static int32 Profile = []
+		{
+			int32 Saved = 0;
+			if (GConfig)
+			{
+				GConfig->GetInt(InterfaceSection, HudProfileKey, Saved, GGameUserSettingsIni);
+			}
+			return FMath::Clamp(Saved, 0, 2);
+		}();
+		return Profile;
 	}
 
 #if !UE_BUILD_SHIPPING
@@ -34,10 +50,10 @@ namespace
 		static const TOptional<int32> Proof = []() -> TOptional<int32>
 		{
 			int32 Value = 0;
-			if (FParse::Value(FCommandLine::Get(), TEXT("ws2textpercentproof="), Value))
+			if (WS2_PROOF_VALUE("ws2textpercentproof=", Value))
 			{
 				const int32 Clamped = FMath::Clamp(Value, 90, 135);
-				UE_LOG(LogTemp, Display, TEXT("WS2 TEXT PERCENT PROOF requested=%d applied=%d (not saved)"), Value, Clamped);
+				UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 TEXT PERCENT PROOF requested=%d applied=%d (not saved)"), TEXT("%d%d")), Value, Clamped);
 				return Clamped;
 			}
 			return TOptional<int32>();
@@ -366,9 +382,9 @@ bool WS2InterfaceStyle::LowVisionEnabled()
 #if !UE_BUILD_SHIPPING
 	static const bool bProof = []()
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("ws2lowvisionproof")))
+		if (WS2_PROOF_FLAG("ws2lowvisionproof"))
 		{
-			UE_LOG(LogTemp, Display, TEXT("WS2 LOW VISION PROOF active=1 (not saved)"));
+			UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 LOW VISION PROOF active=1 (not saved)"), TEXT("")));
 			return true;
 		}
 		return false;
@@ -397,9 +413,9 @@ bool WS2InterfaceStyle::HighContrastEnabled()
 #if !UE_BUILD_SHIPPING
 	static const bool bProof = []()
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("ws2highcontrastproof")))
+		if (WS2_PROOF_FLAG("ws2highcontrastproof"))
 		{
-			UE_LOG(LogTemp, Display, TEXT("WS2 HIGH CONTRAST PROOF active=1 (not saved)"));
+			UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 HIGH CONTRAST PROOF active=1 (not saved)"), TEXT("")));
 			return true;
 		}
 		return false;
@@ -436,6 +452,7 @@ void WS2InterfaceStyle::ResetPreferences()
 	ReduceFlashPreference() = false;
 	InterfaceScalePreference() = 100;
 	OnboardingHiddenPreference() = false;
+	HudProfilePreference() = 0;
 	if (GConfig)
 	{
 		GConfig->SetInt(InterfaceSection, TextScaleKey, 100, GGameUserSettingsIni);
@@ -444,6 +461,7 @@ void WS2InterfaceStyle::ResetPreferences()
 		GConfig->SetBool(InterfaceSection, ReduceFlashKey, false, GGameUserSettingsIni);
 		GConfig->SetInt(InterfaceSection, InterfaceScaleKey, 100, GGameUserSettingsIni);
 		GConfig->SetBool(InterfaceSection, OnboardingHiddenKey, false, GGameUserSettingsIni);
+		GConfig->SetInt(InterfaceSection, HudProfileKey, 0, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }
@@ -453,9 +471,9 @@ bool WS2InterfaceStyle::ReduceFlashEnabled()
 #if !UE_BUILD_SHIPPING
 	static const bool bProof = []()
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("ws2reduceflashproof")))
+		if (WS2_PROOF_FLAG("ws2reduceflashproof"))
 		{
-			UE_LOG(LogTemp, Display, TEXT("WS2 REDUCE FLASH PROOF active=1 (not saved)"));
+			UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 REDUCE FLASH PROOF active=1 (not saved)"), TEXT("")));
 			return true;
 		}
 		return false;
@@ -493,7 +511,7 @@ int32 WS2InterfaceStyle::InterfaceScalePercent()
 		if (FParse::Value(FCommandLine::Get(), TEXT("ws2interfacescale="), Value))
 		{
 			const int32 Clamped = ClampInterfaceScale(Value);
-			UE_LOG(LogTemp, Display, TEXT("WS2 INTERFACE SCALE PROOF requested=%d applied=%d (not saved)"), Value, Clamped);
+			UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 INTERFACE SCALE PROOF requested=%d applied=%d (not saved)"), TEXT("%d%d")), Value, Clamped);
 			return Clamped;
 		}
 		return TOptional<int32>();
@@ -554,6 +572,63 @@ void WS2InterfaceStyle::SetOnboardingHidden(bool bHidden)
 float WS2InterfaceStyle::FlashAlpha(float BaseAlpha)
 {
 	return FMath::Clamp(BaseAlpha * FlashScale(), 0.f, 1.f);
+}
+
+WS2InterfaceStyle::EWS2HudProfile WS2InterfaceStyle::HudProfile()
+{
+	return static_cast<EWS2HudProfile>(FMath::Clamp(HudProfilePreference(), 0, 2));
+}
+
+void WS2InterfaceStyle::SetHudProfile(EWS2HudProfile Profile)
+{
+	const int32 Value = FMath::Clamp(static_cast<int32>(Profile), 0, 2);
+	if (HudProfilePreference() == Value)
+	{
+		return;
+	}
+	HudProfilePreference() = Value;
+	if (GConfig)
+	{
+		GConfig->SetInt(InterfaceSection, HudProfileKey, Value, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+WS2InterfaceStyle::EWS2HudProfile WS2InterfaceStyle::CycleHudProfile()
+{
+	const int32 Next = (static_cast<int32>(HudProfile()) + 1) % 3;
+	SetHudProfile(static_cast<EWS2HudProfile>(Next));
+	return HudProfile();
+}
+
+const TCHAR* WS2InterfaceStyle::HudProfileLabel()
+{
+	switch (HudProfile())
+	{
+	case EWS2HudProfile::Compact: return TEXT("KOMPAKT");
+	case EWS2HudProfile::Minimal: return TEXT("MINIMAL");
+	default: return TEXT("VOLL");
+	}
+}
+
+bool WS2InterfaceStyle::HudProfileShowsFpsLine()
+{
+	return HudProfile() == EWS2HudProfile::Full;
+}
+
+bool WS2InterfaceStyle::HudProfileShowsTips()
+{
+	return HudProfile() == EWS2HudProfile::Full;
+}
+
+bool WS2InterfaceStyle::HudProfileShowsBuildBar()
+{
+	return HudProfile() != EWS2HudProfile::Minimal;
+}
+
+bool WS2InterfaceStyle::HudProfileShowsWavePreviewDuringWave()
+{
+	return HudProfile() == EWS2HudProfile::Full;
 }
 
 void WS2InterfaceStyle::SetTextPercent(int32 Percent)

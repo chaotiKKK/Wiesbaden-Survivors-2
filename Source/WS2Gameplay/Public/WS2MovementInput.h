@@ -38,6 +38,46 @@ private:
 	double ExpiresAt = -1.0;
 };
 
+/**
+ * One local ability press shortly before the cooldown ends. The press fires
+ * once the server-side cooldown is ready, so a key press between two frames or
+ * during the last HUD tick is not lost. An overlay or down state cancels it.
+ */
+struct FWS2AbilityInput
+{
+	static constexpr float BufferSeconds = 0.15f;
+
+	void Press(float CooldownLeft, double LocalTime)
+	{
+		if (CooldownLeft <= BufferSeconds + KINDA_SMALL_NUMBER)
+		{
+			// One slower mobile frame may cross the ready boundary.
+			ExpiresAt = LocalTime + FMath::Max(0.f, CooldownLeft) + 0.10;
+		}
+	}
+
+	bool IsPending() const { return ExpiresAt >= 0.0; }
+	void Reset() { ExpiresAt = -1.0; }
+
+	bool Consume(float CooldownLeft, double LocalTime, bool bCanCast)
+	{
+		if (!IsPending() || !bCanCast || LocalTime > ExpiresAt)
+		{
+			Reset();
+			return false;
+		}
+		if (CooldownLeft > KINDA_SMALL_NUMBER)
+		{
+			return false;
+		}
+		Reset();
+		return true;
+	}
+
+private:
+	double ExpiresAt = -1.0;
+};
+
 /** Send steering edges immediately, independently of the rendering frame rate. */
 struct FWS2MoveCadence
 {

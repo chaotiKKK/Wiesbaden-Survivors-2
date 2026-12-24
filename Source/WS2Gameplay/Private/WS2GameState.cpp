@@ -1,4 +1,5 @@
 #include "WS2GameState.h"
+#include "WS2ProofCompat.h"
 
 #include "Net/UnrealNetwork.h"
 #include "WS2Audio.h"
@@ -656,7 +657,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	static const FString HudStressMode = []()
 	{
 		FString Value;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2hudstressproof="), Value))
+		if (WS2_PROOF_VALUE("ws2hudstressproof=", Value))
 		{
 			return Value;
 		}

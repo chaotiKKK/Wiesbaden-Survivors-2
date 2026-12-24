@@ -22,6 +22,21 @@ bool FWS2MovementInputTest::RunTest(const FString& Parameters)
 	Evade.Press(0.f, 5.0);
 	TestTrue(TEXT("ready button fires on first step"), Evade.Consume(0.f, 5.0, true));
 
+	FWS2AbilityInput Ability;
+	Ability.Press(0.30f, 0.0);
+	TestFalse(TEXT("ability press far before ready is not buffered"), Ability.IsPending());
+	Ability.Press(0.14f, 1.0);
+	TestFalse(TEXT("buffered ability does not fire before cooldown ends"), Ability.Consume(0.02f, 1.05, true));
+	TestTrue(TEXT("buffered ability fires when ready"), Ability.Consume(0.f, 1.15, true));
+	TestFalse(TEXT("one ability press fires once"), Ability.Consume(0.f, 1.16, true));
+	Ability.Press(0.05f, 2.0);
+	TestFalse(TEXT("overlay cancels buffered ability"), Ability.Consume(0.01f, 2.02, false));
+	TestFalse(TEXT("closing overlay cannot resurrect ability press"), Ability.Consume(0.f, 2.03, true));
+	Ability.Press(0.01f, 3.0);
+	TestFalse(TEXT("no stale ability press after long stall"), Ability.Consume(0.f, 4.0, true));
+	Ability.Press(0.f, 5.0);
+	TestTrue(TEXT("ready ability fires on first step"), Ability.Consume(0.f, 5.0, true));
+
 	for (int32 Hz : {30, 60, 120, 144})
 	{
 		FWS2MoveCadence Sender;

@@ -7372,3 +7372,152 @@ unverändert nur für `-r2`/`-r4`.
 - **Veröffentlichung:** Commit, Tag `v1.1.58`, Publish über `Tools/release_all.py`
   und `--verify-only` folgen; danach werden Zeitpunkt, Release-Commit,
   Asset-Anzahl und Publish-Log hier ergänzt.
+
+## Arbeitsstand 24. Dezember 2026 – Releases 1.1.59 bis 1.1.63
+
+### Release 1.1.59 (23. Dezember 2026)
+
+- **Arenen:** Bewegliche Wände und bewegliche Pflanztröge sind aus den Arenen
+  entfernt; `arenas.json` setzt `movingWalls` für alle sieben Arenen auf 0, die
+  Legacy-Zählung in `WS2Arena.cpp` ist ebenfalls 0. Bonuszonen verteilt
+  `FindOpenRimZone` auf acht Randrichtungen mit mehr Abstand.
+- **Gegner:** Optionaler Kontakt-Schatten unter regulären Gegnern
+  (`ws2enemyshadow=1/2`) eingeführt, Standard in 1.1.59 noch 0.
+- **Version:** 1.1.59, Android-Versionscode 76. Details in
+  `Docs/Release/v1.1.59/NOTIZEN.md`.
+
+### Release 1.1.60 (23. Dezember 2026)
+
+- **Performance/Übersicht:** `DefaultAliveCap` von 320 auf 224 gesenkt; Welle 20
+  behält ihren größeren Cap (1024, Wellenplan 905 Einträge).
+- **Balance:** Waffenschaden um rund 30 Prozent erhöht; Guard-Band für T4 auf
+  420,0 angehoben. Details in `Docs/Release/v1.1.60/NOTIZEN.md`.
+- **Version:** 1.1.60, Android-Versionscode 77.
+
+### Release 1.1.61 (23. Dezember 2026)
+
+- **Fusion:** Eine Basiswaffe, die in eine Fusion aufgenommen wurde, ist
+  verbraucht und kann nicht mehr gekauft oder aufgewertet werden
+  (`AlreadyEquipped`). Details in `Docs/Release/v1.1.61/NOTIZEN.md`.
+- **Version:** 1.1.61, Android-Versionscode 78, Tag `v1.1.61`.
+
+### Release 1.1.62 (24. Dezember 2026)
+
+- **Gegner:** Kontakt-Schatten standardmäßig an (`EnemyShadowMode()` startet
+  bei 1, `-ws2enemyshadow=0` schaltet ab, 2 zeichnet breiter); Schatten-Ebene
+  wird in `BeginPlay` registriert, damit der erste Gegner keinen Ruckler
+  erzeugt.
+- **HUD:** `RebuildSynergyHintRows` und `RebuildWeaponRows` vergleichen
+  String-Referenzen statt pro Frame zu kopieren.
+- **Tests:** Nahkampf- und Shop-Erwartungen aus 1.1.60 in
+  `WS2MeleeBalanceTest.cpp`, `WS2ShopRankTest.cpp` und
+  `Tools/test_melee_balance_data.py` nachgezogen; `test_release_147_ux.py`
+  liest die Version dynamisch.
+- **Belege:** 208/208 Automation, 434 Python-Tests OK (2 skipped), lokaler
+  Lauf `RELEASE_ALL_LOCAL_OK`; APK 262.246.415 Bytes, Versionscode 79.
+  Veröffentlicht am 24. Dezember 2026 (01:09:01 CET) als öffentliches
+  Release `v1.1.62` mit neun Assets. Details in
+  `Docs/Release/v1.1.62/NOTIZEN.md`.
+
+### Release 1.1.63 (24. Dezember 2026) – aktueller Stand
+
+- **Auftrag:** Das offene Arbeitspaket als vollständiges Release 1.1.63
+  abschließen: HUD-Profile, Rollenmarker, gepufferte Fähigkeitseingaben,
+  Performance-Arbeit, Proof-Umbau und Android-Texturgrenze konsistent
+  versionieren, vollständig testen, bauen und dokumentieren.
+- **HUD-Profile:** `Source/WS2UI/Public/WS2InterfaceStyle.h` und `.cpp`
+  ergänzen `EWS2HudProfile` (`Full`, `Compact`, `Minimal`), Persistenz in
+  `GGameUserSettingsIni` `[WS2.Interface] HudProfile`, `HudProfileLabel`
+  (VOLL/KOMPAKT/MINIMAL) und Sichtbarkeitshelfer für FPS-Zeile, Tipps,
+  Wellenvorschau und Build-Leiste. Die Option `HUD-Profil · <Label>` in
+  `WS2PlayerController.cpp` schaltet zyklisch; KOMPAKT blendet FPS-Zeile,
+  Tipps und die Vorschau während einer Welle aus, MINIMAL zusätzlich die
+  Build-Leiste. Neuer Test `WS2.HUD.Profile.VisibilityRules`.
+- **Rollenmarker:** `Source/WS2Gameplay/Public/WS2EnemyRoleMarker.h` und
+  `Private/WS2EnemyRoleMarker.cpp` definieren je eigene Bodenformen/Farben
+  und Beschriftungen für Schütze, Spucker, Mörser, Heiler und Beschwörer
+  (Priorität 1 für Off-Screen-Pfeile); `WS2Crowd.cpp` zeichnet sie über
+  `DrawEnemyRoleMarker`. Neuer Test `WS2.Combat.Clarity.EnemyRoleMarkers`.
+- **Fähigkeitseingaben:** `FWS2AbilityInput` in `WS2MovementInput.h` puffert
+  einen Druck bis 0,15 s vor Ablauf der Abklingzeit (plus 0,10 s Nachlauf)
+  und wirkt die Fähigkeit beim Freiwerden einmalig; Verdrahtung in
+  `WS2PlayerController.cpp`, erweiterte Tests in `WS2MovementInputTest.cpp`.
+- **Performance:** Inkrementelle Instanzpuffer (`FWS2InstanceFrameBuffer`,
+  `SubmitDirectInstance`, `TrimFrameInstances`, `FlushHitFeedbackMeshes`,
+  `FlushEnemyDefeatLayers`, `WS2GroundBars::FlushMesh`) in Crowd-, Boss-,
+  Gefahren- und Effektdarstellung; HUD-Textzwischenspeicher und
+  Rebuild-Zähler in `WS2Hud.h/.cpp`; `WS2GameMode.cpp`/`WS2GameState.cpp`
+  kopieren den HUD-Zustand nicht mehr und verwenden Puffer in
+  `BuildHudState` weiter. `WS2StageOneFeelTest.cpp` deckt die memoierte
+  Anzeige ab.
+- **Proof-Umbau:** 26 Proof-Quelldateien nach
+  `Source/WS2Gameplay/Private/Proof/` verschoben; `WS2Gameplay.Build.cs`
+  schließt `Private/Proof` für Shipping aus; `WS2ProofCompat.h` entfernt
+  Proof-Schalter und -Texte aus den Laufzeitdateien. `WS2StageThreeAudio.cpp`
+  kompiliert wieder mit Android-Clang (Iterator-Aufruf statt Schleife mit
+  sofortigem `break`).
+- **Android 1024:** `Config/DefaultDeviceProfiles.ini` (neu) begrenzt 20
+  Texturgruppen im Android-Geräteprofil auf `MaxLODSize=1024`; UI, Pixels2D,
+  8BitData, 16BitData und Bokeh bleiben unverändert. Gemessen: 262.035.439 →
+  229.560.755 Bytes im Vorher-/Nachher-Vergleich; finale APK 229.561.327
+  Bytes (Budget 285.000.000, Luft 55.438.673). Der Boden ist am Telefon
+  etwas weicher.
+- **Version:** `Config/DefaultGame.ini` `ProjectVersion=1.1.63` /
+  `[WS2.ReleaseNotes] Tag=v1.1.63`; `Config/Android/AndroidEngine.ini`
+  `VersionDisplayName=1.1.63` / `StoreVersion=80`; neuer Eintrag `1.1.63` in
+  `WS2WhatsNew.cpp`; `Tools/check_android_arm64_device.py` Standard 1.1.63
+  (80); `Tools/test_check_android_arm64_device.py` und
+  `Docs/Android-ARM64-Abnahme.md` nachgezogen.
+- **Tests:** Python `435 tests OK (skipped=2)`, Exit 0
+  (`Build/python_tests_1163.log`; Skips: Live-QR-Alias ohne
+  `WS2_QR_LIVE_CHECK=1` und LAN-Session-Test ohne älteren paketierten Build).
+  Die wiederholte Suite deckte einen Race in `Tools/ws2_relay.py` auf:
+  `host_registered` und `guest_left` wurden erst nach der UDP-Antwort
+  emittiert. Beide Ereignisse werden jetzt davor emittiert; 20 Wiederholungen
+  der Relay-Tests und die komplette Suite liefen danach grün.
+  UE-Automation `WS2.`: **213/213 Success**, 0 Fehlschläge, Exit 0,
+  `Automation Test Queue Empty 213 tests performed`
+  (`Build/automation_full_1163.log`). `weapon_balance.py --check`:
+  `PASS 48 weapons, 240 tiers`; `check_cpp_balance.py`: `balanced`;
+  `check_wave_balance.py` und `check_progression.py`: Exit 0;
+  `git diff --check`: sauber.
+- **Build/Paket:** Lokaler Lauf `python Tools/release_all.py --version 1.1.63
+  --ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.63
+  --sim-work D:/WS2-Update-Sim-1.1.63 --zen-cache C:/WS2-Android-Zen-1.1.51
+  --stop-after-sim`: Exit 0, `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.63_local.log`). Shipping, Editor und BuildCookRun
+  `PASS` (`RELEASE_BUILD_OK steps=3`), Android-BuildCookRun `PASS`,
+  Windows-Paket 24 Dateien, Download-Budget `DOWNLOAD_SIZE_OK 1.1.63
+  apk_bytes=229561327 budget_bytes=285000000 headroom_bytes=55438673`,
+  Delta 1.1.62 → 1.1.63 `PASS` (6 geändert, 0 entfernt, 100.486.662 Bytes,
+  95,8 MiB), Update-Simulation 1.1.62 → 1.1.63 `PASS` (Download
+  523.372.635 Bytes, 30 Einträge, Neustart ohne neue Anfrage). APK-SHA-256
+  `BFFB7DD3BE881C1DDC18671DB8523CDB0A6B348B5ACB97BB878EC8C36312EED7`,
+  Windows-ZIP-SHA-256
+  `0A4213B273838E039CE2685E5DF75BCD755C3EA784778ADE657715812A24EF86`.
+- **Gerätetest:** Poco F7 Pro (`f030379a`, Android 17/API 37, arm64-v8a),
+  APK per `adb install -r` über 1.1.62 installiert (`Success`;
+  `firstInstallTime` unverändert 2026-12-09 19:53:40, `lastUpdateTime`
+  2026-12-24 05:47:12). `python Tools/check_android_arm64_device.py --serial
+  f030379a --apk C:/WS2-Android-1.1.63/WiesbadenSurvivors2-Android-arm64.apk
+  --observe-seconds 20 --logcat-out Build/android_1.1.63_device/logcat.txt
+  --screenshot-dir Build/android_1.1.63_device/shots --json
+  Build/android_1.1.63_device/report.json`: Exit 0,
+  `ANDROID_ARM64_ACCEPTANCE_OK`; installierte Version 1.1.63 (80),
+  installierter APK-Hash passend, Kaltstart `Status=ok` (574 ms), 21,52 s
+  stabiler Vordergrund, kein `FATAL EXCEPTION`/ANR. Screenshot
+  `Build/android_1.1.63_device/shots/ws2-01.png` zeigt „Was ist neu in
+  1.1.63“ und den Titel „Version 1.1.63“.
+- **Dokumentation:** `Docs/Release/v1.1.63/NOTIZEN.md`,
+  `Docs/Release-1.1.63.md`, README, AGENTS, `Docs/LAN_VALIDATION_RUNBOOK.md`,
+  `Docs/Android-Download-Groesse.md` und `Docs/Android-ARM64-Abnahme.md`
+  beschreiben 1.1.63; die `DIST_ARTIFACTS`-Blöcke führen die 1.1.63-Pakete.
+- **Offene Punkte:** Keine menschliche Testrunde über mehrere Wellen; kein
+  längerer FPS-/Speicher-/Thermik-Lauf (Soak) und keine Sichtprüfung der
+  HUD-Profile und Rollenmarker im laufenden Spiel auf dem Telefon; der
+  In-App-Update-Weg 1.1.62 → 1.1.63 wurde nicht durchgespielt (nur
+  `adb install -r`). Öffentlicher Relay-Server, LAN-Prüfung mit zwei echten
+  Geräten und hörbare Abnahme bleiben offen; Runner `WS2-HP-UE59` ist offline.
+- **Veröffentlichung:** Commit, Tag `v1.1.63` und Draft-first-Publish über
+  `Tools/release_all.py` werden nach der Dokuprüfung ausgeführt; danach
+  werden Zeitpunkt, Release-Commit, Asset-Anzahl und Publish-Log hier ergänzt.

@@ -1,4 +1,5 @@
 #include "WS2PlayerController.h"
+#include "WS2ProofCompat.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Brushes/SlateImageBrush.h"
@@ -96,6 +97,7 @@
 #include "WS2CameraInputProof.h"
 #include "WS2CombatCameraFraming.h"
 #include "WS2CoopSignals.h"
+#include "WS2EnemyRoleMarker.h"
 #include "WS2Crowd.h"
 #include "WS2Dart.h"
 #include "WS2EvadeFeel.h"
@@ -951,6 +953,7 @@ namespace
 	{
 		OutAddress = LocalLanAddress();
 		OutPort = LanGamePort;
+#if !UE_BUILD_SHIPPING
 		if (WS2LanLobbyNetProof::IsRequested())
 		{
 			FString BindAddress;
@@ -962,6 +965,7 @@ namespace
 				OutPort = ProofPort;
 			}
 		}
+#endif
 	}
 	constexpr int32 LanDiscoveryPort = 7779;
 	const TCHAR* LanDiscoveryRequest = TEXT("WS2_DISCOVER_V1");
@@ -2623,7 +2627,7 @@ void AWS2PlayerController::OnRep_MaterialPickupReceipt()
 	static const bool bLootProof = []
 	{
 		int32 Value = 0;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2lootproof="), Value) && Value > 0;
+		return WS2_PROOF_VALUE("ws2lootproof=", Value) && Value > 0;
 	}();
 	if (bLootProof)
 	{
@@ -2720,7 +2724,7 @@ void AWS2PlayerController::BeginPlay()
 	bNetVerify = AWS2GameMode::IsNetVerifyRequested();
 	FString RunOutcomeProofMode;
 	bRunOutcomeProof = IsLocalController() &&
-		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeproof="), RunOutcomeProofMode) && !RunOutcomeProofMode.IsEmpty();
+		WS2_PROOF_VALUE("ws2runoutcomeproof=", RunOutcomeProofMode) && !RunOutcomeProofMode.IsEmpty();
 #if !UE_BUILD_SHIPPING
 	FParse::Value(FCommandLine::Get(), TEXT("ws2coopverdict="), CoopVerdictOverride);
 	CoopVerdictOverride = CoopVerdictOverride.ToLower();
@@ -2753,7 +2757,7 @@ void AWS2PlayerController::BeginPlay()
 	}
 	int32 AbilityNetProof = 0;
 	bNetAbilityProof = bNetVerify && GetNetMode() == NM_Client &&
-		FParse::Value(FCommandLine::Get(), TEXT("ws2abilitynetproof="), AbilityNetProof) && AbilityNetProof > 0;
+		WS2_PROOF_VALUE("ws2abilitynetproof=", AbilityNetProof) && AbilityNetProof > 0;
 	if (bNetAbilityProof)
 	{
 		NetAbilityProofHero = CommandLineHero;
@@ -2825,11 +2829,11 @@ void AWS2PlayerController::BeginPlay()
 		}
 	}
 	int32 ShopProofRequest = 0;
-	bShopProofRequested = IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2shopproof="), ShopProofRequest) && ShopProofRequest > 0;
+	bShopProofRequested = IsLocalController() && WS2_PROOF_VALUE("ws2shopproof=", ShopProofRequest) && ShopProofRequest > 0;
 	int32 NetStatRequest = 0;
 	bNetStatProof = IsLocalController() && !HasAuthority() && bNetVerify &&
-		FParse::Value(FCommandLine::Get(), TEXT("ws2netstatproof="), NetStatRequest) && NetStatRequest > 0;
-	if (bShopProofRequested && FParse::Value(FCommandLine::Get(), TEXT("ws2shopshots="), ShopProofScreenshotName) &&
+		WS2_PROOF_VALUE("ws2netstatproof=", NetStatRequest) && NetStatRequest > 0;
+	if (bShopProofRequested && WS2_PROOF_VALUE("ws2shopshots=", ShopProofScreenshotName) &&
 		!ShopProofScreenshotName.IsEmpty())
 	{
 		if (FPaths::IsRelative(ShopProofScreenshotName))
@@ -2861,7 +2865,7 @@ void AWS2PlayerController::BeginPlay()
 		NetVerifyWindow, GetPawn() ? *GetPawn()->GetName() : TEXT("none")));
 	int32 PauseVerifyRequest = 0;
 	bPauseVerify = FParse::Value(FCommandLine::Get(), TEXT("ws2pausetest="), PauseVerifyRequest) && PauseVerifyRequest > 0;
-	bFocusPauseProof = IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2focuspauseproof"));
+	bFocusPauseProof = IsLocalController() && WS2_PROOF_FLAG("ws2focuspauseproof");
 	if (bFocusPauseProof)
 	{
 		// The proof window is offscreen and has no reliable focus; the proof
@@ -2894,14 +2898,14 @@ void AWS2PlayerController::BeginPlay()
 	const bool bNetworkLobbyArrival = GetNetMode() == NM_ListenServer || GetNetMode() == NM_Client;
 	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bFocusPauseProof || bRunOutcomeProof
 		|| bNetworkLobbyArrival
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lobbyproof"))
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"))
+		|| WS2_PROOF_FLAG("ws2lobbyproof")
+		|| WS2_PROOF_FLAG("ws2lanshotproof")
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
-		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2shoptestsolo="), StartupProof) && StartupProof > 0)
-		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), StartupCoopProof) && StartupCoopProof > 0)
-		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), StartupCoopProof) && StartupCoopProof > 0);
+		|| (WS2_PROOF_VALUE("ws2shoptestsolo=", StartupProof) && StartupProof > 0)
+		|| (WS2_PROOF_VALUE("ws2intermissionlan=", StartupCoopProof) && StartupCoopProof > 0)
+		|| (WS2_PROOF_VALUE("ws2wavecadencecoopproof=", StartupCoopProof) && StartupCoopProof > 0);
 	if (IsLocalController())
 	{
 		if (bShowLobbyDirectly)
@@ -2909,8 +2913,8 @@ void AWS2PlayerController::BeginPlay()
 			ShowMenu();
 		}
 		else if (!GStudioIntroShown && GetNetMode() == NM_Standalone
-			&& !FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof"))
-			&& !FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
+			&& !WS2_PROOF_FLAG("ws2optionsproof")
+			&& !WS2_PROOF_FLAG("ws2controlproof"))
 		{
 			ShowStudioIntro();
 		}
@@ -2919,11 +2923,11 @@ void AWS2PlayerController::BeginPlay()
 			ShowTitleMenu();
 		}
 #if !UE_BUILD_SHIPPING
-		if (FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
+		if (WS2_PROOF_FLAG("ws2optionsproof"))
 		{
 			ShowOptionsMenu();
 		}
-		else if (FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
+		else if (WS2_PROOF_FLAG("ws2controlproof"))
 		{
 			ShowControlsMenu();
 		}
@@ -2938,14 +2942,17 @@ void AWS2PlayerController::BeginPlay()
 	}
 
 	int32 ShopLanProof = 0;
-	FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), ShopLanProof);
+	WS2_PROOF_VALUE("ws2intermissionlan=", ShopLanProof);
 	int32 CadenceLanProof = 0;
-	FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CadenceLanProof);
+	WS2_PROOF_VALUE("ws2wavecadencecoopproof=", CadenceLanProof);
 	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2doveproof"))
+		|| WS2_PROOF_FLAG("ws2doveproof")
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2muzzlelan"))
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"))
-		|| WS2LanLobbyNetProof::IsRequested()) && !GTestLinkStarted)
+		|| WS2_PROOF_FLAG("ws2lanshotproof")
+#if !UE_BUILD_SHIPPING
+		|| WS2LanLobbyNetProof::IsRequested()
+#endif
+		) && !GTestLinkStarted)
 	{
 		int32 TestHost = 0;
 		FString TestJoin;
@@ -2965,7 +2972,7 @@ void AWS2PlayerController::BeginPlay()
 		}
 	}
 	int32 ShopSoloProof = 0;
-	FParse::Value(FCommandLine::Get(), TEXT("ws2shoptestsolo="), ShopSoloProof);
+	WS2_PROOF_VALUE("ws2shoptestsolo=", ShopSoloProof);
 	const bool bOutcomeSoloProof = RunOutcomeProofMode == TEXT("solo") || RunOutcomeProofMode == TEXT("victory");
 	if (IsLocalController() && HasAuthority() && !GTestLinkStarted && (ShopSoloProof > 0 || bOutcomeSoloProof))
 	{
@@ -3105,10 +3112,26 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	}
 
 	EnsureLocalView();
+#if !UE_BUILD_SHIPPING
 	WS2CameraInputProof::Tick(*this, DeltaSeconds);
 	TickReleaseProof();
+#endif
 	ApplyTouchMovement();
 	RefreshHudState();
+	if (IsLocalController() && AbilityInput.IsPending() && GetWorld())
+	{
+		const bool bCanCast = HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown && !HudState->bShopOpen
+			&& HudState->Ability.bAvailable && !HudState->Ability.bPassive
+			&& !bMenuVisible && !PauseWidget.IsValid() && !HasRunOutcome() && !bLanChatOpen;
+		const float CooldownLeft = HudState.IsValid() ? HudState->Ability.CooldownLeft : 1.f;
+		if (AbilityInput.Consume(CooldownLeft, GetWorld()->GetTimeSeconds(), bCanCast))
+		{
+			if (AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
+			{
+				LocalPawn->RequestHeroAbility();
+			}
+		}
+	}
 	if (IsLocalController())
 	{
 		const bool bHudLevelUp = HudState.IsValid() && HudState->bLevelUp;
@@ -3170,22 +3193,24 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		}));
 		GEngine->GameViewport->AddViewportWidgetContent(BrandmauerBadge.ToSharedRef(), 12);
 	}
+#if !UE_BUILD_SHIPPING
 	UpdateLanLobbyNetProof(NetState);
 	WS2ShopIndependentNetProof::Tick(*this, NetState);
+#endif
 	static const int32 CadenceViewWave = []
 	{
 		int32 CoopProof = 0;
 		int32 Wave = 0;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CoopProof) && CoopProof > 0)
+		if (WS2_PROOF_VALUE("ws2wavecadencecoopproof=", CoopProof) && CoopProof > 0)
 		{
-			FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadenceproof="), Wave);
+			WS2_PROOF_VALUE("ws2wavecadenceproof=", Wave);
 		}
 		return Wave;
 	}();
 	static const int32 CadenceViewPlayers = []
 	{
 		int32 CoopProof = 0;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CoopProof) && CoopProof > 0
+		return WS2_PROOF_VALUE("ws2wavecadencecoopproof=", CoopProof) && CoopProof > 0
 			? FMath::Max(2, CoopProof) : 2;
 	}();
 	// The first wave and the proof target are the two states worth a client
@@ -3278,7 +3303,9 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	UpdateLanChat(NetState);
 	UpdateMobileTouchControls(NetState);
 	UpdateRunOutcomeProof(NetState);
+#if !UE_BUILD_SHIPPING
 	UpdateShopIntermissionNetProof(NetState);
+#endif
 	UpdateNetVerify(DeltaSeconds);
 	UpdatePauseVerify();
 	UpdateFocusPauseProof();
@@ -3600,7 +3627,7 @@ void AWS2PlayerController::UpdateHudCapture()
 	UE_LOG(LogWS2Net, Display, TEXT("HUD CAPTURE file=%s viewport=%dx%d wave=%d fps=%.0f allbars=%d mobile=%d"),
 		*CapturePath, ViewportSize.X, ViewportSize.Y, HudState->Wave, HudState->AvgFps,
 		FParse::Param(FCommandLine::Get(), TEXT("ws2hudallbars")) ? 1 : 0,
-		FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof")) ? 1 : 0);
+		WS2_PROOF_FLAG("ws2mobilehudproof") ? 1 : 0);
 #endif
 }
 
@@ -3669,7 +3696,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 
 	bool bMobileHud = UseMobileTouchLayout();
 #if !UE_BUILD_SHIPPING
-	bMobileHud = bMobileHud || FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof"));
+	bMobileHud = bMobileHud || WS2_PROOF_FLAG("ws2mobilehudproof");
 #endif
 	HudWidget = SNew(SWS2Hud)
 		.Visibility(bMobileHud ? EVisibility::SelfHitTestInvisible : EVisibility::Visible)
@@ -4009,7 +4036,7 @@ bool AWS2PlayerController::IsTouchActionEnabled(WS2Touch::EAction Action) const
 	case E::Ability:
 		return HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown
 			&& HudState->Ability.bAvailable && !HudState->Ability.bPassive
-			&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
+			&& HudState->Ability.CooldownLeft <= FWS2AbilityInput::BufferSeconds + KINDA_SMALL_NUMBER;
 	case E::Evade:
 		return HudState.IsValid() && HudState->bEvadeAvailable
 			&& HudState->EvadeCooldownLeft <= FWS2EvadeInput::BufferSeconds + KINDA_SMALL_NUMBER;
@@ -4293,7 +4320,7 @@ void AWS2PlayerController::ServerRequestShopSlap_Implementation()
 
 void AWS2PlayerController::ClientPlayShopSlap_Implementation()
 {
-	if (FParse::Param(FCommandLine::Get(), TEXT("ws2shopslapproof")))
+	if (WS2_PROOF_FLAG("ws2shopslapproof"))
 	{
 		WS2PackageTrace::Write(TEXT("SHOP SLAP accepted by recipient"));
 	}
@@ -4326,7 +4353,7 @@ bool AWS2PlayerController::RefreshHiddenCaptureHud()
 
 void AWS2PlayerController::CaptureShopProof()
 {
-	static const bool bCaptureMerchant = FParse::Param(FCommandLine::Get(), TEXT("ws2shopmerchantproof"));
+	static const bool bCaptureMerchant = WS2_PROOF_FLAG("ws2shopmerchantproof");
 	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || HudState->bLevelUp == bCaptureMerchant ||
 		HudState->ShopOffers.IsEmpty())
 	{
@@ -4428,7 +4455,7 @@ void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 			const FString SentSummaryDisplay = bForcedMismatch ? SummaryDisplay + TEXT(" [forced mismatch]") : SummaryDisplay;
 			const FString LoggedProgressDisplay = ProgressDisplay.Replace(TEXT("\n"), TEXT("\\n"));
 			const FString LoggedSummaryDisplay = SummaryDisplay.Replace(TEXT("\n"), TEXT("\\n"));
-			const FString Marker = FString::Printf(TEXT("RUN COOP PROOF CLIENT result=%s clientOk=%d sent=%d override=[%s] run=%d outcome=victory wave=%d cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d fraction=%.3f unlocked=[%s] track=[%s] resultTrack=[%s] summary=[%s] progressDisplay=[%s] summaryDisplay=[%s]"),
+			const FString Marker = FString::Printf(WS2_PROOF_TEXT(TEXT("RUN COOP PROOF CLIENT result=%s clientOk=%d sent=%d override=[%s] run=%d outcome=victory wave=%d cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d fraction=%.3f unlocked=[%s] track=[%s] resultTrack=[%s] summary=[%s] progressDisplay=[%s] summaryDisplay=[%s]"), TEXT("%s%d%d%s%d%d%d%d%d%d%d%d%d%d%d%d%.3f%s%s%s%s%s%s")),
 				VerdictResult, bClientOk ? 1 : 0, bSuppressVerdict ? 0 : 1, *CoopVerdictOverride, HudState->RunSerial, HudState->Wave, HudState->WavesCleared,
 				HudState->WaveTarget, HudState->RunBestWaveBefore, HudState->BestWave, HudState->ProfileLevelBefore,
 				HudState->ProfileLevel, HudState->RunSummaryXpGain, HudState->bRunSummaryNewBest ? 1 : 0,
@@ -5201,6 +5228,9 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
+			const EWS2EnemyRoleMarker EnemyRole = Marker.RoleMarker > 0
+				&& Marker.RoleMarker < static_cast<uint8>(EWS2EnemyRoleMarker::Count)
+				? static_cast<EWS2EnemyRoleMarker>(Marker.RoleMarker) : EWS2EnemyRoleMarker::None;
 			FLinearColor Tint;
 			if (Marker.bBounty)
 			{
@@ -5216,6 +5246,11 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EliteAura).Color;
 				Tint.A = 0.94f;
 			}
+			else if (EnemyRole != EWS2EnemyRoleMarker::None)
+			{
+				Tint = WS2EnemyRoleMarker::Color(EnemyRole);
+				Tint.A = 0.96f;
+			}
 			else
 			{
 				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EnemyAttack).Color;
@@ -5225,10 +5260,11 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			ArrowPath.Tint = Tint;
 			ArrowPath.bBossGuideArrow = Marker.bBoss;
 			ArrowPath.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
-			if (Marker.bBounty || Marker.bBoss || Marker.bElite)
+			if (Marker.bBounty || Marker.bBoss || Marker.bElite || EnemyRole != EWS2EnemyRoleMarker::None)
 			{
 				FWS2AbilityScreenPath& LabelPath = Paths.AddDefaulted_GetRef();
-				LabelPath.Label = Marker.bBounty ? TEXT("KOPFGELD") : (Marker.bBoss ? TEXT("BOSS") : TEXT("ELITE"));
+				LabelPath.Label = Marker.bBounty ? TEXT("KOPFGELD")
+					: (Marker.bBoss ? TEXT("BOSS") : (Marker.bElite ? TEXT("ELITE") : WS2EnemyRoleMarker::Label(EnemyRole)));
 				LabelPath.Tint = Tint;
 				LabelPath.Points.Add(Normalize(Arrow.LabelAnchor));
 			}
@@ -8138,6 +8174,23 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[
 			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 			{
+				return FText::FromString(FString::Printf(TEXT("HUD-Profil  ·  %s"), WS2InterfaceStyle::HudProfileLabel()));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]
+			{
+				WS2InterfaceStyle::CycleHudProfile();
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
 				return FText::FromString(WS2InterfaceStyle::OnboardingHidden()
 					? TEXT("EINSTEIGER-TIPPS  ·  AUS") : TEXT("EINSTEIGER-TIPPS  ·  AN"));
 			}), FSimpleDelegate::CreateWeakLambda(this, [this]
@@ -8178,7 +8231,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken.")))
+			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken. Das HUD-Profil VOLL zeigt alle Hinweise, KOMPAKT blendet Tipps, FPS-Zeile und die Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste. Spezialgegner tragen ein eigenes Bodensymbol: Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte.")))
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
 			.AutoWrapText(true)
@@ -8884,7 +8937,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 			? MenuAction(this, &AWS2PlayerController::CloseRunOptions, WS2MenuAudio::ECue::Back)
 			: MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back), PickerOverlay, BackIntercept);
 #if !UE_BUILD_SHIPPING
-	if (MappingFocus.IsValid() && FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
+	if (MappingFocus.IsValid() && WS2_PROOF_FLAG("ws2optionsproof"))
 	{
 		Options.InitialFocus = MappingFocus.ToSharedRef();
 	}
@@ -9024,7 +9077,7 @@ bool AWS2PlayerController::IsFocusPauseDisabled() const
 	// Proof runs are often driven from a terminal or a background process; a
 	// focus loss must not freeze the wave they are measuring.
 	static const bool bNoFocusPause = FParse::Param(FCommandLine::Get(), TEXT("ws2nofocuspause"))
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"))
+		|| WS2_PROOF_FLAG("ws2campaignproof")
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2benchmark"));
 	return bNoFocusPause;
 }
@@ -9232,6 +9285,24 @@ void AWS2PlayerController::RequestAbility()
 	{
 		return;
 	}
+	if (HudState.IsValid() && GetWorld())
+	{
+		if (!HudState->bWaveActive || HudState->bPlayerDown || !HudState->Ability.bAvailable || HudState->Ability.bPassive)
+		{
+			AbilityInput.Reset();
+			return;
+		}
+		if (HudState->Ability.CooldownLeft > FWS2AbilityInput::BufferSeconds + KINDA_SMALL_NUMBER)
+		{
+			return;
+		}
+		if (HudState->Ability.CooldownLeft > KINDA_SMALL_NUMBER)
+		{
+			AbilityInput.Press(HudState->Ability.CooldownLeft, GetWorld()->GetTimeSeconds());
+			return;
+		}
+	}
+	AbilityInput.Reset();
 	if (AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
 	{
 		LocalPawn->RequestHeroAbility();
@@ -9402,7 +9473,7 @@ void AWS2PlayerController::UpdateHostLoss()
 		// The loopback runner drops only the guest relay until this same client returns to its lobby.
 		static bool bReconnectProofTriggered = false;
 		if (!bReconnectProofTriggered && IsLocalController() && bMenuVisible && !bNetVerify
-			&& WS2LanLobbyNetProof::IsRequested() && FParse::Param(FCommandLine::Get(), TEXT("ws2reconnectproof")))
+			&& WS2LanLobbyNetProof::IsRequested() && WS2_PROOF_FLAG("ws2reconnectproof"))
 		{
 			int32 Port = 0;
 			FString UserDir;
@@ -9412,13 +9483,13 @@ void AWS2PlayerController::UpdateHostLoss()
 				&& Port >= 1024 && Port <= 65535 && Port != 7777 && Port != 7779
 				&& FParse::Value(FCommandLine::Get(), TEXT("UserDir="), UserDir) && !UserDir.IsEmpty()
 				&& FPaths::IsSamePath(UserDir, FPaths::ProjectUserDir()) && FPaths::IsUnderDirectory(SavedDir, UserDir)
-				&& IFileManager::Get().FileExists(*FPaths::Combine(SavedDir, TEXT("WS2ReconnectProof.rejoin"))))
+				&& IFileManager::Get().FileExists(*FPaths::Combine(SavedDir, WS2_PROOF_TEXT(TEXT("WS2ReconnectProof.rejoin"), TEXT("")))))
 			{
 				const FString Address = FString::Printf(TEXT("127.0.0.1:%d"), Port);
 				if (Reconnect->GetAddress() == Address)
 				{
 					bReconnectProofTriggered = true;
-					TraceNet(FString::Printf(TEXT("RECONNECTPROOF CLIENT_TRIGGER endpoint=%s"), *Address));
+					TraceNet(FString::Printf(WS2_PROOF_TEXT(TEXT("RECONNECTPROOF CLIENT_TRIGGER endpoint=%s"), TEXT("%s")), *Address));
 					JoinLan(Address, FString());
 				}
 			}
@@ -9539,7 +9610,7 @@ void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 	{
 		bNetVerifyEvade = true;
 		int32 EvadeProof = 0;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2evadenetproof="), EvadeProof) && EvadeProof > 0)
+		if (WS2_PROOF_VALUE("ws2evadenetproof=", EvadeProof) && EvadeProof > 0)
 		{
 			TraceNet(TEXT("EVADE INPUT role=CLIENT key=LeftShift"));
 			SendVerifyKey(EKeys::LeftShift, true);
@@ -10326,17 +10397,21 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	{
 		BindAddress = TEXT("0.0.0.0");
 	}
-	const bool bLanShotProof = FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"));
-	if (WS2LanLobbyNetProof::IsRequested() || bLanShotProof)
+	bool bLanLobbyProofRequested = false;
+#if !UE_BUILD_SHIPPING
+	bLanLobbyProofRequested = WS2LanLobbyNetProof::IsRequested();
+#endif
+	const bool bLanShotProof = WS2_PROOF_FLAG("ws2lanshotproof");
+	if (bLanLobbyProofRequested || bLanShotProof)
 	{
 		int32 ProofPort = 0;
 		if (BindAddress != TEXT("127.0.0.1") || !FParse::Value(FCommandLine::Get(), TEXT("Port="), ProofPort) ||
 			ProofPort < 1024 || ProofPort > 65535 || ProofPort == 7777 || ProofPort == 7779)
 		{
-			WS2PackageTrace::Write(TEXT("LOBBYPROOF FAIL unsafe_host_configuration"));
+			WS2PackageTrace::Write(WS2_PROOF_TEXT(TEXT("LOBBYPROOF FAIL unsafe_host_configuration"), TEXT("")));
 			return;
 		}
-		WS2PackageTrace::Write(FString::Printf(TEXT("LOBBYPROOF HOST_CONFIG bind=127.0.0.1 port=%d beacon=off"), ProofPort));
+		WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("LOBBYPROOF HOST_CONFIG bind=127.0.0.1 port=%d beacon=off"), TEXT("%d")), ProofPort));
 	}
 	else
 	{
@@ -10355,7 +10430,7 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	// Existing automated multi-process proofs explicitly opt into the legacy
 	// autostart path; ordinary hosted games always wait in the lobby.
 	int32 AutomatedHost = 0;
-	const bool bAutomatedHost = !WS2LanLobbyNetProof::IsRequested() && !bLanShotProof &&
+	const bool bAutomatedHost = !bLanLobbyProofRequested && !bLanShotProof &&
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), AutomatedHost) && AutomatedHost > 0;
 	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s%s%s"),
 		bAutomatedHost ? 1 : 0, *ArenaId, *HeroId,
@@ -10423,16 +10498,18 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 		}
 		return;
 	}
+#if !UE_BUILD_SHIPPING
 	if (WS2LanLobbyNetProof::IsRequested())
 	{
 		int32 ProofPort = 0;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("Port="), ProofPort) || ProofPort < 1024 || ProofPort > 65535 ||
 			ProofPort == 7777 || ProofPort == 7779 || Target != FString::Printf(TEXT("127.0.0.1:%d"), ProofPort))
 		{
-			WS2PackageTrace::Write(TEXT("LOBBYPROOF FAIL unsafe_join_target"));
+			WS2PackageTrace::Write(WS2_PROOF_TEXT(TEXT("LOBBYPROOF FAIL unsafe_join_target"), TEXT("")));
 			return;
 		}
 	}
+#endif
 	if (!Target.Contains(TEXT(":")))
 	{
 		Target += TEXT(":7777");
@@ -10468,11 +10545,13 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 
 void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 {
+#if !UE_BUILD_SHIPPING
 	if (WS2LanLobbyNetProof::IsRequested())
 	{
-		WS2PackageTrace::Write(TEXT("LOBBYPROOF FAIL discovery_requested"));
+		WS2PackageTrace::Write(WS2_PROOF_TEXT(TEXT("LOBBYPROOF FAIL discovery_requested"), TEXT("")));
 		return;
 	}
+#endif
 	StopLanDiscovery();
 
 	FString LocalIp;
@@ -10633,9 +10712,11 @@ void AWS2PlayerController::ServerSubmitCoopProofVerdict_Implementation(int32 InR
 	}
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
+#if !UE_BUILD_SHIPPING
 		GameMode->ReceiveCoopProofClientVerdict(InRunSerial, bInPass, InWave, InCleared, InTarget, InBestBefore, InBest,
 			InLevelBefore, InLevel, InXpGain, bInNewBest, bInApplied, InMedal, InFraction, InTrack, InResultTrack,
 			InSummary, InProgressDisplay, InSummaryDisplay);
+#endif
 	}
 }
 
@@ -10681,7 +10762,9 @@ void AWS2PlayerController::ServerStartRun_Implementation()
 	}
 	const bool bAllowed = GameMode && NetState && WS2LanLobbyRules::CanStart(IsLocalController(), GetNetMode(),
 		NetState->bRunStarted, ConnectedPlayers, WS2LanLobbyRules::AllPlayersReady(ReadyStates));
+#if !UE_BUILD_SHIPPING
 	WS2LanLobbyNetProof::RecordStartAttempt(IsLocalController(), bAllowed);
+#endif
 	if (bAllowed)
 	{
 		GameMode->StartRun();

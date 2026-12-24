@@ -145,6 +145,11 @@ public:
 	void SetLanChatCornerVisible(bool bVisible);
 	/** Number of fusion recipe pages in the mobile pager (runtime, also in Shipping). */
 	int32 GetMobileRecipeCount() const;
+	/** Visibility rules of the saved HUD profile (Full / Compact / Minimal). */
+	bool IsFpsLineVisible() const;
+	bool IsBuildBarVisible() const;
+	bool IsOnboardingHintVisible() const;
+	bool IsWavePreviewVisible() const;
 #if !UE_BUILD_SHIPPING
 	/** Dev-only handles for the real-pointer shop click test and preview bounds. */
 	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
@@ -182,6 +187,17 @@ public:
 	FLinearColor GetCoopSignalBannerColorForTest() const;
 	bool IsPartyStatusVisibleInWaiting() const;
 	FString GetPartyStatusTextForTest() const;
+	/** The painted texts below are built by the same getters the HUD uses. */
+	FString GetStatusTextForTest() const;
+	FString GetBossTextForTest() const;
+	FString GetBuildBuffsTextForTest() const;
+	FString GetFpsTextForTest() const;
+	FString GetMaterialsTextForTest() const;
+	FString GetUpgradeBannerDetailTextForTest() const;
+	FString GetWavePreviewHeadlineTextForTest() const;
+	FString GetWavePreviewDetailTextForTest() const;
+	/** Rebuild counts of the memoized HUD texts: 0 status, 1 boss, 2 buffs, 3 fps, 4 materials, 5 upgrade detail, 6/7 preview. */
+	int32 GetTextMemoRebuildCountForTest(int32 Index) const;
 	bool IsFlowCalloutVisible() const;
 	FString GetFlowCalloutTextForTest() const;
 	FString GetFlowCalloutSublineForTest() const;
@@ -211,6 +227,25 @@ public:
 	void PlayHurtFlash(float Severity, const FLinearColor& Tint);
 
 private:
+	/** Inputs of the fusion goal text; a text rebuilds only when these change. */
+	struct FFusionGoalKey
+	{
+		bool bHasState = false;
+		bool bFound = false;
+		FString GoalId;
+		FString Name;
+		int32 Progress = 0;
+		int32 Total = 0;
+		bool bReady = false;
+		bool bNearlyReady = false;
+		FString Missing;
+	};
+	/** One buff chip as displayed: label plus the shown tenths of a second. */
+	struct FBuildBuffKey
+	{
+		FString Label;
+		int32 Tenths = 0;
+	};
 	struct FMaterialFlight
 	{
 		FVector2D ViewportPosition;
@@ -471,6 +506,60 @@ private:
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> WeaponSprites;
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> StatPortraits;
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> ItemPortraits;
+
+	// Memoized HUD texts: each getter rebuilds its text only when the inputs it
+	// reads change. The cache compares current State values against the values
+	// of the last built text, so the visible result equals a fresh build.
+	mutable bool bFusionGoalMemoValid = false;
+	mutable FFusionGoalKey FusionGoalMemoKey;
+	mutable FText FusionGoalMemoText;
+	mutable bool bStatusTextMemoValid = false;
+	mutable bool bStatusTextMemoState = false;
+	mutable FString StatusTextMemoStatus;
+	mutable FText StatusTextMemoGoal;
+	mutable FText StatusTextMemoText;
+	mutable bool bBossTextMemoValid = false;
+	mutable bool bBossTextMemoState = false;
+	mutable bool bBossTextMemoBossAlive = false;
+	mutable bool bBossTextMemoEliteAlive = false;
+	mutable FString BossTextMemoName;
+	mutable FString BossTextMemoSignature;
+	mutable int32 BossTextMemoPhase = 0;
+	mutable float BossTextMemoHpPct = 0.f;
+	mutable FString BossTextMemoArena;
+	mutable FString BossTextMemoArenaEffect;
+	mutable FString BossTextMemoTask;
+	mutable FString BossTextMemoCounter;
+	mutable FText BossTextMemoText;
+	mutable bool bMaterialsMemoValid = false;
+	mutable bool bMaterialsMemoState = false;
+	mutable int32 MaterialsMemoValue = 0;
+	mutable FText MaterialsMemoText;
+	mutable bool bFpsMemoValid = false;
+	mutable bool bFpsMemoState = false;
+	mutable float FpsMemoValue = 0.f;
+	mutable FText FpsMemoText;
+	mutable bool bBuildBuffsMemoValid = false;
+	mutable bool bBuildBuffsMemoState = false;
+	mutable TArray<FBuildBuffKey> BuildBuffsMemoInputs;
+	mutable FText BuildBuffsMemoText;
+	mutable bool bUpgradeDetailMemoValid = false;
+	mutable bool bUpgradeDetailMemoState = false;
+	mutable bool bUpgradeDetailMemoActive = false;
+	mutable FString UpgradeDetailMemoSubline;
+	mutable int32 UpgradeDetailMemoPips = 0;
+	mutable FText UpgradeDetailMemoText;
+	mutable bool bPreviewHeadlineMemoValid = false;
+	mutable bool bPreviewHeadlineMemoState = false;
+	mutable FString PreviewHeadlineMemoSource;
+	mutable FText PreviewHeadlineMemoText;
+	mutable bool bPreviewDetailMemoValid = false;
+	mutable bool bPreviewDetailMemoState = false;
+	mutable FString PreviewDetailMemoSource;
+	mutable FText PreviewDetailMemoText;
+#if !UE_BUILD_SHIPPING
+	mutable int32 TextMemoRebuildCounts[8] = {};
+#endif
 
 	TSharedPtr<FWS2RunState> State;
 	FWS2GatherDamageNumbers GatherDamageNumbers;

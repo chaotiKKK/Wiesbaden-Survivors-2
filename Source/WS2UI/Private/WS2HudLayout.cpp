@@ -1,4 +1,5 @@
 #include "WS2HudLayout.h"
+#include "WS2ProofCompat.h"
 
 const TArray<WS2HudLayout::FViewportSpec>& WS2HudLayout::StandardViewports()
 {
@@ -147,7 +148,7 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 	const auto Issue = [&Out, &Snapshot](const FString& Message)
 	{
 		Out.Issues.Add(Message);
-		Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF detail state=%s kind=issue msg=\"%s\""),
+		Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF detail state=%s kind=issue msg=\"%s\""), TEXT("%s%s")),
 			*Snapshot.State, *Message.ReplaceCharWithEscapedChar()));
 	};
 	const float ViewW = Snapshot.ViewportW;
@@ -590,7 +591,7 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 	const float WidthShare = Snapshot.Shop.W / FMath::Max(1.f, ViewW);
 	const float HeightShare = Snapshot.Shop.H / FMath::Max(1.f, ViewH);
 	Out.Lines.Insert(FString::Printf(
-		TEXT("MOBILE UI STATE PROOF state=%s result=%s fails=%d viewport=%.0fx%.0f shop=%.1f,%.1f,%.1f,%.1f widthShare=%.3f heightShare=%.3f buttons=%d buttonsInside=%d touchButtons=%d cards=%d effects=%d effectsReadable=%d topCards=%d topCardsHiddenByDesign=%d onboarding=%d waiting=%d levelup=%d slapVisible=%d slapEnabled=%d texts=%d textsReadable=%d titles=%d titlesReadable=%d prices=%d pricesReadable=%d recipes=%d recipesReadable=%d recipePage=%d recipeCount=%d"),
+		WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF state=%s result=%s fails=%d viewport=%.0fx%.0f shop=%.1f,%.1f,%.1f,%.1f widthShare=%.3f heightShare=%.3f buttons=%d buttonsInside=%d touchButtons=%d cards=%d effects=%d effectsReadable=%d topCards=%d topCardsHiddenByDesign=%d onboarding=%d waiting=%d levelup=%d slapVisible=%d slapEnabled=%d texts=%d textsReadable=%d titles=%d titlesReadable=%d prices=%d pricesReadable=%d recipes=%d recipesReadable=%d recipePage=%d recipeCount=%d"), TEXT("%s%s%d%.0f%.0f%.1f%.1f%.1f%.1f%.3f%.3f%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d")),
 		*Snapshot.State, Out.bPass ? TEXT("PASS") : TEXT("FAIL"), Out.Fails, ViewW, ViewH,
 		Snapshot.Shop.X, Snapshot.Shop.Y, Snapshot.Shop.W, Snapshot.Shop.H, WidthShare, HeightShare,
 		Snapshot.Buttons.Num(), ButtonsInside, TouchButtons, Snapshot.Cards.Num(), Snapshot.Effects.Num(),
@@ -602,18 +603,18 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 		Snapshot.RecipePage, Snapshot.RecipeCount), 0);
 	if (!Sections.IsEmpty())
 	{
-		Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF sections state=%s %s"), *Snapshot.State, *Sections));
+		Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF sections state=%s %s"), TEXT("%s%s")), *Snapshot.State, *Sections));
 	}
-	Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF top state=%s candidates=%d visible=%d hiddenByDesign=%d reason=%s %s"), *Snapshot.State,
+	Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF top state=%s candidates=%d visible=%d hiddenByDesign=%d reason=%s %s"), TEXT("%s%d%d%d%s%s")), *Snapshot.State,
 		Snapshot.TopCardsCandidates, Snapshot.TopCards.Num(), Snapshot.bTopCardsHiddenByDesign ? 1 : 0,
 		*Snapshot.TopCardsReason, TopCards.IsEmpty() ? TEXT("none") : *TopCards));
-	Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF cardTexts state=%s titles=%d titlesReadable=%d prices=%d pricesReadable=%d"),
+	Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF cardTexts state=%s titles=%d titlesReadable=%d prices=%d pricesReadable=%d"), TEXT("%s%d%d%d%d")),
 		*Snapshot.State, Snapshot.Titles.Num(), ReadableTitles, Snapshot.Prices.Num(), ReadablePrices));
-	Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF hudTexts state=%s total=%d readable=%d clipped=%d"),
+	Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF hudTexts state=%s total=%d readable=%d clipped=%d"), TEXT("%s%d%d%d")),
 		*Snapshot.State, Snapshot.Texts.Num(), ReadableTexts, Snapshot.Texts.Num() - ReadableTexts));
 	for (const FSnapshotText& RecipeText : Snapshot.Recipes)
 	{
-		Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF recipe state=%s role=%s text=\"%s\" fits=%d inside=1"),
+		Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF recipe state=%s role=%s text=\"%s\" fits=%d inside=1"), TEXT("%s%s%s%d")),
 			*Snapshot.State, *RecipeText.Role, *RecipeText.Text.TrimStartAndEnd().ReplaceCharWithEscapedChar(), RecipeText.bFits ? 1 : 0));
 	}
 	FString Markers;
@@ -654,13 +655,13 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 	}
 	if (!Markers.IsEmpty())
 	{
-		Out.Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF markers state=%s texts=\"%s\""),
+		Out.Lines.Add(FString::Printf(WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF markers state=%s texts=\"%s\""), TEXT("%s%s")),
 			*Snapshot.State, *Markers.ReplaceCharWithEscapedChar()));
 	}
 	for (const FSnapshotButton& Button : Snapshot.Buttons)
 	{
 		Out.Lines.Add(FString::Printf(
-			TEXT("MOBILE UI STATE PROOF button state=%s group=%s text=\"%s\" rect=%.1f,%.1f,%.1f,%.1f enabled=%d textInside=%d textFits=%d"),
+			WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF button state=%s group=%s text=\"%s\" rect=%.1f,%.1f,%.1f,%.1f enabled=%d textInside=%d textFits=%d"), TEXT("%s%s%s%.1f%.1f%.1f%.1f%d%d%d")),
 			*Snapshot.State, *Button.Group, *Button.Text.ReplaceCharWithEscapedChar(), Button.X, Button.Y, Button.W, Button.H,
 			Button.bEnabled ? 1 : 0, Button.bTextInside ? 1 : 0, Button.bTextFits ? 1 : 0));
 	}
@@ -668,7 +669,7 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 	{
 		const FSnapshotText& Effect = Snapshot.Effects[Index];
 		Out.Lines.Add(FString::Printf(
-			TEXT("MOBILE UI STATE PROOF effect state=%s index=%d text=\"%s\" rect=%.1f,%.1f,%.1f,%.1f desired=%.1f,%.1f fits=%d"),
+			WS2_PROOF_TEXT(TEXT("MOBILE UI STATE PROOF effect state=%s index=%d text=\"%s\" rect=%.1f,%.1f,%.1f,%.1f desired=%.1f,%.1f fits=%d"), TEXT("%s%d%s%.1f%.1f%.1f%.1f%.1f%.1f%d")),
 			*Snapshot.State, Index, *Effect.Text.TrimStartAndEnd().ReplaceCharWithEscapedChar(), Effect.X, Effect.Y, Effect.W, Effect.H,
 			Effect.DesiredW, Effect.DesiredH, Effect.bFits ? 1 : 0));
 	}

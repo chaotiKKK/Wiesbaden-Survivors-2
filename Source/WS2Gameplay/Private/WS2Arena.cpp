@@ -1,4 +1,5 @@
 #include "WS2Arena.h"
+#include "WS2ProofCompat.h"
 
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -142,10 +143,10 @@ namespace
 		FString ParkCoverProof;
 		FString NavigationProof;
 		return FParse::Param(Args, TEXT("ws2legacyarenalayout"))
-			|| (FParse::Value(Args, TEXT("ws2wallsyncproof="), WallProof) && WallProof > 0)
+			|| (WS2_PROOF_VALUE_ARGS(Args, "ws2wallsyncproof=", WallProof) && WallProof > 0)
 			|| (ArenaId == TEXT("warmerdamm")
 				&& (FParse::Value(Args, TEXT("ws2parkcovertrace="), ParkCoverProof)
-					|| FParse::Value(Args, TEXT("ws2enemynavproof="), NavigationProof)
+					|| WS2_PROOF_VALUE_ARGS(Args, "ws2enemynavproof=", NavigationProof)
 					|| FParse::Param(Args, TEXT("ws2legacyparkplanters"))
 					|| FParse::Param(Args, TEXT("ws2legacypromenade"))));
 	}
@@ -2000,7 +2001,7 @@ void AWS2Arena::TraceMovingWalls(double PhaseTime)
 	static const bool bTrace = []
 	{
 		int32 Flag = 0;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2wallsyncproof="), Flag) && Flag > 0;
+		return WS2_PROOF_VALUE("ws2wallsyncproof=", Flag) && Flag > 0;
 	}();
 	if (!bTrace)
 	{

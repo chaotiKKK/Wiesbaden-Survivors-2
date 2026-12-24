@@ -81,13 +81,15 @@ void AWS2Crowd::PublishBossDefeat(const FEnemy& Enemy)
 
 bool AWS2Crowd::UpdateBossDefeat()
 {
-	if (bBossDefeatVisible)
-	{
-		ClearBossDefeatRender();
-		bBossDefeatVisible = false;
-	}
 	if (BossDefeatCue.Serial == 0)
 	{
+		// The layers are flushed in place while the collapse plays; empty them
+		// once when it ends.
+		if (bBossDefeatVisible)
+		{
+			ClearBossDefeatRender();
+			bBossDefeatVisible = false;
+		}
 		return false;
 	}
 
@@ -129,11 +131,21 @@ bool AWS2Crowd::UpdateBossDefeat()
 	}
 	if (Age >= CollapseDuration || World.GetNetMode() == NM_DedicatedServer)
 	{
+		if (bBossDefeatVisible)
+		{
+			ClearBossDefeatRender();
+			bBossDefeatVisible = false;
+		}
 		return false;
 	}
 
 	const float Progress = static_cast<float>(Age / CollapseDuration);
 	const int32 Fragments = DrawBossDefeat(BossDefeatCue, Progress);
+	if (Fragments == INDEX_NONE && bBossDefeatVisible)
+	{
+		// Early rejection: drop the layers from the previous frame once.
+		ClearBossDefeatRender();
+	}
 	bBossDefeatVisible = Fragments != INDEX_NONE;
 	if (!bBossDefeatVisible || !TraceDefeat())
 	{

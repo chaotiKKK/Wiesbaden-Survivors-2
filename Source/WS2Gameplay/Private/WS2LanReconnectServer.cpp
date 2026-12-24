@@ -1,4 +1,5 @@
 #include "WS2GameMode.h"
+#include "WS2ProofCompat.h"
 
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
@@ -236,7 +237,7 @@ void AWS2GameMode::TickLanReconnect(double Now)
 
 void AWS2GameMode::TraceLanReconnect(const TCHAR* Event, const AWS2PlayerPawn* Pawn, int32 Slot, const TCHAR* Reason) const
 {
-	if (!FParse::Param(FCommandLine::Get(), TEXT("ws2reconnectstateproof"))) return;
+	if (!WS2_PROOF_FLAG("ws2reconnectstateproof")) return;
 	if (!IsValid(Pawn))
 	{
 		WS2PackageTrace::Write(FString::Printf(TEXT("LAN RECONNECT %s run=%s reason=%s"),

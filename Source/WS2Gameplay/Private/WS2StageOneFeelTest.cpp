@@ -723,4 +723,243 @@ bool FWS2FlowFeelAuraTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2HudTextMemoTest, "WS2.HUD.Text.MemoizedRebuilds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2HudTextMemoTest::RunTest(const FString& Parameters)
+{
+	TSharedPtr<FWS2RunState> Model = MakeShared<FWS2RunState>();
+	Model->Status = TEXT("WELLE 2");
+	Model->Materials = 12;
+	Model->AvgFps = 59.4f;
+	Model->bBossAlive = true;
+	Model->BossName = TEXT("Der Wächter");
+	Model->BossSignatureName = TEXT("Bresche");
+	Model->BossPhase = 2;
+	Model->BossHpPct = 0.75f;
+	Model->PreviewHeadline = TEXT("WELLE 3 · SCHWARM");
+	Model->PreviewDetail = TEXT("SCHWARM: viele leichte Gegner.");
+	Model->UpgradeBannerTime = 2.f;
+	Model->UpgradeBannerSubline = TEXT("Schaden +20%");
+	Model->UpgradeBannerPips = 2;
+	Model->BuildBar.Buffs.Add({TEXT("ANGRIFF"), 4.21f});
+	TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(false);
+
+	auto TotalRebuilds = [&Hud]()
+	{
+		int32 Total = 0;
+		for (int32 Index = 0; Index < 8; ++Index) Total += Hud->GetTextMemoRebuildCountForTest(Index);
+		return Total;
+	};
+	auto PaintAll = [&Hud]()
+	{
+		Hud->GetStatusTextForTest();
+		Hud->GetBossTextForTest();
+		Hud->GetBuildBuffsTextForTest();
+		Hud->GetFpsTextForTest();
+		Hud->GetMaterialsTextForTest();
+		Hud->GetUpgradeBannerDetailTextForTest();
+		Hud->GetWavePreviewHeadlineTextForTest();
+		Hud->GetWavePreviewDetailTextForTest();
+	};
+
+	// First paint: every text is built once and equals the painted text.
+	TestEqual(TEXT("Status shows the wave line"), Hud->GetStatusTextForTest(), FString(TEXT("WELLE 2")));
+	const FString Boss = Hud->GetBossTextForTest();
+	TestTrue(TEXT("Boss line names boss, phase and hp"), Boss.Contains(TEXT("Der Wächter"))
+		&& Boss.Contains(TEXT("PHASE 2")) && Boss.Contains(TEXT("75%")));
+	TestEqual(TEXT("Buff line keeps the shown tenths"), Hud->GetBuildBuffsTextForTest(),
+		FString(TEXT("BUFFS · ANGRIFF 4,3 s")));
+	TestEqual(TEXT("FPS line shows whole frames"), Hud->GetFpsTextForTest(), FString(TEXT("59")));
+	TestEqual(TEXT("Material line shows the count"), Hud->GetMaterialsTextForTest(), FString(TEXT("12")));
+	TestTrue(TEXT("Upgrade detail shows subline and pips"),
+		Hud->GetUpgradeBannerDetailTextForTest().Contains(TEXT("Schaden +20%")));
+	TestEqual(TEXT("Preview headline equals the state text"), Hud->GetWavePreviewHeadlineTextForTest(), Model->PreviewHeadline);
+	TestEqual(TEXT("Preview detail equals the state text"), Hud->GetWavePreviewDetailTextForTest(), Model->PreviewDetail);
+	TestEqual(TEXT("First paint builds each of the eight texts once"), TotalRebuilds(), 8);
+
+	// Repeated paints with unchanged values rebuild nothing.
+	for (int32 Pass = 0; Pass < 5; ++Pass)
+	{
+		PaintAll();
+	}
+	TestEqual(TEXT("Unchanged paints rebuild no text"), TotalRebuilds(), 8);
+
+	// Each changed value rebuilds only its own text.
+	Model->Materials = 13;
+	TestEqual(TEXT("Changed materials rebuild the material line"), Hud->GetMaterialsTextForTest(), FString(TEXT("13")));
+	TestEqual(TEXT("Only the material line rebuilt"), TotalRebuilds(), 9);
+	Model->AvgFps = 60.2f;
+	TestEqual(TEXT("Changed frame rate rebuilds the FPS line"), Hud->GetFpsTextForTest(), FString(TEXT("60")));
+	TestEqual(TEXT("Only the FPS line rebuilt"), TotalRebuilds(), 10);
+	Model->Status = TEXT("WELLE 3");
+	TestEqual(TEXT("Changed status rebuilds the status line"), Hud->GetStatusTextForTest(), FString(TEXT("WELLE 3")));
+	TestEqual(TEXT("Only the status line rebuilt"), TotalRebuilds(), 11);
+	Model->BossHpPct = 0.5f;
+	TestTrue(TEXT("Changed boss hp rebuilds the boss line"), Hud->GetBossTextForTest().Contains(TEXT("50%")));
+	TestEqual(TEXT("Only the boss line rebuilt"), TotalRebuilds(), 12);
+
+	// Buffs rebuild only when a shown tenth changes.
+	const FString BuffLine = Hud->GetBuildBuffsTextForTest();
+	const int32 BuffBuilds = Hud->GetTextMemoRebuildCountForTest(2);
+	Model->BuildBar.Buffs[0].SecondsLeft = 4.29f;
+	TestEqual(TEXT("Same shown tenth keeps the buff line"), Hud->GetBuildBuffsTextForTest(), BuffLine);
+	TestEqual(TEXT("Buff line not rebuilt for the same shown tenth"), Hud->GetTextMemoRebuildCountForTest(2), BuffBuilds);
+	Model->BuildBar.Buffs[0].SecondsLeft = 4.31f;
+	TestTrue(TEXT("Next shown tenth rebuilds the buff line"), Hud->GetBuildBuffsTextForTest().Contains(TEXT("4,4 s")));
+	TestEqual(TEXT("Buff line rebuilt once"), Hud->GetTextMemoRebuildCountForTest(2), BuffBuilds + 1);
+	Model->BuildBar.Buffs.Reset();
+	TestEqual(TEXT("Empty buff list rebuilds to empty text"), Hud->GetBuildBuffsTextForTest(), FString());
+	TestEqual(TEXT("Buff line rebuilt for the empty list"), Hud->GetTextMemoRebuildCountForTest(2), BuffBuilds + 2);
+
+	// Preview texts rebuild independently.
+	const int32 HeadlineBuilds = Hud->GetTextMemoRebuildCountForTest(6);
+	const int32 DetailBuilds = Hud->GetTextMemoRebuildCountForTest(7);
+	Model->PreviewHeadline = TEXT("WELLE 4 · FERNKAMPF");
+	TestEqual(TEXT("Changed preview headline rebuilds the headline"), Hud->GetWavePreviewHeadlineTextForTest(), Model->PreviewHeadline);
+	TestEqual(TEXT("Preview detail is not rebuilt with the headline"), Hud->GetTextMemoRebuildCountForTest(7), DetailBuilds);
+	TestEqual(TEXT("Preview headline rebuilt once"), Hud->GetTextMemoRebuildCountForTest(6), HeadlineBuilds + 1);
+	Model->PreviewDetail = TEXT("FERNKAMPF: Fernkämpfer dominieren.");
+	TestEqual(TEXT("Changed preview detail rebuilds the detail"), Hud->GetWavePreviewDetailTextForTest(), Model->PreviewDetail);
+	TestEqual(TEXT("Preview detail rebuilt once"), Hud->GetTextMemoRebuildCountForTest(7), DetailBuilds + 1);
+
+	// Upgrade banner detail follows subline, pips and visibility.
+	const FString UpgradeLine = Hud->GetUpgradeBannerDetailTextForTest();
+	const int32 UpgradeBuilds = Hud->GetTextMemoRebuildCountForTest(5);
+	Model->UpgradeBannerSubline = TEXT("Tempo +10%");
+	const FString ChangedUpgrade = Hud->GetUpgradeBannerDetailTextForTest();
+	TestTrue(TEXT("Changed subline rebuilds the upgrade detail"),
+		ChangedUpgrade.Contains(TEXT("Tempo +10%")) && ChangedUpgrade != UpgradeLine);
+	TestEqual(TEXT("Upgrade detail rebuilt once"), Hud->GetTextMemoRebuildCountForTest(5), UpgradeBuilds + 1);
+	Model->UpgradeBannerTime = 0.f;
+	TestEqual(TEXT("Hidden banner rebuilds to empty detail"), Hud->GetUpgradeBannerDetailTextForTest(), FString());
+	TestEqual(TEXT("Upgrade detail rebuilt for hiding"), Hud->GetTextMemoRebuildCountForTest(5), UpgradeBuilds + 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2HudPanelCycleTest, "WS2.HUD.Text.PanelCyclesKeepMemoizedStrings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2HudPanelCycleTest::RunTest(const FString& Parameters)
+{
+	TSharedPtr<FWS2RunState> Model = MakeShared<FWS2RunState>();
+	Model->Status = TEXT("WELLE 4");
+	Model->Materials = 25;
+	Model->AvgFps = 58.3f;
+	Model->bBossAlive = true;
+	Model->BossName = TEXT("Die Glocke");
+	Model->BossSignatureName = TEXT("Sturm");
+	Model->BossPhase = 1;
+	Model->BossHpPct = 0.42f;
+	Model->PreviewHeadline = TEXT("WELLE 5 · KESSEL");
+	Model->PreviewDetail = TEXT("KESSEL: enge Gassen.");
+	Model->UpgradeBannerTime = 1.5f;
+	Model->UpgradeBannerSubline = TEXT("Panzer +15%");
+	Model->UpgradeBannerPips = 1;
+	Model->BuildBar.Buffs.Add({TEXT("TEMPO"), 2.04f});
+	Model->BuildBar.Buffs.Add({TEXT("PANZER"), 7.45f});
+
+	// Order: status, boss, buffs, fps, materials, upgrade detail, preview headline, preview detail.
+	const auto Paint = [](const TSharedRef<SWS2Hud>& Hud)
+	{
+		TArray<FString> Texts;
+		Texts.Add(Hud->GetStatusTextForTest());
+		Texts.Add(Hud->GetBossTextForTest());
+		Texts.Add(Hud->GetBuildBuffsTextForTest());
+		Texts.Add(Hud->GetFpsTextForTest());
+		Texts.Add(Hud->GetMaterialsTextForTest());
+		Texts.Add(Hud->GetUpgradeBannerDetailTextForTest());
+		Texts.Add(Hud->GetWavePreviewHeadlineTextForTest());
+		Texts.Add(Hud->GetWavePreviewDetailTextForTest());
+		return Texts;
+	};
+
+	TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(false);
+	const TArray<FString> Initial = Paint(Hud);
+
+	// A brand-new HUD builds every text from scratch: its output is the ground
+	// truth that the memoized HUD must match after every panel change.
+	const auto ExpectFreshOutput = [this, &Hud, &Model, &Paint](const TCHAR* Step)
+	{
+		TSharedRef<SWS2Hud> Fresh = SNew(SWS2Hud).State(Model).MobileLayout(false);
+		const TArray<FString> Expected = Paint(Fresh);
+		const TArray<FString> Actual = Paint(Hud);
+		TestEqual(*FString::Printf(TEXT("%s: eight texts"), Step), Actual.Num(), 8);
+		for (int32 Index = 0; Index < 8 && Index < Actual.Num() && Index < Expected.Num(); ++Index)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: memoized text %d equals a fresh build"), Step, Index),
+				Actual[Index], Expected[Index]);
+		}
+		for (int32 Index = 0; Index < 8; ++Index)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: fresh HUD built text %d once"), Step, Index),
+				Fresh->GetTextMemoRebuildCountForTest(Index), 1);
+		}
+		return Actual;
+	};
+
+	ExpectFreshOutput(TEXT("Panels closed"));
+
+	// Shop opens: the panel flag changes and the shown texts stay exactly the same.
+	Model->bShopOpen = true;
+	TArray<FString> Shown = ExpectFreshOutput(TEXT("Shop opened"));
+	for (int32 Index = 0; Index < 8 && Index < Shown.Num() && Index < Initial.Num(); ++Index)
+	{
+		TestEqual(*FString::Printf(TEXT("Shop opened: text %d unchanged"), Index), Shown[Index], Initial[Index]);
+	}
+
+	// Purchases inside the open shop change visible values.
+	Model->Materials = 18;
+	Model->BuildBar.Buffs[0].SecondsLeft = 3.96f;
+	Model->PreviewHeadline = TEXT("WELLE 5 · KESSEL · ELITE");
+	Model->UpgradeBannerTime = 2.5f;
+	Model->UpgradeBannerSubline = TEXT("Panzer +30%");
+	Shown = ExpectFreshOutput(TEXT("Shop open, values changed"));
+	TestEqual(TEXT("Shop open: materials text shows the purchase"), Shown[4], FString(TEXT("18")));
+	TestTrue(TEXT("Shop open: buff line shows the new shown tenths"),
+		Shown[2].Contains(TEXT("TEMPO 4,0 s")) && Shown[2].Contains(TEXT("PANZER 7,5 s")));
+	TestEqual(TEXT("Shop open: preview headline shows the new wave"), Shown[6], Model->PreviewHeadline);
+	TestEqual(TEXT("Shop open: unchanged status text keeps its string"), Shown[0], Initial[0]);
+
+	// Shop closes: the current values stay in place.
+	Model->bShopOpen = false;
+	ExpectFreshOutput(TEXT("Shop closed"));
+
+	// Result panel opens and closes: the texts must stay identical.
+	Model->Outcome = EWS2RunOutcome::Victory;
+	Shown = ExpectFreshOutput(TEXT("Result opened"));
+	TestEqual(TEXT("Result open: materials text stays"), Shown[4], FString(TEXT("18")));
+	TestTrue(TEXT("Result open: buff line stays"), Shown[2].Contains(TEXT("TEMPO 4,0 s")));
+	Model->Outcome = EWS2RunOutcome::InProgress;
+	Shown = ExpectFreshOutput(TEXT("Result closed"));
+	TestEqual(TEXT("Result closed: materials text stays"), Shown[4], FString(TEXT("18")));
+	TestEqual(TEXT("Result closed: preview headline stays"), Shown[6], Model->PreviewHeadline);
+
+	// Repeated panel cycles without value changes must not rebuild any text.
+	int32 BuildsBefore = 0;
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		BuildsBefore += Hud->GetTextMemoRebuildCountForTest(Index);
+	}
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		Model->bShopOpen = true;
+		Paint(Hud);
+		Model->bShopOpen = false;
+		Paint(Hud);
+		Model->Outcome = EWS2RunOutcome::Defeat;
+		Paint(Hud);
+		Model->Outcome = EWS2RunOutcome::InProgress;
+		Paint(Hud);
+	}
+	int32 BuildsAfter = 0;
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		BuildsAfter += Hud->GetTextMemoRebuildCountForTest(Index);
+	}
+	TestEqual(TEXT("Panel cycles alone rebuild no text"), BuildsAfter, BuildsBefore);
+	ExpectFreshOutput(TEXT("After panel cycles"));
+	return true;
+}
 #endif

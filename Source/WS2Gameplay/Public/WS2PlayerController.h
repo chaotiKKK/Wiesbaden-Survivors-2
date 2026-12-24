@@ -9,6 +9,7 @@
 #include "WS2AutoQuality.h"
 #include "WS2FlowFeel.h"
 #include "WS2LanChatRules.h"
+#include "WS2MovementInput.h"
 #include "WS2PlayMode.h"
 #include "WS2RunState.h"
 #include "WS2TouchControls.h"
@@ -357,6 +358,8 @@ private:
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
+	/** Buffered local ability press (last 0.15 s of cooldown). */
+	FWS2AbilityInput AbilityInput;
 	WS2FlowFeel::FCalloutState FlowCallout;
 	TSharedPtr<SWidget> MobileTouchWidget;
 	uint32 LastHudDamageNumberRevision = 0;

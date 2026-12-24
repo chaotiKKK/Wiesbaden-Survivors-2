@@ -1,4 +1,5 @@
 #include "WS2StageThreeAudio.h"
+#include "WS2ProofCompat.h"
 
 #include "AudioDevice.h"
 #include "Components/AudioComponent.h"
@@ -747,7 +748,7 @@ void UWS2StageThreeAudioSubsystem::TickStageThreeProof(UWorld& World, AWS2Player
 		const float Amount = Pawn.Hp > Pawn.MaxHp * 0.72f
 			? FMath::Max(5.f, Pawn.MaxHp * 0.28f) : FMath::Max(3.f, Pawn.MaxHp * 0.055f);
 		Pawn.ApplyContactDamage(Amount, EWS2IncomingDamage::Unspecified, FVector2D(1.f, 0.2f),
-			TEXT("stage3proof"), TEXT("flinch"));
+			WS2_PROOF_TEXT(TEXT("stage3proof"), TEXT("")), TEXT("flinch"));
 		NextProofDamageAt = Now + 0.9;
 	}
 	// Real evade path: only starts when the director allows a dash, exactly
@@ -765,7 +766,7 @@ void UWS2StageThreeAudioSubsystem::TickStageThreeProof(UWorld& World, AWS2Player
 		const ECue Cue = ProofCues[ProofCueStep % UE_ARRAY_COUNT(ProofCues)];
 		PlayCue(World, Cue, Pawn.GetActorLocation(), 0.32f, nullptr, 0.f, 0);
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("STAGE3 AUDIO PROOF cue=%s step=%d hp=%.1f"), CueName(Cue), ProofCueStep, Pawn.Hp));
+			WS2_PROOF_TEXT(TEXT("STAGE3 AUDIO PROOF cue=%s step=%d hp=%.1f"), TEXT("%s%d%.1f")), CueName(Cue), ProofCueStep, Pawn.Hp));
 		++ProofCueStep;
 		NextProofCueAt = Now + 0.45;
 	}
@@ -803,7 +804,7 @@ void UWS2StageThreeAudioSubsystem::TickStageThreePoseShots(UWorld& World, AWS2Pl
 				Weapon->SetAutoFireEnabled(false);
 				bAutoFireOff = true;
 			}
-			WS2PackageTrace::Write(FString::Printf(TEXT("STAGE3 POSE PROOF START prefix=%s dilation=%.2f autofire=%d"),
+			WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("STAGE3 POSE PROOF START prefix=%s dilation=%.2f autofire=%d"), TEXT("%s%.2f%d")),
 				*PoseShotPrefix, PoseProofTimeDilation, bAutoFireOff ? 0 : 1));
 		}
 	}
@@ -903,7 +904,7 @@ void UWS2StageThreeAudioSubsystem::TickStageThreePoseShots(UWorld& World, AWS2Pl
 		PoseShotHoldUntilReal = RealNow + PoseShotHoldSeconds;
 		if (PoseShotStep >= static_cast<int32>(EPoseShot::Count))
 		{
-			WS2PackageTrace::Write(FString::Printf(TEXT("STAGE3 POSE PROOF COMPLETE shots=%d hitTries=%d"),
+			WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("STAGE3 POSE PROOF COMPLETE shots=%d hitTries=%d"), TEXT("%d%d")),
 				PoseShotStep, PoseShotHitTries));
 		}
 	}
@@ -1331,7 +1332,7 @@ void UWS2StageThreeAudioSubsystem::Tick(float DeltaSeconds)
 			if (!bStage3HudTrace)
 			{
 				bStage3HudTrace = true;
-				WS2PackageTrace::Write(TEXT("STAGE3 PROOF HUD hidden=1"));
+				WS2PackageTrace::Write(WS2_PROOF_TEXT(TEXT("STAGE3 PROOF HUD hidden=1"), TEXT("")));
 			}
 		}
 	}
@@ -1344,10 +1345,10 @@ void UWS2StageThreeAudioSubsystem::Tick(float DeltaSeconds)
 	if (!IsValid(Crowd))
 	{
 		Crowd = nullptr;
-		for (TActorIterator<AWS2Crowd> It(World); It; ++It)
+		TActorIterator<AWS2Crowd> It(World);
+		if (It)
 		{
 			Crowd = *It;
-			break;
 		}
 		CrowdCache = Crowd;
 	}
@@ -1367,7 +1368,7 @@ void UWS2StageThreeAudioSubsystem::Tick(float DeltaSeconds)
 	UpdateLocalPawn(*World, *OwnerPawn, State, Crowd, bActiveGameplay, Dt);
 	const bool bWaveActive = State ? State->bWaveActive : true;
 	TickStageThreePoseShots(*World, *OwnerPawn, bWaveActive, bActiveGameplay);
-	static const bool bStage3Proof = FParse::Param(FCommandLine::Get(), TEXT("ws2stage3proof"));
+	static const bool bStage3Proof = WS2_PROOF_FLAG("ws2stage3proof");
 	if (bStage3Proof)
 	{
 		TickStageThreeProof(*World, *OwnerPawn, bActiveGameplay);

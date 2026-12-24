@@ -1,4 +1,6 @@
 #include "WS2Crowd.h"
+#include "WS2ProofCompat.h"
+#include "WS2GroundBars.h"
 
 #include "Algo/AnyOf.h"
 #include "Algo/Count.h"
@@ -260,22 +262,8 @@ namespace
 
 	void UpdateCueInstances(UInstancedStaticMeshComponent& Mesh, const TArray<FTransform>& Transforms)
 	{
-		const int32 Existing = Mesh.GetInstanceCount();
-		if (Existing != Transforms.Num())
-		{
-			if (Existing > 0)
-			{
-				Mesh.ClearInstances();
-			}
-			if (!Transforms.IsEmpty())
-			{
-				Mesh.AddInstances(Transforms, false, false, false);
-			}
-		}
-		else if (Existing > 0)
-		{
-			Mesh.BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
-		}
+		// Update existing instances in place instead of clearing the layer each frame.
+		WS2GroundBars::FlushMesh(&Mesh, Transforms);
 	}
 }
 
@@ -335,7 +323,7 @@ void AWS2Crowd::RenderMeleeCues(TConstArrayView<FWS2MeleeCue> Cues)
 	const double FaceZ = !bLegacy && Projection.Camera.Z > ReadableMeleeFaceZ + 16.0
 		? ReadableMeleeFaceZ : AlertFaceZ;
 	const bool bTrace = TraceMeleeViews();
-	static const bool bOutlineProof = FParse::Param(FCommandLine::Get(), TEXT("ws2meleeoutlineproof"));
+	static const bool bOutlineProof = WS2_PROOF_FLAG("ws2meleeoutlineproof");
 	const FString& DenseShotPrefix = MeleeDenseShotPrefix();
 	static uint8 DenseShotsTaken = 0;
 	const bool bCanTakeDenseShot = DenseShotsTaken != 3 && !DenseShotPrefix.IsEmpty() && HasAuthority()
@@ -423,7 +411,7 @@ void AWS2Crowd::RenderMeleeCues(TConstArrayView<FWS2MeleeCue> Cues)
 				}
 			}
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("MELEE OUTLINE PROOF kind=%s serial=%d start=%.2f,%.2f end=%.2f,%.2f radius=%.2f duration=%.3f progress=%.3f face=%.1f stroke=%.3f samples=%s"),
+				WS2_PROOF_TEXT(TEXT("MELEE OUTLINE PROOF kind=%s serial=%d start=%.2f,%.2f end=%.2f,%.2f radius=%.2f duration=%.3f progress=%.3f face=%.1f stroke=%.3f samples=%s"), TEXT("%s%d%.2f%.2f%.2f%.2f%.2f%.3f%.3f%.1f%.3f%s")),
 				bRunner ? TEXT("runner") : TEXT("walker"), Cue.Serial, Cue.Start.X, Cue.Start.Y, Cue.End.X, Cue.End.Y,
 				Cue.HalfWidth, Duration, Progress, FaceZ, Stroke, *Samples));
 		}

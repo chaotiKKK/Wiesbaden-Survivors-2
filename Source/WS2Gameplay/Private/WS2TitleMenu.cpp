@@ -1,4 +1,5 @@
 #include "WS2TitleMenu.h"
+#include "WS2ProofCompat.h"
 #include "WS2AndroidDownloadQr.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
@@ -57,7 +58,7 @@ namespace
 
 	bool TitleUsesTouchLayout()
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("ws2mobiletitleproof")))
+		if (WS2_PROOF_FLAG("ws2mobiletitleproof"))
 		{
 			return true;
 		}

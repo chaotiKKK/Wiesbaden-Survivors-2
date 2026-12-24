@@ -1,8 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.62 für Windows und Android (24. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.63 für Windows und Android (24. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.62:** **[Windows x64 1.1.62 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.62/WiesbadenSurvivors2-1.1.62-Windows-x64.zip)** · **[Android ARM64 1.1.62 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.62/WiesbadenSurvivors2-1.1.62-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md)
+**Aktuelle Downloads 1.1.63:** **[Windows x64 1.1.63 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.63/WiesbadenSurvivors2-1.1.63-Windows-x64.zip)** · **[Android ARM64 1.1.63 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.63/WiesbadenSurvivors2-1.1.63-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md)
+
+**Release 1.1.63 (24. Dezember 2026):** Übersicht, Leistung und Größe: Drei HUD-Profile (VOLL/KOMPAKT/MINIMAL) räumen die Anzeige auf, eigene Rollenmarker kennzeichnen Schütze, Spucker, Mörser, Heiler und Beschwörer, und Fähigkeitseingaben kurz vor Ende der Abklingzeit werden 0,15 s gepuffert. HUD und Gegnerdarstellung schreiben Instanzdaten inkrementell, Proof-Code wird nur noch für Entwicklungs-Builds kompiliert, und die Android-Texturgrenze von 1024 Pixeln senkt die APK auf 229.561.327 Bytes (Boden am Telefon etwas weicher). Balance, Klang und Spielinhalte bleiben gegenüber 1.1.62 unverändert. 1.1.63 wurde lokal gebaut und geprüft; der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit `ANDROID_ARM64_ACCEPTANCE_OK`. [Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md) · [Docs/Release-1.1.63.md](Docs/Release-1.1.63.md).
 
 **Release 1.1.62 (24. Dezember 2026):** Der Kontakt-Schatten unter regulären Gegnern ist jetzt standardmäßig an und macht Figuren in dichten Wellen besser unterscheidbar (`-ws2enemyshadow=0` schaltet ihn ab). Die Schatten-Ebene entsteht schon in `BeginPlay` und kostet beim ersten Gegner keinen Ruckler. Das HUD kopiert Waffen- und Synergiehinweiszeilen nicht mehr in jedem Frame. Zwei Test-Erwartungen aus dem 1.1.60-Waffenschaden sind an der Ursache nachgezogen; Balance, Klang und Spielinhalte bleiben gegenüber 1.1.61 unverändert. 1.1.62 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md) · [GitHub-Release 1.1.62](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.62).
 
@@ -25,12 +27,15 @@ rechtsbündige HUD-Anordnung und die Touch-Buttons unten rechts sowie aus
 1.1.57 die HUD-Spalte unter der Stat-Karte, tiefere Touch-Buttons, die
 Hitch-/Auflösungsregelung und den Boss-Silhouetten-Fix, aus 1.1.58 der
 HUD-Karten-Fix nach dem Shop und der dokumentierte Langzeitlauf über drei
-Runden sowie aus 1.1.62 die standardmäßigen Kontakt-Schatten unter Gegnern und
-die aufgeräumte HUD-Textverarbeitung.
+Runden, aus 1.1.62 die standardmäßigen Kontakt-Schatten unter Gegnern und
+die aufgeräumte HUD-Textverarbeitung sowie aus 1.1.63 die HUD-Profile
+VOLL/KOMPAKT/MINIMAL, die Rollenmarker für Fernkampf- und Hilfsgegner,
+gepufferte Fähigkeitseingaben, die 1024er-Texturgrenze für Android und die
+weitere Performance-Arbeit.
 Geräteabhängige Punkte (LAN mit zwei echten Geräten, Leistung/Thermik,
 In-App-Update am Telefon, hörbare Abnahme und Sichtprüfung am Gerät) bleiben
 ausdrücklich offen. Details und Prüfsummen stehen in den
-[Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md).
+[Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -50,7 +55,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 - Das Projekt läuft mit **Unreal Engine 5.9.0** (`WiesbadenSurvivors2.uproject` → `EngineAssociation 5.9`). Windows benötigt die C++-Werkzeuge von Visual Studio 2022. Für Android braucht der Paketbau ein von Unreal unterstütztes SDK, NDK und JDK.
 - Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die Wiederherstellung der UE-5.9-Umgebung und die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md); `python Tools/check_ue59_build_env.py` prüft die Voraussetzungen read-only.
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK mit QR-Alias, Update-Simulation, Upload mit Wiederholung bei Netzfehlern. Alle Assets landen zuerst in einem Draft-Release; erst nach bestandener Prüfung von Vorhandensein, Größe, SHA-256, Prüfsummendateien, APK-v2-Signatur und `releases/latest` wird veröffentlicht. Bei einer Abweichung bleibt das Release Draft. Der Tag-Workflow `.github/workflows/windows-release.yml` nutzt denselben Pfad mit `--skip-build --skip-sim`; `--verify-only` prüft ein veröffentlichtes Release ohne Änderung.
-- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.58` (75), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.63` (80), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
 - Der lokale Paketbau verwendet `python Tools/package_lan_pair.py --out <neuer Zielordner>`. Das Skript erstellt und überprüft das Windows-ZIP und die signierte Android-APK aus demselben Quellstand.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
@@ -58,6 +63,41 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.63 (Windows und Android)
+
+1.1.63 ist ein Übersichts-, Leistungs- und Größen-Release. Neu sind drei
+HUD-Profile (VOLL, KOMPAKT, MINIMAL; Option „HUD-Profil“ in den Optionen),
+Rollenmarker auf dem Boden für Schütze, Spucker, Mörser, Heiler und
+Beschwörer sowie eine kurze Eingabepufferung (0,15 s) für Fähigkeiten. HUD
+und Gegnerdarstellung schreiben Instanzdaten inkrementell statt pro Frame neu;
+Proof-Code wird nur noch in Entwicklungs-Builds kompiliert. Die
+Android-Texturgruppen sind auf 1024 Pixel begrenzt, wodurch die APK auf
+229.561.327 Bytes sinkt (Boden am Telefon etwas weicher). Balance, Klang und
+Spielinhalte bleiben gegenüber 1.1.62 unverändert. Der lokale Lauf
+`python Tools/release_all.py --version 1.1.63 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.63 --sim-work D:/WS2-Update-Sim-1.1.63
+--zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Windows-Paket,
+Android-APK, Delta 1.1.62 → 1.1.63 und Update-Simulation sind bestanden.
+Automation `WS2.` 213/213 Success, Python 435 Tests OK (2 Umgebungs-Skips);
+der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit
+`ANDROID_ARM64_ACCEPTANCE_OK`.
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.63-Windows-x64.zip` | 419.507.208 | `0A4213B273838E039CE2685E5DF75BCD755C3EA784778ADE657715812A24EF86` |
+| `WiesbadenSurvivors2-1.1.63-Android-arm64.apk` | 229.561.327 | `BFFB7DD3BE881C1DDC18671DB8523CDB0A6B348B5ACB97BB878EC8C36312EED7` |
+| `WiesbadenSurvivors2-1.1.63-debug-symbols.zip` | 76.959.323 | `331AF37C10385AAEF50CA47AA451DC18579DB845C0E98F16DF76603C1AA7F7D5` |
+| `WiesbadenSurvivors2-1.1.63-engine-extras.zip` | 21.828.121 | `63B339A29F34CDE76F16060809FD69D9392507CAE1076502765EDD8E85DB02D4` |
+| `WiesbadenSurvivors2-1.1.62-to-1.1.63-Windows-x64-delta.zip` | 100.486.662 | `E32AE8EFCBE9B49CB551716547F742E215873AF7AB797F35F6F2760C26800115` |
+
+Die 1.1.63-APK hat Versionscode 80, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur mit dem
+gepinnten Zertifikat. Der QR-Alias `WiesbadenSurvivors2-Android-arm64.apk` ist
+bytegleich mit der versionierten APK. Details stehen in
+[Docs/Release-1.1.63.md](Docs/Release-1.1.63.md) und
+[Docs/Release/v1.1.63/NOTIZEN.md](Docs/Release/v1.1.63/NOTIZEN.md).
 
 ### Release 1.1.62 (Windows und Android, veröffentlicht)
 
@@ -459,10 +499,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-86D95ED0497ABFDD3E6C2955271E4DF43C80C6824FA44E834524C9D216CC9EC1  419733917  WiesbadenSurvivors2-1.1.62.zip
-7DCD7161CF1E26AA6E551D7DDA21090AB8F2EC9CBE88CD4EAD44C42B0F646D50   76882493  WiesbadenSurvivors2-1.1.62-debug-symbols.zip
-B298632E69BF5F1E78F97D0780994438CCAB8C8AC4550C7B5CCAC6BD0E29CBD5   21828121  WiesbadenSurvivors2-1.1.62-engine-extras.zip
-EBC9B17C8B8475E0347D946B3A1F44774DF5270FD90E5BAEF8C1AC05A72F2B70        319  WiesbadenSurvivors2-1.1.62.sha256
+0A4213B273838E039CE2685E5DF75BCD755C3EA784778ADE657715812A24EF86  419507208  WiesbadenSurvivors2-1.1.63.zip
+331AF37C10385AAEF50CA47AA451DC18579DB845C0E98F16DF76603C1AA7F7D5   76959323  WiesbadenSurvivors2-1.1.63-debug-symbols.zip
+63B339A29F34CDE76F16060809FD69D9392507CAE1076502765EDD8E85DB02D4   21828121  WiesbadenSurvivors2-1.1.63-engine-extras.zip
+B0C97240B371E47E7877992CED012A57700B3C185BC22E20044A744FDE2A9F6B        319  WiesbadenSurvivors2-1.1.63.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

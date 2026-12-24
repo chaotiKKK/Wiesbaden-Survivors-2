@@ -1,4 +1,5 @@
 #include "WS2MusicSubsystem.h"
+#include "WS2ProofCompat.h"
 
 #include "Components/AudioComponent.h"
 #include "Engine/Engine.h"
@@ -123,7 +124,7 @@ namespace
 			int32 Music = 1;
 			int32 WeaponIsolation = 0;
 			FParse::Value(FCommandLine::Get(), TEXT("ws2music="), Music);
-			FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponIsolation);
+			WS2_PROOF_VALUE("ws2weaponaudioproof=", WeaponIsolation);
 			const bool bProofWithMusic = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponaudiomusic"));
 			return Music > 0 && (WeaponIsolation == 0 || bProofWithMusic);
 		}();
@@ -190,7 +191,7 @@ bool UWS2MusicSubsystem::IsFixtureRequested(const UWorld* World)
 	static const bool bRequested = []
 	{
 		int32 Requested = 0;
-		FParse::Value(FCommandLine::Get(), TEXT("ws2musicproof="), Requested);
+		WS2_PROOF_VALUE("ws2musicproof=", Requested);
 		return Requested > 0;
 	}();
 	return bRequested && World && World->GetNetMode() == NM_Standalone;

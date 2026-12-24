@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2ProofCompat.h"
 #include "WS2WeaponFusion.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -649,7 +650,7 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	static const FString ReloadShotStem = []()
 	{
 		FString Value;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2reloadproofshot="), Value) && !Value.IsEmpty())
+		if (WS2_PROOF_VALUE("ws2reloadproofshot=", Value) && !Value.IsEmpty())
 		{
 			return FPaths::ConvertRelativePathToFull(Value);
 		}
@@ -667,7 +668,7 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 			const FString ShotPath = ReloadShotStem + TEXT(".png");
 			IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotPath), true);
 			FScreenshotRequest::RequestScreenshot(ShotPath, true, false);
-			WS2PackageTrace::Write(FString::Printf(TEXT("RELOAD PROOF SHOT path=%s left=%.3f visible=%d"),
+			WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("RELOAD PROOF SHOT path=%s left=%.3f visible=%d"), TEXT("%s%.3f%d")),
 				*ShotPath, Left, bReloadPoseCaptured ? 1 : 0));
 		}
 	}

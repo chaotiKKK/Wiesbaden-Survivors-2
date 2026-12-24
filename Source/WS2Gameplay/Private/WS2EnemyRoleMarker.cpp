@@ -1,0 +1,152 @@
+#include "WS2EnemyRoleMarker.h"
+
+#include "WS2Data.h"
+
+namespace
+{
+	EWS2EnemyRoleMarker RoleForIdNoCache(const FString& EnemyId)
+	{
+		if (EnemyId.Equals(TEXT("shooter"), ESearchCase::IgnoreCase))
+		{
+			return EWS2EnemyRoleMarker::Shooter;
+		}
+		if (EnemyId.Equals(TEXT("spitter"), ESearchCase::IgnoreCase))
+		{
+			return EWS2EnemyRoleMarker::Spitter;
+		}
+		if (EnemyId.Equals(TEXT("mortar"), ESearchCase::IgnoreCase))
+		{
+			return EWS2EnemyRoleMarker::Mortar;
+		}
+		if (EnemyId.Equals(TEXT("healer"), ESearchCase::IgnoreCase))
+		{
+			return EWS2EnemyRoleMarker::Healer;
+		}
+		if (EnemyId.Equals(TEXT("summoner"), ESearchCase::IgnoreCase))
+		{
+			return EWS2EnemyRoleMarker::Summoner;
+		}
+		return EWS2EnemyRoleMarker::None;
+	}
+}
+
+EWS2EnemyRoleMarker WS2EnemyRoleMarker::ForId(const FString& EnemyId)
+{
+	return RoleForIdNoCache(EnemyId);
+}
+
+EWS2EnemyRoleMarker WS2EnemyRoleMarker::ForDefIndex(int32 DefIndex)
+{
+	static TArray<EWS2EnemyRoleMarker> Cache;
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	const TArray<WS2::FEnemyDef>& Enemies = Db.Enemies;
+	if (Cache.Num() != Enemies.Num())
+	{
+		Cache.Reset(Enemies.Num());
+		for (const WS2::FEnemyDef& Def : Enemies)
+		{
+			Cache.Add(RoleForIdNoCache(Def.Id));
+		}
+	}
+	return Enemies.IsValidIndex(DefIndex) && Cache.IsValidIndex(DefIndex)
+		? Cache[DefIndex] : EWS2EnemyRoleMarker::None;
+}
+
+FLinearColor WS2EnemyRoleMarker::Color(EWS2EnemyRoleMarker Role)
+{
+	switch (Role)
+	{
+	case EWS2EnemyRoleMarker::Shooter: return FLinearColor(1.00f, 0.72f, 0.20f);
+	case EWS2EnemyRoleMarker::Spitter: return FLinearColor(0.62f, 0.95f, 0.22f);
+	case EWS2EnemyRoleMarker::Mortar: return FLinearColor(1.00f, 0.32f, 0.22f);
+	case EWS2EnemyRoleMarker::Healer: return FLinearColor(0.30f, 0.92f, 0.72f);
+	case EWS2EnemyRoleMarker::Summoner: return FLinearColor(0.78f, 0.50f, 1.00f);
+	default: return FLinearColor::White;
+	}
+}
+
+const TCHAR* WS2EnemyRoleMarker::Label(EWS2EnemyRoleMarker Role)
+{
+	switch (Role)
+	{
+	case EWS2EnemyRoleMarker::Shooter: return TEXT("SCHÜTZE");
+	case EWS2EnemyRoleMarker::Spitter: return TEXT("SPUCKER");
+	case EWS2EnemyRoleMarker::Mortar: return TEXT("MÖRSER");
+	case EWS2EnemyRoleMarker::Healer: return TEXT("HEILER");
+	case EWS2EnemyRoleMarker::Summoner: return TEXT("BESCHWÖRER");
+	default: return TEXT("");
+	}
+}
+
+int32 WS2EnemyRoleMarker::Priority(EWS2EnemyRoleMarker Role)
+{
+	return Role == EWS2EnemyRoleMarker::None ? 0 : 1;
+}
+
+void WS2EnemyRoleMarker::BuildBars(EWS2EnemyRoleMarker Role, float Radius, double Spin, TArray<FBar>& OutBars)
+{
+	OutBars.Reset();
+	if (Role == EWS2EnemyRoleMarker::None || Role == EWS2EnemyRoleMarker::Count)
+	{
+		return;
+	}
+	const double R = FMath::Max(24.0, static_cast<double>(Radius) * 1.35 + 10.0);
+	const auto Place = [&](double AngleDeg, double RadiusFactor, double TangentShift, bool bTangential,
+		double Length, double Width)
+	{
+		const double A = FMath::DegreesToRadians(AngleDeg) + Spin;
+		const FVector2D Dir(FMath::Cos(A), FMath::Sin(A));
+		const FVector2D Tan(-FMath::Sin(A), FMath::Cos(A));
+		FBar& Bar = OutBars.AddDefaulted_GetRef();
+		Bar.Offset = Dir * (R * RadiusFactor) + Tan * TangentShift;
+		Bar.Yaw = FMath::RadiansToDegrees(A) + (bTangential ? 90.0 : 0.0);
+		Bar.Length = Length;
+		Bar.Width = Width;
+	};
+	switch (Role)
+	{
+	case EWS2EnemyRoleMarker::Shooter:
+		// Crosshair: four radial ticks at the main directions.
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			Place(Index * 90.0, 1.0, 0.0, false, 11.0, 3.0);
+		}
+		break;
+	case EWS2EnemyRoleMarker::Spitter:
+		// Three pale-green bars: a triangle-like broken ring.
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			Place(Index * 120.0 + 30.0, 1.03, 0.0, true, FMath::Clamp(R * 0.95, 16.0, 42.0), 3.0);
+		}
+		break;
+	case EWS2EnemyRoleMarker::Mortar:
+	{
+		// Four L-shaped corner brackets: a square around the enemy.
+		const double Side = FMath::Clamp(R * 0.48, 10.0, 22.0);
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			const double Angle = 45.0 + Index * 90.0;
+			Place(Angle, 1.0, -Side * 0.5, true, Side, 3.0);
+			Place(Angle, 1.0 - Side * 0.5 / R, 0.0, false, Side, 3.0);
+		}
+		break;
+	}
+	case EWS2EnemyRoleMarker::Healer:
+		// Four teal diamonds around the ring.
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			Place(45.0 + Index * 90.0, 1.03, 0.0, false, 7.0, 7.0);
+		}
+		break;
+	case EWS2EnemyRoleMarker::Summoner:
+		// Six violet dots: a full hexagon of small squares.
+		for (int32 Index = 0; Index < 6; ++Index)
+		{
+			Place(Index * 60.0, 1.03, 0.0, false, 5.2, 5.2);
+		}
+		break;
+	default:
+		break;
+	}
+}

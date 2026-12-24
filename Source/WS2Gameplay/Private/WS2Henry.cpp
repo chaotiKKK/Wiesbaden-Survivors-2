@@ -1,4 +1,5 @@
 #include "WS2Henry.h"
+#include "WS2ProofCompat.h"
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
@@ -110,7 +111,7 @@ void AWS2Henry::BeginPlay()
 	TailBase = Tail ? Tail->GetRelativeRotation() : FRotator::ZeroRotator;
 	LoadSkeletalRig();
 	ApplyColors();
-	if (FParse::Param(FCommandLine::Get(), TEXT("ws2henryproof")))
+	if (WS2_PROOF_FLAG("ws2henryproof"))
 	{
 		ProofClipIndex = 0;
 		NextProofAt = GetWorld()->GetTimeSeconds() + 2.f;
@@ -229,11 +230,11 @@ void AWS2Henry::PlayProofClip(const FString& ClipName)
 	else if (ClipName.Equals(TEXT("Lunge"), ESearchCase::IgnoreCase)) Clip = LungeClip;
 	if (!Clip)
 	{
-		UE_LOG(LogWS2Henry, Warning, TEXT("HENRY PROOF clip=%s missing"), *ClipName);
+		UE_LOG(LogWS2Henry, Warning, WS2_PROOF_TEXT(TEXT("HENRY PROOF clip=%s missing"), TEXT("%s")), *ClipName);
 		return;
 	}
 	PlayClip(Clip, false);
-	WS2PackageTrace::Write(FString::Printf(TEXT("HENRY PROOF clip=%s asset=%s rig=%d"),
+	WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("HENRY PROOF clip=%s asset=%s rig=%d"), TEXT("%s%s%d")),
 		*ClipName, *Clip->GetName(), bSkeletalReady ? 1 : 0));
 }
 

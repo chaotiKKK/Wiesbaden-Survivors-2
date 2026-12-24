@@ -27,7 +27,9 @@ namespace WS2PackageTrace
 			return;
 		}
 
+#if !UE_BUILD_SHIPPING
 		const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::TraceWrite);
+#endif
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
 		const FString Prefix = FString::Printf(TEXT("[%s pid=%d pkg=%s] "),
 			*FDateTime::Now().ToString(TEXT("%Y-%m-%d %H:%M:%S")),

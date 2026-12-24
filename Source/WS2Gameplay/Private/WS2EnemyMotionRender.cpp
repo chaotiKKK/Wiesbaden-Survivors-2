@@ -210,7 +210,7 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 		return;
 	}
 
-	ClearHitFeedbackMeshes();
+	BeginHitFeedbackFrame();
 	// Guests draw the same party badges from the replicated snapshot; the
 	// faction comes from the def index, so no extra network field is needed.
 	EnsureFactionBadges();
@@ -243,6 +243,7 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 			FacingMask |= 1 << (Enemy.FacingYaw / 16);
 		}
 	}
+	FlushHitFeedbackMeshes();
 	FlushInstanceLayers(EnemyInstanceLayers);
 	for (auto& Pair : ClientEnemyMeshes)
 	{

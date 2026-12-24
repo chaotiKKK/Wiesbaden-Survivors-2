@@ -1,4 +1,5 @@
 #include "WS2Crowd.h"
+#include "WS2GroundBars.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -149,26 +150,8 @@ namespace
 
 	void FlushDangerMesh(UInstancedStaticMeshComponent* Mesh, const TArray<FTransform>& Transforms)
 	{
-		if (!Mesh)
-		{
-			return;
-		}
-		const int32 Existing = Mesh->GetInstanceCount();
-		if (Existing != Transforms.Num())
-		{
-			if (Existing > 0)
-			{
-				Mesh->ClearInstances();
-			}
-			if (!Transforms.IsEmpty())
-			{
-				Mesh->AddInstances(Transforms, false, false, false);
-			}
-		}
-		else if (Existing > 0)
-		{
-			Mesh->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
-		}
+		// Update existing instances in place instead of clearing the layer each frame.
+		WS2GroundBars::FlushMesh(Mesh, Transforms);
 	}
 }
 

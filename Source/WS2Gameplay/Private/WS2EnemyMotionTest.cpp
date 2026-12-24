@@ -3,6 +3,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/AutomationTest.h"
 #include "WS2Crowd.h"
+#include "WS2GroundBars.h"
 #include "WS2SnapshotMotion.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2EnemyMotionTest, "WS2.Combat.EnemyMotion.PoseContinuity",
@@ -76,6 +77,39 @@ bool FWS2CrowdLayerTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("Indices preserve submission order and coordinate space"),
 					Mesh->GetInstanceTransform(Index, Shown, bWorldSpace)
 					&& Shown.GetLocation().Equals(FVector(Index * 13.0, Frame * 5.0, 1.0), 0.001));
+			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2GroundLayerFlushTest, "WS2.Combat.EnemyMotion.GroundLayerFlush",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2GroundLayerFlushTest::RunTest(const FString& Parameters)
+{
+	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>();
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetWorldLocation(FVector(100.0, -50.0, 10.0));
+	for (const bool bWorldSpace : {false, true})
+	{
+		int32 Frame = 0;
+		for (const int32 Count : {9, 9, 2, 14, 1, 0, 0, 3, 0})
+		{
+			++Frame;
+			TArray<FTransform> Transforms;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				Transforms.Emplace(FVector(Index * 17.0, Frame * 3.0, 2.0));
+			}
+			WS2GroundBars::FlushMesh(Mesh, Transforms, bWorldSpace);
+			TestEqual(TEXT("Ground layer count follows spawn and retirement"), Mesh->GetInstanceCount(), Count);
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				FTransform Shown;
+				TestTrue(TEXT("In-place ground flush keeps submission order and transforms"),
+					Mesh->GetInstanceTransform(Index, Shown, bWorldSpace)
+					&& Shown.GetLocation().Equals(FVector(Index * 17.0, Frame * 3.0, 2.0), 0.001));
 			}
 		}
 	}

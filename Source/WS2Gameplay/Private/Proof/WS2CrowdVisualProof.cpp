@@ -113,6 +113,8 @@ void AWS2Crowd::CaptureEnemyVisualProof()
 		DrawHitFeedback(EWS2ImpactFeedback::Blocked, 1.f, Anchor + FVector(14.0, -5.0, 0.0), 17.f, Camera);
 		DrawHitFeedback(EWS2ImpactFeedback::Normal, 1.f, Anchor + FVector(3.0, 18.0, 0.0), 17.f, Camera,
 			WS2HitMarkerPlacement::EncodeHeading(FVector2D(1.0, -0.5)));
+		// Markers are buffered per frame now; write them before the capture.
+		FlushHitFeedbackMeshes();
 		static const bool bImpactSprites = FParse::Param(FCommandLine::Get(), TEXT("ws2impactfxcluster"));
 		if (bImpactSprites && HitFeedbackWorldBounds.Num() == 3)
 		{

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -149,6 +150,28 @@ class DownloadSizeTest(unittest.TestCase):
         self.assertLessEqual(size_check.APK_BUDGET_BYTES, 290_000_000)
         self.assertEqual(size_check.evaluate(262_033_727), "ok")
         self.assertEqual(size_check.evaluate(300_000_000), "fail")
+
+    def test_android_device_profile_caps_textures_only_for_android(self) -> None:
+        path = size_check.ROOT / "Config/DefaultDeviceProfiles.ini"
+        text = path.read_text(encoding="utf-8-sig")
+        match = re.search(r"^\[Android DeviceProfile\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(match, "Config/DefaultDeviceProfiles.ini has no [Android DeviceProfile] section")
+        entries = re.findall(
+            r"MaxLODSize=(\d+).*?\)\s*$",
+            match.group(1),
+            re.MULTILINE,
+        )
+        groups = re.findall(r"Group=([A-Za-z0-9_]+)", match.group(1))
+        self.assertEqual(len(entries), 20)
+        self.assertTrue(all(int(size) <= 1024 for size in entries), entries)
+        for required in ("TEXTUREGROUP_World", "TEXTUREGROUP_WorldNormalMap", "TEXTUREGROUP_Character",
+                         "TEXTUREGROUP_Weapon", "TEXTUREGROUP_Effects"):
+            self.assertIn(required, groups)
+        for untouched in ("TEXTUREGROUP_UI", "TEXTUREGROUP_Pixels2D", "TEXTUREGROUP_8BitData",
+                          "TEXTUREGROUP_16BitData", "TEXTUREGROUP_Bokeh"):
+            self.assertNotIn(untouched, groups)
+        self.assertNotIn("[Windows DeviceProfile]", text)
+        self.assertNotIn("[GlobalDefaults DeviceProfile]", text)
 
     def test_published_releases_keep_their_historical_budget(self) -> None:
         for version in ("1.1.48", "1.1.52", "1.1.53", "1.1.54"):

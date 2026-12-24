@@ -25,27 +25,45 @@ UInstancedStaticMeshComponent* WS2GroundBars::CreateMesh(AActor& Owner, USceneCo
 	return Mesh;
 }
 
-void WS2GroundBars::FlushMesh(UInstancedStaticMeshComponent* Mesh, const TArray<FTransform>& Transforms)
+void WS2GroundBars::FlushMesh(UInstancedStaticMeshComponent* Mesh, const TArray<FTransform>& Transforms, bool bWorldSpace)
 {
 	if (!Mesh)
 	{
 		return;
 	}
 	const int32 Existing = Mesh->GetInstanceCount();
-	if (Existing != Transforms.Num())
+	const int32 Count = Transforms.Num();
+	if (Count == 0)
 	{
 		if (Existing > 0)
 		{
 			Mesh->ClearInstances();
 		}
-		if (!Transforms.IsEmpty())
+		return;
+	}
+	if (Existing == 0)
+	{
+		// Tail removals keep the ISM capacity during repeated bursts.
+		Mesh->SetRemoveSwap();
+		Mesh->AddInstances(Transforms, false, bWorldSpace, false);
+		return;
+	}
+	// Keep the existing prefix and update it in place. Only the tail is added
+	// or removed, so instance count and order match a full rebuild without
+	// dropping and recreating every instance each frame.
+	if (Existing > Count)
+	{
+		Mesh->SetRemoveSwap();
+		for (int32 Index = Existing - 1; Index >= Count; --Index)
 		{
-			Mesh->AddInstances(Transforms, false, false, false);
+			Mesh->RemoveInstance(Index);
 		}
 	}
-	else if (Existing > 0)
+	const TConstArrayView<FTransform> Prefix(Transforms.GetData(), FMath::Min(Existing, Count));
+	Mesh->BatchUpdateInstancesTransforms(0, Prefix, bWorldSpace, true, true);
+	for (int32 Index = Existing; Index < Count; ++Index)
 	{
-		Mesh->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
+		Mesh->AddInstance(Transforms[Index], bWorldSpace);
 	}
 }
 

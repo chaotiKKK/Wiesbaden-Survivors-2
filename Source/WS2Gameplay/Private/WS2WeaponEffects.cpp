@@ -1,4 +1,6 @@
 #include "WS2Crowd.h"
+#include "WS2ProofCompat.h"
+#include "WS2GroundBars.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -470,12 +472,8 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	}
 	const auto SetLayer = [&](int32 LayerIndex, const TArray<FTransform>& Rows)
 	{
-		UInstancedStaticMeshComponent* Layer = SpawnTelegraphLayers[LayerIndex];
-		Layer->ClearInstances();
-		if (!Rows.IsEmpty())
-		{
-			Layer->AddInstances(Rows, false, true, false);
-		}
+		// World-space ground telegraph layer; update in place instead of clearing it.
+		WS2GroundBars::FlushMesh(SpawnTelegraphLayers[LayerIndex], Rows, true);
 	};
 	SetLayer(SpawnTelegraphLayerNormalBase, Patch);
 	SetLayer(SpawnTelegraphLayerNormalStripes, Stripes);
@@ -622,23 +620,23 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	static const FString WaveProofPrefix = []()
 	{
 		FString Value;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2telegraphproof="), Value) && !Value.IsEmpty())
+		if (WS2_PROOF_VALUE("ws2telegraphproof=", Value) && !Value.IsEmpty())
 		{
 			return FPaths::ConvertRelativePathToFull(Value);
 		}
 		return FString();
 	}();
-	static const bool bWaveProofCatchUp = FParse::Param(FCommandLine::Get(), TEXT("ws2telegraphproofcatchup"));
+	static const bool bWaveProofCatchUp = WS2_PROOF_FLAG("ws2telegraphproofcatchup");
 	static const float ProofSlowFactor = []()
 	{
 		float Value = 0.f;
-		FParse::Value(FCommandLine::Get(), TEXT("ws2proofslowmo="), Value);
+		WS2_PROOF_VALUE("ws2proofslowmo=", Value);
 		return Value >= 0.02f && Value < 1.f ? Value : 0.f;
 	}();
 	static const FString CrowdProofPrefix = []()
 	{
 		FString Value;
-		if (FParse::Value(FCommandLine::Get(), TEXT("ws2crowdproof="), Value) && !Value.IsEmpty())
+		if (WS2_PROOF_VALUE("ws2crowdproof=", Value) && !Value.IsEmpty())
 		{
 			return FPaths::ConvertRelativePathToFull(Value);
 		}
@@ -647,7 +645,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	static const FString CrowdProofSourceFilter = []()
 	{
 		FString Value;
-		FParse::Value(FCommandLine::Get(), TEXT("ws2crowdproofsource="), Value);
+		WS2_PROOF_VALUE("ws2crowdproofsource=", Value);
 		return Value.ToLower();
 	}();
 	if (bStateActive && State && (!WaveProofPrefix.IsEmpty() || !CrowdProofPrefix.IsEmpty()))
@@ -744,7 +742,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 			}
 			return true;
 		};
-		const bool bProofFrameMove = FParse::Param(FCommandLine::Get(), TEXT("ws2telegraphproofmove"));
+		const bool bProofFrameMove = WS2_PROOF_FLAG("ws2telegraphproofmove");
 		static bool bProofFrameMoveDone = false;
 		const auto TryFrameMove = [&](const FWS2SpawnTelegraph& Row, const TCHAR* KindName) -> bool
 		{
@@ -787,7 +785,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 				ProofPawn->SetActorLocation(FVector(WorldSpot.X, WorldSpot.Y, 42.0), false, nullptr, ETeleportType::TeleportPhysics);
 				bProofFrameMoveDone = true;
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("TELEGRAPH PROOF FRAME MOVE kind=%s serial=%d targetWorld=(%.1f,%.1f) playerWorld=(%.1f,%.1f) screenOffset=(%.0f,%.0f)"),
+					WS2_PROOF_TEXT(TEXT("TELEGRAPH PROOF FRAME MOVE kind=%s serial=%d targetWorld=(%.1f,%.1f) playerWorld=(%.1f,%.1f) screenOffset=(%.0f,%.0f)"), TEXT("%s%d%.1f%.1f%.1f%.1f%.0f%.0f")),
 					KindName, Row.Serial, Target.X, Target.Y, WorldSpot.X, WorldSpot.Y, Offset.X, Offset.Y));
 				return true;
 			}
@@ -887,7 +885,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 						{
 							++Capture.Attempts;
 							WS2PackageTrace::Write(FString::Printf(
-								TEXT("TELEGRAPH PROOF %s RETRY kind=%s serial=%d frames=%d of=%d attempt=%d"),
+								WS2_PROOF_TEXT(TEXT("TELEGRAPH PROOF %s RETRY kind=%s serial=%d frames=%d of=%d attempt=%d"), TEXT("%s%s%d%d%d%d")),
 								bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Capture.Attempts));
 							Capture.Serial = INDEX_NONE;
 							Capture.ShotIndex = 0;
@@ -905,7 +903,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 							Capture.CompletedSerial = Capture.Serial;
 							Capture.bDone = true;
 							WS2PackageTrace::Write(FString::Printf(
-								TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"),
+								WS2_PROOF_TEXT(TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"), TEXT("%s%s%d%d%d%d")),
 								bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Incoming));
 						}
 					}
@@ -997,7 +995,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 				const float PatchR = WS2SpawnTelegraphVisual::PatchRadius(Target->Radius, static_cast<float>(Progress), bCatchUpRow);
 				const float CoreR = WS2SpawnTelegraphVisual::CoreRadius(PatchR, static_cast<float>(Progress));
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("TELEGRAPH PROOF FRAME kind=%s source=%s serial=%d id=%s index=%d path=%s progress=%.2f remaining=%.2f radius=%.1f patchR=%.1f coreR=%.1f patches=%d stripes=%d catchPatches=%d catchStripes=%d catchRings=%d screen=(%.0f,%.0f) screenR=%.0f incoming=%d next=%.2f hud=\"%s\" catchUpPulse=%d viewport=%dx%d"),
+					WS2_PROOF_TEXT(TEXT("TELEGRAPH PROOF FRAME kind=%s source=%s serial=%d id=%s index=%d path=%s progress=%.2f remaining=%.2f radius=%.1f patchR=%.1f coreR=%.1f patches=%d stripes=%d catchPatches=%d catchStripes=%d catchRings=%d screen=(%.0f,%.0f) screenR=%.0f incoming=%d next=%.2f hud=\"%s\" catchUpPulse=%d viewport=%dx%d"), TEXT("%s%s%d%s%d%s%.2f%.2f%.1f%.1f%.1f%d%d%d%d%d%.0f%.0f%.0f%d%.2f%s%d%d%d")),
 					KindName, SourceName(Target->Source), Target->Serial, *Target->EnemyId.ToString(), Capture.ShotIndex,
 					*Path, Progress, FMath::Max(0.0, static_cast<double>(Target->ImpactTime) - Now), Target->Radius,
 					PatchR, CoreR, Patch.Num(), Stripes.Num(), CatchUpPatch.Num(), CatchUpStripes.Num(), CatchUpRings.Num(),
@@ -1009,7 +1007,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 					Capture.CompletedSerial = Capture.Serial;
 					Capture.bDone = true;
 					WS2PackageTrace::Write(FString::Printf(
-						TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"),
+						WS2_PROOF_TEXT(TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"), TEXT("%s%s%d%d%d%d")),
 						bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Incoming));
 				}
 			}
@@ -1242,7 +1240,9 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 
 void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 {
+#if !UE_BUILD_SHIPPING
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::WeaponEffectRender);
+#endif
 	const WS2EffectDensity::ELevel Density = WS2EffectDensity::Current();
 	const int32 AccentLimit = FMath::Min(MaxAccentParticles, WS2EffectDensity::AccentBudget(Density));
 	if (Effects.IsEmpty())
@@ -1512,7 +1512,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			return Existing->Get();
 		}
+#if !UE_BUILD_SHIPPING
 		const WS2FrameProbe::FScope LayerTiming(WS2FrameProbe::EScope::EffectLayerSetup);
+#endif
 		const bool bRounded = !bCore && (bSplash || (!bCoverImpact && (HasRoundedAccent(Style) || (PaletteKey > 0 && PaletteKey % 3 == 0))));
 		UStaticMesh* Mesh = bSprite ? WeaponRenderPlane.Get()
 			: (bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get());
@@ -2363,7 +2365,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 							WS2WeaponVisual::Profile(Fx.Style).Family, Fx.Start.X, Fx.Start.Y, Fx.StartHeight,
 							Direction.X, Direction.Y, Fx.StartedAt, Pixel.X, Pixel.Y, Facing.X, Facing.Y, GetAliveCount()));
 					}
+#if !UE_BUILD_SHIPPING
 					WS2FrameProbe::RecordScreenshotRequest();
+#endif
 					FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s.png"), *ShotStem, EffectName(Fx.Kind)), true, false);
 				}
 			}

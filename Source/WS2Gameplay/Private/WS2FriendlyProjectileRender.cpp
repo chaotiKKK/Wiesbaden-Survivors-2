@@ -388,7 +388,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			{
 				return nullptr;
 			}
+#if !UE_BUILD_SHIPPING
 			const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::ProjectileLayerSetup);
+#endif
 			UStaticMesh* Shape = bAuthoredPart
 				? LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(PartMesh))
 				: Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
@@ -568,7 +570,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 				FMath::FloorToInt32(Bounds.Min.X), FMath::FloorToInt32(Bounds.Min.Y),
 				FMath::CeilToInt32(Bounds.Max.X), FMath::CeilToInt32(Bounds.Max.Y), Tail.X, Tail.Y, Head.X, Head.Y));
 			CapturedPlayerProjectileLooks.Add(LookIndex);
+#if !UE_BUILD_SHIPPING
 			WS2FrameProbe::RecordScreenshotRequest();
+#endif
 			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s.png"), *ShotStem, Look.Shape), false, false);
 		}
 	}

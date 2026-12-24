@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.63"),
+			{
+				TEXT("HUD: Neues HUD-Profil VOLL / KOMPAKT / MINIMAL in den Optionen; KOMPAKT blendet Tipps, FPS-Zeile und Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste."),
+				TEXT("Übersicht: Fernkampf- und Hilfsgegner tragen ein eigenes Bodensymbol (Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte); Fähigkeitseingaben kurz vor Ende der Abklingzeit gehen nicht verloren."),
+				TEXT("Leistung und Größe: weniger Speicherarbeit pro Frame in HUD und Gegnerdarstellung, Proof-Code nur noch in Entwicklungs-Builds; die Android-APK sinkt durch die 1024er-Texturgrenze auf rund 229,6 MB (Boden am Telefon etwas weicher)."),
+				TEXT("Android: Versionscode 80; das Update von 1.1.62 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.62"),
 			{
 				TEXT("Übersicht: Kontakt-Schatten unter regulären Gegnern sind jetzt standardmäßig an und machen Figuren in dichten Wellen besser unterscheidbar (-ws2enemyshadow=0 schaltet sie ab, 2 macht sie breiter)."),

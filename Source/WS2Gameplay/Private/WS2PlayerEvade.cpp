@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2ProofCompat.h"
 
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -62,7 +63,7 @@ void AWS2PlayerPawn::GrantHudProofBuff()
 	}
 	AdrenalineUntil = FMath::Max(AdrenalineUntil, static_cast<float>(HeroAbilityNow()) + WS2EvadeFeel::AdrenalineSeconds());
 	ForceNetUpdate();
-	WS2PackageTrace::Write(TEXT("HUD PROOF BUFF label=ADRENALIN"));
+	WS2PackageTrace::Write(WS2_PROOF_TEXT(TEXT("HUD PROOF BUFF label=ADRENALIN"), TEXT("")));
 #endif
 }
 

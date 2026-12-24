@@ -8,6 +8,21 @@ struct FSlateBrush;
 
 namespace WS2InterfaceStyle
 {
+	/** Saved HUD profile: Full shows every hint, Compact hides tips/FPS/wave preview during a wave, Minimal hides the build bar too. */
+	enum class EWS2HudProfile : uint8
+	{
+		Full = 0,
+		Compact = 1,
+		Minimal = 2
+	};
+	WS2UI_API EWS2HudProfile HudProfile();
+	WS2UI_API void SetHudProfile(EWS2HudProfile Profile);
+	WS2UI_API EWS2HudProfile CycleHudProfile();
+	WS2UI_API const TCHAR* HudProfileLabel();
+	WS2UI_API bool HudProfileShowsFpsLine();
+	WS2UI_API bool HudProfileShowsTips();
+	WS2UI_API bool HudProfileShowsBuildBar();
+	WS2UI_API bool HudProfileShowsWavePreviewDuringWave();
 	/** Restrained warm brass accent for headings, focus and highlights. */
 	inline const FLinearColor Accent(0.93f, 0.80f, 0.56f);
 	inline const FLinearColor Ink(0.012f, 0.018f, 0.028f);

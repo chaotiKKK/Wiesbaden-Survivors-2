@@ -16,6 +16,7 @@
 #include "WS2Arena.h"
 #include "WS2CombatFeel.h"
 #include "WS2Data.h"
+#include "WS2GroundBars.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2PackageTrace.h"
@@ -140,41 +141,41 @@ namespace
 		return Layer;
 	}
 
-	bool AddDefeatCard(UInstancedStaticMeshComponent* Layer, const FVector& Position, double Heading,
-		const FVector2D& Size, int32 Row, float Progress, float Opacity)
+	using FDefeatFrameMap = TMap<UInstancedStaticMeshComponent*, FWS2InstanceFrameBuffer>;
+
+	bool AddDefeatCard(FDefeatFrameMap& FrameData, UInstancedStaticMeshComponent* Layer, const FVector& Position,
+		double Heading, const FVector2D& Size, int32 Row, float Progress, float Opacity)
 	{
 		if (!Layer || Opacity <= 0.015f)
 		{
 			return false;
 		}
-		const int32 Instance = Layer->AddInstance(FTransform(FRotator(0.0, Heading, 0.0),
-			Position, FVector(Size.X * 0.01, Size.Y * 0.01, 1.0)), true);
-		if (Instance != INDEX_NONE)
-		{
-			Layer->SetCustomDataValue(Instance, 0, static_cast<float>(Row), false);
-			Layer->SetCustomDataValue(Instance, 1, FMath::FloorToFloat(FMath::Clamp(Progress * 4.f, 0.f, 3.f)), false);
-			Layer->SetCustomDataValue(Instance, 2, FMath::Min(1.f, Opacity), false);
-		}
-		return Instance != INDEX_NONE;
+		FWS2InstanceFrameBuffer& Buffer = FrameData.FindOrAdd(Layer);
+		Buffer.Transforms.Add(FTransform(FRotator(0.0, Heading, 0.0),
+			Position, FVector(Size.X * 0.01, Size.Y * 0.01, 1.0)));
+		Buffer.CustomData.Add(static_cast<float>(Row));
+		Buffer.CustomData.Add(FMath::FloorToFloat(FMath::Clamp(Progress * 4.f, 0.f, 3.f)));
+		Buffer.CustomData.Add(FMath::Min(1.f, Opacity));
+		return true;
 	}
 
-	void AddBlendedDust(UInstancedStaticMeshComponent* Layer, const FVector& Position, double Heading,
-		const FVector2D& Size, float Progress, float Opacity)
+	void AddBlendedDust(FDefeatFrameMap& FrameData, UInstancedStaticMeshComponent* Layer, const FVector& Position,
+		double Heading, const FVector2D& Size, float Progress, float Opacity)
 	{
 		// The four-frame atlas is point-selected by the material. Crossfade two
 		// adjacent frames so that a slowly expanding puff does not jump in steps.
 		const float Frame = FMath::Clamp(Progress, 0.f, 1.f) * 3.f;
 		const int32 First = FMath::FloorToInt(Frame);
 		const float Blend = Frame - First;
-		AddDefeatCard(Layer, Position, Heading, Size, 1, (First + 0.5f) * 0.25f, Opacity * (1.f - Blend));
+		AddDefeatCard(FrameData, Layer, Position, Heading, Size, 1, (First + 0.5f) * 0.25f, Opacity * (1.f - Blend));
 		if (First < 3 && Blend > 0.015f)
 		{
-			AddDefeatCard(Layer, Position, Heading, Size, 1, (First + 1.5f) * 0.25f, Opacity * Blend);
+			AddDefeatCard(FrameData, Layer, Position, Heading, Size, 1, (First + 1.5f) * 0.25f, Opacity * Blend);
 		}
 	}
 
-	int32 AddDefeatMark(UInstancedStaticMeshComponent* Outline, UInstancedStaticMeshComponent* Face,
-		const FRotationMatrix& View, const FVector& Origin, double Size)
+	int32 AddDefeatMark(FDefeatFrameMap& FrameData, UInstancedStaticMeshComponent* Outline,
+		UInstancedStaticMeshComponent* Face, const FRotationMatrix& View, const FVector& Origin, double Size)
 	{
 		if (!Outline || !Face || Size < 9.0)
 		{
@@ -191,17 +192,19 @@ namespace
 			const FVector Diagonal = Right * (Index < 2 ? -1.0 : 1.0) + Up * (Index % 2 == 0 ? -1.0 : 1.0);
 			const FQuat Rotation = FRotationMatrix::MakeFromXZ(Diagonal, TowardsCamera).ToQuat();
 			const FVector Center = Origin + Diagonal * (Size * 0.39);
-			Outline->AddInstance(FTransform(Rotation, Center,
-				FVector(Size * 0.55 + Stroke, Stroke * 2.0, 1.8) * 0.01), true);
-			Bars += Face->AddInstance(FTransform(Rotation, Center + TowardsCamera * 1.4,
-				FVector(Size * 0.55, Stroke, 1.2) * 0.01), true) != INDEX_NONE ? 1 : 0;
+			FrameData.FindOrAdd(Outline).Transforms.Add(FTransform(Rotation, Center,
+				FVector(Size * 0.55 + Stroke, Stroke * 2.0, 1.8) * 0.01));
+			FrameData.FindOrAdd(Face).Transforms.Add(FTransform(Rotation, Center + TowardsCamera * 1.4,
+				FVector(Size * 0.55, Stroke, 1.2) * 0.01));
+			++Bars;
 		}
 		return Bars;
 	}
 
-	int32 AddGroundDefeatSplash(UInstancedStaticMeshComponent* Shade, UInstancedStaticMeshComponent* Light,
-		const FVector& Origin, const FVector& Travel, double Heading, double Radius, bool bElite,
-		bool bDetailed, double ClusterScale, float MotionScale, const FDefeatCueTiming& Timing, uint32 Seed)
+	int32 AddGroundDefeatSplash(FDefeatFrameMap& FrameData, UInstancedStaticMeshComponent* Shade,
+		UInstancedStaticMeshComponent* Light, const FVector& Origin, const FVector& Travel, double Heading,
+		double Radius, bool bElite, bool bDetailed, double ClusterScale, float MotionScale,
+		const FDefeatCueTiming& Timing, uint32 Seed)
 	{
 		if (!Shade || !Light || Timing.SplashOpacity <= 0.015f)
 		{
@@ -220,7 +223,7 @@ namespace
 		const auto Place = [&](UInstancedStaticMeshComponent* Layer, const FVector& Position, double Height, double Yaw,
 			double W, double H, int32 Row, float FrameAge, float Strength)
 		{
-			return AddDefeatCard(Layer, Position + FVector(0.0, 0.0, Height), Yaw, FVector2D(W, H),
+			return AddDefeatCard(FrameData, Layer, Position + FVector(0.0, 0.0, Height), Yaw, FVector2D(W, H),
 				Row, FrameAge, Opacity * Strength) ? 1 : 0;
 		};
 		// A dark irregular rim separates the wet shape from pale paving. The two colored lobes break its symmetry.
@@ -407,30 +410,17 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 
 void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 {
-	const auto Clear = [](const TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Components)
+	// Every defeat layer keeps its existing instances: this frame only collects
+	// transforms and card data, and FlushEnemyDefeatLayers updates the prefix in
+	// place and adds or removes the tail.
+	FDefeatFrameMap& FrameData = EnemyDefeatFrameLayers;
+	for (auto& Pair : FrameData)
 	{
-		for (UInstancedStaticMeshComponent* Layer : Components)
-		{
-			if (Layer && Layer->GetInstanceCount() > 0)
-			{
-				Layer->ClearInstances();
-			}
-		}
-	};
-	Clear(EnemyDefeatFragments);
-	Clear(EnemyDefeatLight);
-	Clear(EnemyDefeatDust);
-	Clear(EnemyDefeatMarks);
-	Clear(EnemyDefeatGroundLight);
-	for (UInstancedStaticMeshComponent* Layer : {EnemyDefeatMarkOutline.Get(), EnemyDefeatGroundShade.Get()})
-	{
-		if (Layer && Layer->GetInstanceCount() > 0)
-		{
-			Layer->ClearInstances();
-		}
+		Pair.Value.Reset();
 	}
 	if (Effects.IsEmpty() || EnemyDefeatFragments.IsEmpty())
 	{
+		FlushEnemyDefeatLayers();
 		return;
 	}
 
@@ -494,11 +484,11 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		const double MarkSize = FMath::Clamp(Radius * (bElite ? 2.34 : 2.12), 34.0, bElite ? 62.0 : 53.0)
 			* MarkScreenScale * Timing.MarkScale * FMath::Lerp(1.0, 1.10, ClusterStrength);
 		const int32 Palette = bElite ? 1 : 0;
-		const int32 MarkBars = AddDefeatMark(EnemyDefeatMarkOutline.Get(), EnemyDefeatMarks[Palette].Get(),
+		const int32 MarkBars = AddDefeatMark(FrameData, EnemyDefeatMarkOutline.Get(), EnemyDefeatMarks[Palette].Get(),
 			View, MarkOrigin, MarkSize);
-		const int32 SplashCards = AddGroundDefeatSplash(EnemyDefeatGroundShade.Get(), EnemyDefeatGroundLight[Palette].Get(),
-			Origin, Blow, Heading, Radius, bElite, Effect.bDetailedDefeat, FMath::Lerp(1.0, 1.24, ClusterStrength),
-			MotionScale, Timing, Seed);
+		const int32 SplashCards = AddGroundDefeatSplash(FrameData, EnemyDefeatGroundShade.Get(),
+			EnemyDefeatGroundLight[Palette].Get(), Origin, Blow, Heading, Radius, bElite, Effect.bDetailedDefeat,
+			FMath::Lerp(1.0, 1.24, ClusterStrength), MotionScale, Timing, Seed);
 		bool bBurstCore = false;
 		bool bBurstRim = false;
 		int32 ShardsDrawn = 0;
@@ -515,13 +505,13 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const float CoreAge = T / 0.26f;
 			const double Core = FMath::Max(62.0, Radius * (Look.bPressure ? 4.6 : 4.3));
 			const FVector BurstCenter = Origin + FVector(0.0, 0.0, 36.0 + Effect.StartHeight * (1.f - T));
-			bBurstCore = AddDefeatCard(Light, BurstCenter, Heading,
+			bBurstCore = AddDefeatCard(FrameData, Light, BurstCenter, Heading,
 				FVector2D(Core * (0.87 + Push * 0.74), Core * (0.79 + Push * 0.60)), 0, CoreAge,
 				(1.f - FMath::SmoothStep(0.13f, 1.f, CoreAge)) * FlashBudget.BurstAlphaScale);
 
 			const float RimAge = T / 0.40f;
 			const double RimSize = Core * (0.98 + 2.15 * Push * MotionScale);
-			bBurstRim = AddDefeatCard(Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
+			bBurstRim = AddDefeatCard(FrameData, Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
 				FVector2D(RimSize, RimSize), 2, RimAge,
 				0.86f * (1.f - FMath::SmoothStep(0.09f, 1.f, RimAge)) * FlashBudget.BurstAlphaScale);
 
@@ -532,7 +522,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Diameter = Radius * (2.4 + Look.Reach * (Look.bPressure ? 2.05 : 1.55) * Push);
 			const float WaveOpacity = (Look.bPressure ? 0.58f : 0.36f)
 				* (1.f - FMath::SmoothStep(0.0f, 1.f, WaveAge)) * FlashBudget.SplashAlphaScale;
-			AddDefeatCard(Light, Origin + FVector(0.0, 0.0, 5.0), Heading + 13.0,
+			AddDefeatCard(FrameData, Light, Origin + FVector(0.0, 0.0, 5.0), Heading + 13.0,
 				FVector2D(Diameter, Diameter), 2, WaveAge, WaveOpacity);
 
 			const int32 Plumes = FMath::Min(Look.bPressure ? 4 : 3, FlashBudget.MaxPlumes);
@@ -545,7 +535,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 					+ FVector(0.0, 0.0, 6.0 + Radius * (bWet ? 0.18 : 0.38) * Push);
 				const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
 					* (bWet ? 0.53f : 1.f) * FMath::SmoothStep(0.0f, 0.17f, T) * Shrink * FlashBudget.DustAlphaScale;
-				AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
+				AddBlendedDust(FrameData, Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 			}
 
 			// Clear radial pop: every kill throws a ring of bright fragments
@@ -560,7 +550,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				const double Spark = FMath::Max(18.0, Radius * 1.95) * (1.f - PopAge * 0.72f);
 				const FVector PopPos = Origin + Radial * Distance + Blow * (PopAge * Radius * 0.42)
 					+ FVector(0.0, 0.0, 22.0 + Radius * 0.65 + Radius * 0.5 * (1.f - PopAge));
-				AddDefeatCard(Light, PopPos, Yaw, FVector2D(Spark, Spark * 0.42), 3, PopAge,
+				AddDefeatCard(FrameData, Light, PopPos, Yaw, FVector2D(Spark, Spark * 0.42), 3, PopAge,
 					0.98f * (1.f - FMath::SmoothStep(0.25f, 1.f, PopAge)));
 			}
 			const float FragmentFade = 1.f - FMath::SmoothStep(bCorroded ? 0.15f : 0.76f, bCorroded ? 0.65f : 1.f, T);
@@ -593,14 +583,15 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				if (Length > 0.85)
 				{
 					Fragment.SetTranslation(Position);
-					ShardsDrawn += Fragments->AddInstance(Fragment, true) != INDEX_NONE ? 1 : 0;
+					FrameData.FindOrAdd(Fragments).Transforms.Add(Fragment);
+					++ShardsDrawn;
 				}
 				if (T < 0.40f && (Index % 2 == 0 || T < 0.18f)
 					&& (!bReduceFlash || TrailSparksDrawn < FlashBudget.MaxTrailSparks))
 				{
 					++TrailSparksDrawn;
 					const double Spark = FMath::Max(16.0, Radius * 2.05) * (1.0 - T);
-					AddDefeatCard(Light, Position + Radial * Radius * 0.46, Yaw,
+					AddDefeatCard(FrameData, Light, Position + Radial * Radius * 0.46, Yaw,
 						FVector2D(Spark, Spark * 0.43), 3, T / 0.36f,
 						0.97f * (1.f - FMath::SmoothStep(0.08f, 0.36f, T)));
 				}
@@ -645,18 +636,33 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			break;
 		}
 	}
-	for (const auto* CardComponents : {&EnemyDefeatDust, &EnemyDefeatLight, &EnemyDefeatGroundLight})
+	FlushEnemyDefeatLayers();
+}
+
+void AWS2Crowd::FlushEnemyDefeatLayers()
+{
+	for (auto& Pair : EnemyDefeatFrameLayers)
 	{
-		for (UInstancedStaticMeshComponent* Layer : *CardComponents)
+		UInstancedStaticMeshComponent* Layer = Pair.Key;
+		FWS2InstanceFrameBuffer& Buffer = Pair.Value;
+		if (!Layer)
 		{
-			if (Layer && Layer->GetInstanceCount() > 0)
-			{
-				Layer->MarkRenderStateDirty();
-			}
+			Buffer.Reset();
+			continue;
 		}
-	}
-	if (EnemyDefeatGroundShade && EnemyDefeatGroundShade->GetInstanceCount() > 0)
-	{
-		EnemyDefeatGroundShade->MarkRenderStateDirty();
+		const int32 Count = Buffer.Transforms.Num();
+		const bool bCards = Buffer.CustomData.Num() == Count * DefeatDataFloats;
+		WS2GroundBars::FlushMesh(Layer, Buffer.Transforms, true);
+		if (bCards && Count > 0)
+		{
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				Layer->SetCustomDataValue(Index, 0, Buffer.CustomData[Index * DefeatDataFloats + 0], false);
+				Layer->SetCustomDataValue(Index, 1, Buffer.CustomData[Index * DefeatDataFloats + 1], false);
+				Layer->SetCustomDataValue(Index, 2, Buffer.CustomData[Index * DefeatDataFloats + 2], false);
+			}
+			Layer->MarkRenderStateDirty();
+		}
+		Buffer.Reset();
 	}
 }

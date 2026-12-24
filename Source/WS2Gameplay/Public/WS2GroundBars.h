@@ -31,7 +31,13 @@ namespace WS2GroundBars
 
 	WS2GAMEPLAY_API UInstancedStaticMeshComponent* CreateMesh(AActor& Owner, USceneComponent* Root,
 		UStaticMesh* Cube, UMaterialInterface* Material, const TCHAR* Name, const FLinearColor& Color);
-	WS2GAMEPLAY_API void FlushMesh(UInstancedStaticMeshComponent* Mesh, const TArray<FTransform>& Transforms);
+	/**
+	 * Writes Transforms into Mesh without clearing it: the existing prefix is
+	 * updated in place, only trailing instances are added or removed. The
+	 * result equals a full clear and refill with the same count and order.
+	 */
+	WS2GAMEPLAY_API void FlushMesh(UInstancedStaticMeshComponent* Mesh, const TArray<FTransform>& Transforms,
+		bool bWorldSpace = false);
 	WS2GAMEPLAY_API FVector2D Polar(const FVector2D& Center, double Radius, double Angle);
 	WS2GAMEPLAY_API FTransform Segment(const FVector2D& From, const FVector2D& To, double Width, double Z, double Height);
 	/** Adds one accent bar and its wider, slightly lower dark outline. */

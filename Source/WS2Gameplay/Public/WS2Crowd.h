@@ -103,6 +103,8 @@ struct FWS2ThreatMarker
 	bool bBoss = false;
 	bool bElite = false;
 	bool bBounty = false;
+	/** Encoded EWS2EnemyRoleMarker; 0 for ordinary enemies. */
+	uint8 RoleMarker = 0;
 };
 
 USTRUCT()
@@ -229,6 +231,20 @@ struct FWS2NetPickup
  * sub-step and rendered through instanced meshes, which is what keeps hundreds of
  * bodies affordable.
  */
+/** Per-frame instance buffer for one layer that is flushed incrementally. */
+struct FWS2InstanceFrameBuffer
+{
+	TArray<FTransform> Transforms;
+	/** Optional 3-float card data per instance (row, atlas frame, opacity). */
+	TArray<float> CustomData;
+
+	void Reset()
+	{
+		Transforms.Reset();
+		CustomData.Reset();
+	}
+};
+
 UCLASS()
 class WS2GAMEPLAY_API AWS2Crowd : public AActor
 {
@@ -847,6 +863,15 @@ private:
 	static void FlushInstanceLayers(TMap<UInstancedStaticMeshComponent*, TArray<FTransform>>& Layers,
 		bool bWorldSpace = false);
 	/**
+	 * Direct-write body layers (authority boss bodies and the tank heading
+	 * diagnostic): existing instances are updated in place and only the
+	 * trailing instances are added or removed each frame. The instance index
+	 * stays the live ISM index, because painted bosses and silhouette queries
+	 * read it in the same frame.
+	 */
+	int32 SubmitDirectInstance(UInstancedStaticMeshComponent& Mesh, const FTransform& Transform);
+	void TrimFrameInstances();
+	/**
 	 * Party badges on the field: one flat plate plus the party logo on the
 	 * floor beside every enemy. Four instanced layers per role instead of one
 	 * component per body keep the draw calls constant on Android.
@@ -865,10 +890,16 @@ private:
 	bool StepHitFeedbackProof(float DeltaSeconds);
 	void InitHitFeedbackMeshes();
 	void ClearHitFeedbackMeshes();
+	/** Starts a frame: clears the layout trackers and the per-layer write buffers. */
+	void BeginHitFeedbackFrame();
+	/** Writes all hit-feedback layers incrementally (prefix in place, tail add/remove). */
+	void FlushHitFeedbackMeshes();
 	void EnsureEnemyStatusMeshes();
 	/** Rendered boss instance transform and mesh-local bounds (scale, rotation, pulse and bob included). */
 	bool GetBossVisualBox(int32 BossDefIndex, FTransform& OutTransform, FBox& OutLocalBounds) const;
 	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
+	/** Draws the role-specific floor sign under a special enemy. */
+	void DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex);
 	void DrawEliteAura(const FVector2D& World, float Radius);
 	void DrawBreschePressure(const FVector2D& World, float Radius, uint8 StatusFlags, float Fraction, float Pulse);
 	void DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life);
@@ -897,6 +928,7 @@ private:
 	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
 		EWS2WeaponStyle Style);
 	void RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects);
+	void FlushEnemyDefeatLayers();
 	void PublishBossDefeat(const FEnemy& Enemy);
 	static bool IsMetallicBossDefeat(int32 BossIndex);
 	bool UpdateBossDefeat();
@@ -1273,6 +1305,8 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> EnemyDefeatGroundShade;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatGroundLight;
+	/** Per-frame transforms per enemy-defeat layer; flushed incrementally in RenderEnemyDefeats. */
+	TMap<UInstancedStaticMeshComponent*, FWS2InstanceFrameBuffer> EnemyDefeatFrameLayers;
 	TSet<uint32> TraceEnemyDefeatVisuals;
 	int32 EnemyDefeatTraceCount = 0;
 	uint8 CapturedEnemyDefeatProfiles = 0;
@@ -1301,6 +1335,12 @@ private:
 	// them; without -ws2enemyshadow it costs nothing and changes nothing.
 	UPROPERTY()
 	UInstancedStaticMeshComponent* EnemyShadowMesh = nullptr;
+	/** Per-frame shadow transforms; flushed in place into EnemyShadowMesh. */
+	TArray<FTransform> EnemyShadowInstances;
+	/** Instances written per direct-write mesh in this frame; the tail is trimmed afterwards. */
+	TMap<UInstancedStaticMeshComponent*, int32> DirectFrameCursor;
+	/** Per-frame transforms per hit-feedback layer; flushed incrementally after the enemy loop. */
+	TMap<UInstancedStaticMeshComponent*, FWS2InstanceFrameBuffer> HitFeedbackFrameLayers;
 
 	bool bSalvagePickup = false;
 	int32 TracedPickupTier = INDEX_NONE;
@@ -1322,6 +1362,8 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusSparkLayers;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusGlyphLayers;
+	/** Floor signs of the five special enemy roles, indexed by EWS2EnemyRoleMarker. */
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyRoleMarkerLayers;
 	/** Bresche pressure ring: dark track, amber fill and the short gain-pulse sparks. */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BrescheTrackLayer;

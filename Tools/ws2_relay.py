@@ -98,10 +98,10 @@ class RelayServer:
                 upstream.close()
             except OSError:
                 pass
-        if notify:
-            self._reply(guest_addr, "WS2ERR host")
         self._emit("guest_left", code=code, addr=format_endpoint(guest_addr),
                    guests=len(room["guests"]), reason=reason)
+        if notify:
+            self._reply(guest_addr, "WS2ERR host")
 
     def _handle_control(self, data, addr):
         try:
@@ -129,10 +129,10 @@ class RelayServer:
             room["seen"] = now
             self.rooms[code] = room
             self.stats["host_registers"] += 1
-            self._reply(addr, f"WS2REG-OK {code}")
             if old is None or replaced:
                 self._emit("host_registered", code=code, addr=format_endpoint(addr),
                            guests=len(room["guests"]), replaced=replaced)
+            self._reply(addr, f"WS2REG-OK {code}")
             return True
         if len(parts) == 2 and parts[0] == "WS2JOIN":
             code = normalize_code(parts[1])

@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2ProofCompat.h"
 #include "WS2WeaponFusion.h"
 
 #include "Components/SphereComponent.h"
@@ -1093,7 +1094,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			RegenProofAmount += Hp - BeforeRegen;
 			if (RegenProofElapsed >= 2.f)
 			{
-				const FString Marker = FString::Printf(TEXT("STAT REGEN PROOF rate=%.3f dt=%.3f healed=%.3f hp=%.3f maxHp=%.3f"),
+				const FString Marker = FString::Printf(WS2_PROOF_TEXT(TEXT("STAT REGEN PROOF rate=%.3f dt=%.3f healed=%.3f hp=%.3f maxHp=%.3f"), TEXT("%.3f%.3f%.3f%.3f%.3f")),
 					HpRegen, RegenProofElapsed, RegenProofAmount, Hp, MaxHp);
 				UE_LOG(LogWS2Player, Display, TEXT("%s"), *Marker);
 				WS2PackageTrace::Write(Marker);

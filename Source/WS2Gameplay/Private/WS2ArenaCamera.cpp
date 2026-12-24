@@ -1,4 +1,5 @@
 #include "WS2ArenaCamera.h"
+#include "WS2ProofCompat.h"
 
 #include "Camera/CameraComponent.h"
 #include "WS2Arena.h"
@@ -440,9 +441,9 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	}
 	// Close-up proof view for the imported character review. The normal arena
 	// camera stays untouched unless this explicit debug switch is present.
-	else if (FParse::Param(FCommandLine::Get(), TEXT("ws2charproof")))
+	else if (WS2_PROOF_FLAG("ws2charproof"))
 	{
-		const bool bHenryProof = FParse::Param(FCommandLine::Get(), TEXT("ws2henryproof"));
+		const bool bHenryProof = WS2_PROOF_FLAG("ws2henryproof");
 		// The combat lens is a narrow 35-degree horizontal frame. Character
 		// proofs need a normal lens so the figure fits without being clipped.
 		Camera->SetFieldOfView(55.f);

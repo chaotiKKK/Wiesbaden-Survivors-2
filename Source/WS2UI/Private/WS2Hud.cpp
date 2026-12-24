@@ -1908,7 +1908,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
 					[
 						SAssignNew(LayoutBuildBar, SVerticalBox)
-						.Visibility_Lambda([this] { return State.IsValid() && State->BuildBar.HasContent()
+						.Visibility_Lambda([this] { return IsBuildBarVisible()
 							? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 						+ SVerticalBox::Slot().AutoHeight()
 						[
@@ -2491,7 +2491,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::PreviewCardMobileMaxWidth),
 						WS2HudLayout::Constants::PreviewCardMobileWidthFraction));
 				})
-				.Visibility_Lambda([this] { return State.IsValid() && State->bWavePreviewValid && !State->bShopOpen && !HasRunResult()
+				.Visibility_Lambda([this] { return IsWavePreviewVisible()
 					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)
@@ -2620,9 +2620,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
 				// Touch players get the essential controls without a dismissible card
 				// covering the middle of wave 1; desktop keeps the option-controlled tip.
-				.Visibility_Lambda([this] { return !bMobileLayout && State.IsValid() && State->Wave <= 1 && !State->bShopOpen
-					&& !State->bWavePreviewValid && !State->bThirdPersonCamera && !HasRunResult()
-					&& !WS2InterfaceStyle::OnboardingHidden()
+				.Visibility_Lambda([this] { return IsOnboardingHintVisible()
 					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)
@@ -2782,7 +2780,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup, &MaterialCounter) ]
 							+ SVerticalBox::Slot().AutoHeight()
 							[
-								SNew(SBox).Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+								SNew(SBox).Visibility_Lambda([this] { return IsFpsLineVisible()
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 								[ StatRow(false, TEXT("FPS Ø"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
 							]
 						)
@@ -4791,33 +4790,105 @@ FText SWS2Hud::KillsText() const
 
 FText SWS2Hud::MaterialsText() const
 {
-	return State.IsValid() ? FText::FromString(FString::Printf(TEXT("%d"), State->Materials)) : FText::GetEmpty();
+	// Rebuild only when the material count (or state validity) changes.
+	const bool bHasState = State.IsValid();
+	const int32 Materials = bHasState ? State->Materials : 0;
+	if (bMaterialsMemoValid && bMaterialsMemoState == bHasState && MaterialsMemoValue == Materials)
+	{
+		return MaterialsMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[4];
+#endif
+	bMaterialsMemoValid = true;
+	bMaterialsMemoState = bHasState;
+	MaterialsMemoValue = Materials;
+	MaterialsMemoText = bHasState ? FText::FromString(FString::Printf(TEXT("%d"), State->Materials)) : FText::GetEmpty();
+	return MaterialsMemoText;
 }
 
 FText SWS2Hud::FpsText() const
 {
-	return State.IsValid() ? FText::FromString(FString::Printf(TEXT("%.0f"), State->AvgFps)) : FText::GetEmpty();
+	// Rebuild only when the averaged frame rate changes.
+	const bool bHasState = State.IsValid();
+	const float AvgFps = bHasState ? State->AvgFps : 0.f;
+	if (bFpsMemoValid && bFpsMemoState == bHasState && FpsMemoValue == AvgFps)
+	{
+		return FpsMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[3];
+#endif
+	bFpsMemoValid = true;
+	bFpsMemoState = bHasState;
+	FpsMemoValue = AvgFps;
+	FpsMemoText = bHasState ? FText::FromString(FString::Printf(TEXT("%.0f"), State->AvgFps)) : FText::GetEmpty();
+	return FpsMemoText;
 }
 
 FText SWS2Hud::StatusText() const
 {
-	FString Text = State.IsValid() ? State->Status : FString();
-	const FString Goal = FusionGoalText().ToString();
-	if (!Goal.IsEmpty())
+	// Rebuild only when the status line or the fusion goal text changes.
+	const bool bHasState = State.IsValid();
+	const FText Goal = FusionGoalText();
+	if (bStatusTextMemoValid && bStatusTextMemoState == bHasState
+		&& (!bHasState || (StatusTextMemoStatus == State->Status && StatusTextMemoGoal.IdenticalTo(Goal))))
+	{
+		return StatusTextMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[0];
+#endif
+	bStatusTextMemoValid = true;
+	bStatusTextMemoState = bHasState;
+	StatusTextMemoStatus = bHasState ? State->Status : FString();
+	StatusTextMemoGoal = Goal;
+	FString Text = bHasState ? State->Status : FString();
+	const FString GoalString = Goal.ToString();
+	if (!GoalString.IsEmpty())
 	{
 		if (!Text.IsEmpty()) Text += TEXT("\n");
-		Text += Goal;
+		Text += GoalString;
 	}
-	return FText::FromString(Text);
+	StatusTextMemoText = FText::FromString(Text);
+	return StatusTextMemoText;
 }
 
 FText SWS2Hud::BossText() const
 {
-	if (!State.IsValid())
+	// Rebuild only when a boss or elite field shown in the line changes.
+	const bool bHasState = State.IsValid();
+	const bool bBossAlive = bHasState && State->bBossAlive;
+	const bool bEliteAlive = bHasState && State->bEliteAlive;
+	if (bBossTextMemoValid && bBossTextMemoState == bHasState && bBossTextMemoBossAlive == bBossAlive
+		&& bBossTextMemoEliteAlive == bEliteAlive
+		&& (!bHasState || (BossTextMemoName == State->BossName
+			&& BossTextMemoSignature == State->BossSignatureName
+			&& BossTextMemoPhase == State->BossPhase
+			&& BossTextMemoHpPct == State->BossHpPct
+			&& BossTextMemoArena == State->BossArenaName
+			&& BossTextMemoArenaEffect == State->BossArenaEffect
+			&& BossTextMemoTask == State->BossTask
+			&& BossTextMemoCounter == State->BossCounter)))
 	{
-		return FText::GetEmpty();
+		return BossTextMemoText;
 	}
-	if (State->bBossAlive)
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[1];
+#endif
+	bBossTextMemoValid = true;
+	bBossTextMemoState = bHasState;
+	bBossTextMemoBossAlive = bBossAlive;
+	bBossTextMemoEliteAlive = bEliteAlive;
+	BossTextMemoName = bHasState ? State->BossName : FString();
+	BossTextMemoSignature = bHasState ? State->BossSignatureName : FString();
+	BossTextMemoPhase = bHasState ? State->BossPhase : 0;
+	BossTextMemoHpPct = bHasState ? State->BossHpPct : 0.f;
+	BossTextMemoArena = bHasState ? State->BossArenaName : FString();
+	BossTextMemoArenaEffect = bHasState ? State->BossArenaEffect : FString();
+	BossTextMemoTask = bHasState ? State->BossTask : FString();
+	BossTextMemoCounter = bHasState ? State->BossCounter : FString();
+	if (bBossAlive)
 	{
 		FString Text = FString::Printf(TEXT("BOSS · %s"), *State->BossName);
 		if (!State->BossSignatureName.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossSignatureName);
@@ -4826,13 +4897,17 @@ FText SWS2Hud::BossText() const
 		if (!State->BossArenaEffect.IsEmpty()) Text += FString::Printf(TEXT(" (%s)"), *State->BossArenaEffect);
 		if (!State->BossTask.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossTask);
 		if (!State->BossCounter.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossCounter);
-		return FText::FromString(Text);
+		BossTextMemoText = FText::FromString(Text);
 	}
-	if (State->bEliteAlive)
+	else if (bEliteAlive)
 	{
-		return FText::FromString(FString::Printf(TEXT("ELITE · %s  ·  %.0f%%"), *State->BossName, State->BossHpPct * 100.f));
+		BossTextMemoText = FText::FromString(FString::Printf(TEXT("ELITE · %s  ·  %.0f%%"), *State->BossName, State->BossHpPct * 100.f));
 	}
-	return FText::GetEmpty();
+	else
+	{
+		BossTextMemoText = FText::GetEmpty();
+	}
+	return BossTextMemoText;
 }
 
 float SWS2Hud::BossPercent() const
@@ -6248,21 +6323,52 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRowMobile()
 
 FText SWS2Hud::FusionGoalText() const
 {
-	if (!State.IsValid() || FusionGoalId.IsEmpty()) return FText::GetEmpty();
-	for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+	// Rebuild only when the selected goal recipe or its shown progress changes.
+	const bool bHasState = State.IsValid();
+	const FWS2FusionRecipeView* Found = nullptr;
+	if (bHasState && !FusionGoalId.IsEmpty())
 	{
-		if (Recipe.Id != FusionGoalId) continue;
-		FString Text = FString::Printf(TEXT("FUSION-ZIEL: %s  %d/%d"), *Recipe.Name, Recipe.Progress, Recipe.Total);
-		if (Recipe.bReady) Text += TEXT("  ·  BEREIT");
-		else if (Recipe.bNearlyReady)
+		for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
 		{
-			Text += TEXT("  ·  GLEICH SO WEIT");
-			if (!Recipe.Missing.IsEmpty()) Text += TEXT("  ·  fehlt nur noch: ") + Recipe.Missing;
+			if (Recipe.Id != FusionGoalId) continue;
+			Found = &Recipe;
+			break;
 		}
-		else if (!Recipe.Missing.IsEmpty()) Text += TEXT("  ·  fehlt: ") + Recipe.Missing;
-		return FText::FromString(Text);
 	}
-	return FText::GetEmpty();
+	FFusionGoalKey& Memo = FusionGoalMemoKey;
+	if (bFusionGoalMemoValid && Memo.bHasState == bHasState && Memo.bFound == (Found != nullptr)
+		&& (!Found || (Memo.GoalId == FusionGoalId && Memo.Name == Found->Name
+			&& Memo.Progress == Found->Progress && Memo.Total == Found->Total
+			&& Memo.bReady == Found->bReady && Memo.bNearlyReady == Found->bNearlyReady
+			&& Memo.Missing == Found->Missing)))
+	{
+		return FusionGoalMemoText;
+	}
+	bFusionGoalMemoValid = true;
+	Memo.bHasState = bHasState;
+	Memo.bFound = Found != nullptr;
+	if (!Found)
+	{
+		FusionGoalMemoText = FText::GetEmpty();
+		return FusionGoalMemoText;
+	}
+	Memo.GoalId = FusionGoalId;
+	Memo.Name = Found->Name;
+	Memo.Progress = Found->Progress;
+	Memo.Total = Found->Total;
+	Memo.bReady = Found->bReady;
+	Memo.bNearlyReady = Found->bNearlyReady;
+	Memo.Missing = Found->Missing;
+	FString Text = FString::Printf(TEXT("FUSION-ZIEL: %s  %d/%d"), *Found->Name, Found->Progress, Found->Total);
+	if (Found->bReady) Text += TEXT("  ·  BEREIT");
+	else if (Found->bNearlyReady)
+	{
+		Text += TEXT("  ·  GLEICH SO WEIT");
+		if (!Found->Missing.IsEmpty()) Text += TEXT("  ·  fehlt nur noch: ") + Found->Missing;
+	}
+	else if (!Found->Missing.IsEmpty()) Text += TEXT("  ·  fehlt: ") + Found->Missing;
+	FusionGoalMemoText = FText::FromString(Text);
+	return FusionGoalMemoText;
 }
 
 FText SWS2Hud::FusionPreviewText() const
@@ -6325,9 +6431,27 @@ FText SWS2Hud::UpgradeBannerText() const
 
 FText SWS2Hud::UpgradeBannerDetailText() const
 {
-	if (!State.IsValid() || State->UpgradeBannerTime <= 0.f)
+	// Rebuild only when the banner visibility, subline or pip count changes.
+	const bool bHasState = State.IsValid();
+	const bool bActive = bHasState && State->UpgradeBannerTime > 0.f;
+	if (bUpgradeDetailMemoValid && bUpgradeDetailMemoState == bHasState && bUpgradeDetailMemoActive == bActive
+		&& (!bActive || (UpgradeDetailMemoSubline == State->UpgradeBannerSubline
+			&& UpgradeDetailMemoPips == State->UpgradeBannerPips)))
 	{
-		return FText::GetEmpty();
+		return UpgradeDetailMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[5];
+#endif
+	bUpgradeDetailMemoValid = true;
+	bUpgradeDetailMemoState = bHasState;
+	bUpgradeDetailMemoActive = bActive;
+	UpgradeDetailMemoSubline = bActive ? State->UpgradeBannerSubline : FString();
+	UpgradeDetailMemoPips = bActive ? State->UpgradeBannerPips : 0;
+	if (!bActive)
+	{
+		UpgradeDetailMemoText = FText::GetEmpty();
+		return UpgradeDetailMemoText;
 	}
 	FString Detail = State->UpgradeBannerSubline;
 	const FString Pips = WS2UpgradeFeel::PipMarks(State->UpgradeBannerPips);
@@ -6335,7 +6459,8 @@ FText SWS2Hud::UpgradeBannerDetailText() const
 	{
 		Detail += Detail.IsEmpty() ? Pips : FString(TEXT("  ·  ")) + Pips;
 	}
-	return FText::FromString(Detail);
+	UpgradeDetailMemoText = FText::FromString(Detail);
+	return UpgradeDetailMemoText;
 }
 
 FLinearColor SWS2Hud::UpgradeBannerColor() const
@@ -6413,6 +6538,29 @@ EVisibility SWS2Hud::CompactSecondaryUpgradeBadgeVisibility() const
 	return EVisibility::HitTestInvisible;
 }
 
+bool SWS2Hud::IsFpsLineVisible() const
+{
+	return !bMobileLayout && WS2InterfaceStyle::HudProfileShowsFpsLine();
+}
+
+bool SWS2Hud::IsBuildBarVisible() const
+{
+	return State.IsValid() && State->BuildBar.HasContent() && WS2InterfaceStyle::HudProfileShowsBuildBar();
+}
+
+bool SWS2Hud::IsOnboardingHintVisible() const
+{
+	return !bMobileLayout && State.IsValid() && State->Wave <= 1 && !State->bShopOpen
+		&& !State->bWavePreviewValid && !State->bThirdPersonCamera && !HasRunResult()
+		&& !WS2InterfaceStyle::OnboardingHidden() && WS2InterfaceStyle::HudProfileShowsTips();
+}
+
+bool SWS2Hud::IsWavePreviewVisible() const
+{
+	return State.IsValid() && State->bWavePreviewValid && !State->bShopOpen && !HasRunResult()
+		&& (WS2InterfaceStyle::HudProfileShowsWavePreviewDuringWave() || !State->bWaveActive);
+}
+
 #if !UE_BUILD_SHIPPING
 bool SWS2Hud::IsPrimaryUpgradeBadgeVisible() const
 {
@@ -6463,6 +6611,19 @@ FLinearColor SWS2Hud::GetCoopSignalBannerColorForTest() const
 bool SWS2Hud::IsPartyStatusVisibleInWaiting() const
 {
 	return State.IsValid() && State->bWaitingForShopPeers && State->PartyRows.Num() > 1 && !PartyStatusText().IsEmpty();
+}
+
+FString SWS2Hud::GetStatusTextForTest() const { return StatusText().ToString(); }
+FString SWS2Hud::GetBossTextForTest() const { return BossText().ToString(); }
+FString SWS2Hud::GetBuildBuffsTextForTest() const { return BuildBuffsText().ToString(); }
+FString SWS2Hud::GetFpsTextForTest() const { return FpsText().ToString(); }
+FString SWS2Hud::GetMaterialsTextForTest() const { return MaterialsText().ToString(); }
+FString SWS2Hud::GetUpgradeBannerDetailTextForTest() const { return UpgradeBannerDetailText().ToString(); }
+FString SWS2Hud::GetWavePreviewHeadlineTextForTest() const { return WavePreviewHeadlineText().ToString(); }
+FString SWS2Hud::GetWavePreviewDetailTextForTest() const { return WavePreviewDetailText().ToString(); }
+int32 SWS2Hud::GetTextMemoRebuildCountForTest(int32 Index) const
+{
+	return Index >= 0 && Index < 8 ? TextMemoRebuildCounts[Index] : -1;
 }
 
 FString SWS2Hud::GetPartyStatusTextForTest() const
@@ -6679,27 +6840,92 @@ float SWS2Hud::BuildSynergyCharge() const
 
 FText SWS2Hud::BuildBuffsText() const
 {
-	if (!State.IsValid() || State->BuildBar.Buffs.IsEmpty())
+	// Rebuild only when the buff chips change, including their shown tenths.
+	const bool bHasState = State.IsValid();
+	const int32 Num = bHasState ? State->BuildBar.Buffs.Num() : 0;
+	bool bSame = bBuildBuffsMemoValid && bBuildBuffsMemoState == bHasState
+		&& BuildBuffsMemoInputs.Num() == Num;
+	if (bSame)
 	{
-		return FText::GetEmpty();
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			const FWS2BuildBuffHud& Buff = State->BuildBar.Buffs[Index];
+			const FBuildBuffKey& Cached = BuildBuffsMemoInputs[Index];
+			const int32 Tenths = FMath::CeilToInt(FMath::Max(0.f, Buff.SecondsLeft) * 10.f);
+			if (Cached.Tenths != Tenths || Cached.Label != Buff.Label)
+			{
+				bSame = false;
+				break;
+			}
+		}
+	}
+	if (bSame)
+	{
+		return BuildBuffsMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[2];
+#endif
+	bBuildBuffsMemoValid = true;
+	bBuildBuffsMemoState = bHasState;
+	BuildBuffsMemoInputs.SetNum(Num);
+	for (int32 Index = 0; Index < Num; ++Index)
+	{
+		const FWS2BuildBuffHud& Buff = State->BuildBar.Buffs[Index];
+		BuildBuffsMemoInputs[Index].Label = Buff.Label;
+		BuildBuffsMemoInputs[Index].Tenths = FMath::CeilToInt(FMath::Max(0.f, Buff.SecondsLeft) * 10.f);
+	}
+	if (Num == 0)
+	{
+		BuildBuffsMemoText = FText::GetEmpty();
+		return BuildBuffsMemoText;
 	}
 	TArray<FString> Parts;
-	Parts.Reserve(State->BuildBar.Buffs.Num());
+	Parts.Reserve(Num);
 	for (const FWS2BuildBuffHud& Buff : State->BuildBar.Buffs)
 	{
 		Parts.Add(WS2StageOne::FormatBuffChip(Buff.Label, Buff.SecondsLeft));
 	}
-	return FText::FromString(TEXT("BUFFS · ") + FString::Join(Parts, TEXT("  ·  ")));
+	BuildBuffsMemoText = FText::FromString(TEXT("BUFFS · ") + FString::Join(Parts, TEXT("  ·  ")));
+	return BuildBuffsMemoText;
 }
 
 FText SWS2Hud::WavePreviewHeadlineText() const
 {
-	return State.IsValid() ? FText::FromString(State->PreviewHeadline) : FText::GetEmpty();
+	// Rebuild only when the preview headline text changes.
+	const bool bHasState = State.IsValid();
+	if (bPreviewHeadlineMemoValid && bPreviewHeadlineMemoState == bHasState
+		&& (!bHasState || PreviewHeadlineMemoSource == State->PreviewHeadline))
+	{
+		return PreviewHeadlineMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[6];
+#endif
+	bPreviewHeadlineMemoValid = true;
+	bPreviewHeadlineMemoState = bHasState;
+	PreviewHeadlineMemoSource = bHasState ? State->PreviewHeadline : FString();
+	PreviewHeadlineMemoText = bHasState ? FText::FromString(State->PreviewHeadline) : FText::GetEmpty();
+	return PreviewHeadlineMemoText;
 }
 
 FText SWS2Hud::WavePreviewDetailText() const
 {
-	return State.IsValid() ? FText::FromString(State->PreviewDetail) : FText::GetEmpty();
+	// Rebuild only when the preview detail text changes.
+	const bool bHasState = State.IsValid();
+	if (bPreviewDetailMemoValid && bPreviewDetailMemoState == bHasState
+		&& (!bHasState || PreviewDetailMemoSource == State->PreviewDetail))
+	{
+		return PreviewDetailMemoText;
+	}
+#if !UE_BUILD_SHIPPING
+	++TextMemoRebuildCounts[7];
+#endif
+	bPreviewDetailMemoValid = true;
+	bPreviewDetailMemoState = bHasState;
+	PreviewDetailMemoSource = bHasState ? State->PreviewDetail : FString();
+	PreviewDetailMemoText = bHasState ? FText::FromString(State->PreviewDetail) : FText::GetEmpty();
+	return PreviewDetailMemoText;
 }
 
 FText SWS2Hud::SelectedContractText() const

@@ -1,4 +1,5 @@
 #include "WS2Crowd.h"
+#include "WS2GroundBars.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -117,26 +118,8 @@ namespace
 
 	void UpdateHealInstances(UInstancedStaticMeshComponent* Layer, const TArray<FTransform>& Transforms)
 	{
-		if (!Layer)
-		{
-			return;
-		}
-		const int32 Existing = Layer->GetInstanceCount();
-		if (Existing != Transforms.Num())
-		{
-			if (Existing > 0)
-			{
-				Layer->ClearInstances();
-			}
-			if (!Transforms.IsEmpty())
-			{
-				Layer->AddInstances(Transforms, false, false, false);
-			}
-		}
-		else if (Existing > 0)
-		{
-			Layer->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
-		}
+		// Update existing instances in place instead of clearing the layer each frame.
+		WS2GroundBars::FlushMesh(Layer, Transforms);
 	}
 
 	const FString& HealShotPath()

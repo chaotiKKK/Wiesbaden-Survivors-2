@@ -1,9 +1,11 @@
 #include "WS2Crowd.h"
+#include "WS2ProofCompat.h"
 
 #include "WS2CombatFeel.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2FlowFeel.h"
 #include "WS2InterfaceStyle.h"
+#include "WS2EnemyRoleMarker.h"
 #include "WS2Dart.h"
 #include "WS2WeaponVisualProfile.h"
 
@@ -226,7 +228,7 @@ namespace
 		static const bool bProof = []
 		{
 			int32 Value = 0;
-			return FParse::Value(FCommandLine::Get(), TEXT("ws2impactproof="), Value) && Value > 0;
+			return WS2_PROOF_VALUE("ws2impactproof=", Value) && Value > 0;
 		}();
 		return bProof;
 	}
@@ -1430,7 +1432,8 @@ void AWS2Crowd::RenderEnemyShadow(const FVector2D& World, float Radius)
 	const float DiscRadius = Radius * Factor;
 	const double Diameter = 100.0;
 	const FVector Scale(DiscRadius * 2.0 / Diameter, DiscRadius * 2.0 / Diameter, 0.04);
-	Mesh->AddInstance(FTransform(FRotator::ZeroRotator, FVector(World.X, World.Y, 2.0), Scale), false);
+	// Collected per frame and flushed in place at the end of UpdateRender.
+	EnemyShadowInstances.Add(FTransform(FRotator::ZeroRotator, FVector(World.X, World.Y, 2.0), Scale));
 }
 
 UInstancedStaticMeshComponent* AWS2Crowd::EnsurePickupMesh()
@@ -1512,7 +1515,7 @@ void AWS2Crowd::TracePickupVisual(int32 RichCount)
 	static const bool bTrace = []
 	{
 		int32 Flag = 0;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2lootproof="), Flag) && Flag > 0;
+		return WS2_PROOF_VALUE("ws2lootproof=", Flag) && Flag > 0;
 	}();
 	const int32 Tier = RichCount > 0 ? 1 : 0;
 	if (!bTrace || Tier <= TracedPickupTier || PickupMesh->GetInstanceCount() == 0)
@@ -1915,7 +1918,9 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 		const bool bShowRegular = AliveCount > 0 && AliveCount <= 6;
 		for (const FEnemy& Enemy : Enemies)
 		{
-			if (!Enemy.bAlive || (!Enemy.bBoss && !Enemy.bElite && !bShowRegular))
+			const EWS2EnemyRoleMarker EnemyRole = Enemy.bBoss ? EWS2EnemyRoleMarker::None
+				: WS2EnemyRoleMarker::ForDefIndex(Enemy.DefIndex);
+			if (!Enemy.bAlive || (!Enemy.bBoss && !Enemy.bElite && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular))
 			{
 				continue;
 			}
@@ -1925,6 +1930,7 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 			Marker.bBoss = Enemy.bBoss;
 			Marker.bElite = Enemy.bElite && !Enemy.bBoss;
 			Marker.bBounty = Enemy.bBounty;
+			Marker.RoleMarker = static_cast<uint8>(EnemyRole);
 			Marker.BossDefIndex = Enemy.bBoss ? Enemy.BossIndex : INDEX_NONE;
 		}
 	}
@@ -1933,7 +1939,9 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 		const bool bShowRegular = !NetEnemies.Rows.IsEmpty() && NetEnemies.Rows.Num() <= 6;
 		for (const FWS2NetEnemy& Row : NetEnemies.Rows)
 		{
-			if (!Row.bBoss && !Row.bElite && !bShowRegular)
+			const EWS2EnemyRoleMarker EnemyRole = Row.bBoss ? EWS2EnemyRoleMarker::None
+				: WS2EnemyRoleMarker::ForDefIndex(Row.DefIndex);
+			if (!Row.bBoss && !Row.bElite && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular)
 			{
 				continue;
 			}
@@ -1942,15 +1950,21 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 			Marker.bBoss = Row.bBoss;
 			Marker.bElite = Row.bElite && !Row.bBoss;
 			Marker.bBounty = Row.bBounty;
+			Marker.RoleMarker = static_cast<uint8>(EnemyRole);
 			Marker.BossDefIndex = Row.bBoss ? Row.BossIndex : INDEX_NONE;
 		}
 	}
-	// Bounty, bosses and elites first so a full arrow list never drops them.
+	// Bounty, bosses, elites and special roles first so a full arrow list never drops them.
 	OutMarkers.StableSort([](const FWS2ThreatMarker& A, const FWS2ThreatMarker& B)
 	{
-		const int32 APriority = A.bBounty ? 3 : (A.bBoss ? 2 : (A.bElite ? 1 : 0));
-		const int32 BPriority = B.bBounty ? 3 : (B.bBoss ? 2 : (B.bElite ? 1 : 0));
-		return APriority > BPriority;
+		const auto Rank = [](const FWS2ThreatMarker& Marker)
+		{
+			if (Marker.bBounty) return 4;
+			if (Marker.bBoss) return 3;
+			if (Marker.bElite) return 2;
+			return Marker.RoleMarker != 0 ? 1 : 0;
+		};
+		return Rank(A) > Rank(B);
 	});
 }
 
@@ -2150,7 +2164,7 @@ void AWS2Crowd::RunStatCombatProof(AWS2PlayerPawn* Shooter)
 {
 	const auto Trace = [](const FString& Fields)
 	{
-		const FString Line = TEXT("STAT COMBAT PROOF ") + Fields;
+		const FString Line = WS2_PROOF_TEXT(TEXT("STAT COMBAT PROOF "), TEXT("")) + Fields;
 		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
 		WS2PackageTrace::Write(Line);
 	};
@@ -2962,10 +2976,12 @@ void AWS2Crowd::ClearCompletedWave(bool bKeepBossDefeat)
 
 void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 {
+#if !UE_BUILD_SHIPPING
 	if (!WaveApproachObservations.IsEmpty())
 	{
 		AbortWaveApproaches();
 	}
+#endif
 	if (!bKeepBossDefeat)
 	{
 		BossDefeatCue = {};
@@ -3184,7 +3200,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 						Rendered.IsSet() ? *FString::Printf(TEXT("(%.2f,%.2f,%.2f)"), Rendered->X, Rendered->Y, Rendered->Z) : TEXT("none"),
 						TipDelta);
 				}
-				WS2PackageTrace::Write(FString::Printf(TEXT("MUZZLE PROOF CLIENT role=client time=%.3f streams=%d fx=%d%s"),
+				WS2PackageTrace::Write(FString::Printf(WS2_PROOF_TEXT(TEXT("MUZZLE PROOF CLIENT role=client time=%.3f streams=%d fx=%d%s"), TEXT("%.3f%d%d%s")),
 					ClientNow, Streams, NetWeaponFx.Num(), *Line));
 			}
 		}
@@ -3219,7 +3235,9 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	}
 	ElapsedTime += Dt;
 
+#if !UE_BUILD_SHIPPING
 	PrepareEnemyVisualProof();
+#endif
 	// Verification-only: one authored mortar so its ground cue can be captured
 	// without waiting for the random wave roster to roll it.
 	static const bool bMortarDemo = FParse::Param(FCommandLine::Get(), TEXT("ws2mortardemo"));
@@ -3236,27 +3254,37 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 			}
 		}
 	}
+#if !UE_BUILD_SHIPPING
 	StepBossWarningProof();
 	StepReleaseProof();
 	StepEnemyMeleeProof(Dt);
 	StepShooterProof(Dt);
 	StepDoveProof(Dt);
 	const bool bCoverProof = StepEnemyProjectileCoverProof() || StepProjectileCoverProof();
-	if (!bCoverProof && !StepHealProof() && !StepHitFeedbackProof(Dt))
+	const bool bProofHoldsEnemyUpdate = !bCoverProof && !StepHealProof() && !StepHitFeedbackProof(Dt);
+#else
+	constexpr bool bCoverProof = false;
+	constexpr bool bProofHoldsEnemyUpdate = true;
+#endif
+	if (bProofHoldsEnemyUpdate)
 	{
 		RebuildGrid();
 		UpdateEnemies(Dt);
+#if !UE_BUILD_SHIPPING
 		if (!WaveApproachObservations.IsEmpty())
 		{
 			SampleWaveApproaches();
 		}
+#endif
 	}
 	if (GameMode && GameMode->HasFinishedRun())
 	{
 		RenderCoopSignals();
 		return;
 	}
+#if !UE_BUILD_SHIPPING
 	StepEnemyNavigationProof(Dt);
+#endif
 	for (const FBossSummonRequest& Summon : BossSummons)
 	{
 		SummonForBoss(Summon.Origin, Summon.Id, Summon.DamageScale, Summon.AddAI);
@@ -3329,7 +3357,9 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	const float Now = GetWorld()->GetTimeSeconds();
 	HealCues.RemoveAll([Now](const FWS2EnemyHealCue& Cue) { return Now - Cue.StartedAt >= WS2EnemyHeal::Life; });
 	RenderHealCues(HealCues);
+#if !UE_BUILD_SHIPPING
 	CaptureEnemyVisualProof();
+#endif
 
 	// A solo run has no consumer for the replicated crowd arrays. Retain the
 	// fractional frame on hosts, so 30 Hz rendering still samples at 20 Hz.
@@ -3377,7 +3407,9 @@ static void ClampEnemyStepAgainstPlayer(FVector2D& EnemyPos, const FVector2D& Mo
 
 void AWS2Crowd::UpdateEnemies(float Dt)
 {
+#if !UE_BUILD_SHIPPING
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemySimulation);
+#endif
 	if (EnemyNavigation && AliveCount > 0)
 	{
 		float BossRadius = 0.f;
@@ -3398,7 +3430,9 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			Targets.Add(IsValid(Candidate) ? Candidate->GetArenaPos() : FVector2D::ZeroVector);
 		}
+#if !UE_BUILD_SHIPPING
 		const WS2FrameProbe::FScope NavigationTiming(WS2FrameProbe::EScope::Navigation);
+#endif
 		EnemyNavigation->Update(Arena->GetExtent(), Blockers, Targets, Dt, BossRadius);
 	}
 
@@ -4587,7 +4621,9 @@ FVector2D AWS2Crowd::DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS
 void AWS2Crowd::ResolveOverlaps(float Dt)
 {
 	(void)Dt;
+#if !UE_BUILD_SHIPPING
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemyOverlap);
+#endif
 	TArray<int32> Neighbors;
 	for (int32 Pass = 0; Pass < MaxOverlapPasses; ++Pass)
 	{
@@ -4714,7 +4750,9 @@ void AWS2Crowd::MeasureOverlaps(TArray<int32>& Neighbors)
 
 void AWS2Crowd::UpdateProjectiles(float Dt)
 {
+#if !UE_BUILD_SHIPPING
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::FriendlyShotSimulation);
+#endif
 	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	static const bool bTraceCover = FParse::Param(FCommandLine::Get(), TEXT("ws2covertrace"));
 	static const bool bTraceBounce = FParse::Param(FCommandLine::Get(), TEXT("ws2bouncetrace"));
@@ -5445,7 +5483,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	// contact SFX show while damage numbers stay at shot cadence.
 	if ((!bPeriodic || bLaserOrbitFeedback) && Damage > 0.f)
 	{
-		static const bool bLaserProof = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof"));
+		static const bool bLaserProof = WS2_PROOF_FLAG("ws2laserproof");
 		const EWS2ImpactFeedback Feedback = GetImpactFeedback(Applied, bCrit);
 		if (bLaserProof && bLaserOrbitFeedback)
 		{
@@ -5624,10 +5662,12 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 			GameMode ? GameMode->GetState().Wave : 0, *WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex).Id,
 			Enemy.MaxHp, Ttk, Life, Enemy.HitCount));
 	}
+#if !UE_BUILD_SHIPPING
 	if (!WaveApproachObservations.IsEmpty())
 	{
 		FinishWaveApproachOnDeath(Index, Enemy.Life);
 	}
+#endif
 	const bool bBrittleShatter = Shooter != nullptr && !bArenaHazard && !Enemy.bBoss && Enemy.Bresche.BrittleTime > 0.f;
 	const FVector2D ShatterPos = Enemy.Pos;
 	CancelBossWarning(Enemy, TEXT("death"));
@@ -5918,7 +5958,7 @@ int32 AWS2Crowd::ApplyLaserOrbitCheck(FLaserOrbitState& State, const FVector2D& 
 	const double WindowSeconds = Now - WindowStart;
 	const bool bSweep = WindowSeconds > 0.0 && State.Interval > 0.f;
 	const bool bLifestealSlice = DamageDealt == nullptr && State.LifestealPct > 0.f;
-	static const bool bLaserProof = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof"));
+	static const bool bLaserProof = WS2_PROOF_FLAG("ws2laserproof");
 	if (bLaserProof)
 	{
 		++LaserOrbitProof.Checks;
@@ -5966,7 +6006,7 @@ int32 AWS2Crowd::ApplyLaserOrbitCheck(FLaserOrbitState& State, const FVector2D& 
 					--LaserOrbitProofClipBudget;
 					const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
 					WS2PackageTrace::Write(FString::Printf(
-						TEXT("LASER PROOF RING-NOARC t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=0.0000 hp=%.1f"),
+						WS2_PROOF_TEXT(TEXT("LASER PROOF RING-NOARC t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=0.0000 hp=%.1f"), TEXT("%.3f%d%.1f%.1f%.1f")),
 						Now, Index, FMath::Sqrt(DistanceSquared), Bearing, Enemy.Hp));
 				}
 			}
@@ -6042,7 +6082,7 @@ int32 AWS2Crowd::ApplyLaserOrbitCheck(FLaserOrbitState& State, const FVector2D& 
 				--LaserOrbitProofTraceBudget;
 				const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("LASER PROOF ARC-HIT t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=%.4f slice=%.3f removed=%.3f hp=%.1f spark=%d window=%.3f"),
+					WS2_PROOF_TEXT(TEXT("LASER PROOF ARC-HIT t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=%.4f slice=%.3f removed=%.3f hp=%.1f spark=%d window=%.3f"), TEXT("%.3f%d%.1f%.1f%.4f%.3f%.3f%.1f%d%.3f")),
 					Now, Index, FMath::Sqrt(Hit.DistanceSquared), Bearing, Hit.Fraction, SliceDamage, RemovedHp,
 					Enemies.IsValidIndex(Index) ? Enemies[Index].Hp : 0.f, bSpark ? 1 : 0, WindowSeconds));
 			}
@@ -6331,8 +6371,8 @@ void AWS2Crowd::ResetWeaponProofStats()
 	WeaponProofNextShot = 1;
 	WeaponProofActiveShot = 0;
 	LaserOrbitProof = FLaserOrbitProofStats();
-	LaserOrbitProofTraceBudget = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")) ? 40 : 0;
-	LaserOrbitProofClipBudget = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")) ? 6 : 0;
+	LaserOrbitProofTraceBudget = WS2_PROOF_FLAG("ws2laserproof") ? 40 : 0;
+	LaserOrbitProofClipBudget = WS2_PROOF_FLAG("ws2laserproof") ? 6 : 0;
 }
 
 void AWS2Crowd::ResetProofRandomStream()
@@ -6358,7 +6398,7 @@ FString AWS2Crowd::WeaponProofDiag() const
 	const int32 Shots = WeaponProofTargets.Num();
 	const float HitsPerShot = Shots > 0 ? static_cast<float>(TotalTargets) / Shots : 0.f;
 	const float MissShare = Shots > 0 ? 100.f * (Shots - HitShots) / Shots : 0.f;
-	if (FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")))
+	if (WS2_PROOF_FLAG("ws2laserproof"))
 	{
 		return FString::Printf(TEXT("shots=%d hit_shots=%d targets=%d hits_per_shot=%.3f miss_share=%.1f max_targets=%d laser_checks=%d laser_arc_hits=%d laser_ring_enemy_checks=%d laser_ring_noarc_checks=%d laser_sparks=%d laser_feedback=%d laser_damage_dealt=%.1f"),
 			Shots, HitShots, TotalTargets, HitsPerShot, MissShare, MaxTargets,
@@ -6469,18 +6509,22 @@ FString AWS2Crowd::RenderDiag() const
 
 void AWS2Crowd::ClearHitFeedbackMeshes()
 {
+	// Hard clear for wave resets and the impact proof: drops every marker layer.
 	HitFeedbackOccupied.Reset();
 	HitFeedbackWorldBounds.Reset();
+	for (auto& Pair : HitFeedbackFrameLayers)
+	{
+		Pair.Value.Reset();
+	}
 	if (HitFeedbackOutlineMesh && HitFeedbackOutlineMesh->GetInstanceCount() > 0)
 	{
 		HitFeedbackOutlineMesh->ClearInstances();
 	}
 	for (int32 Index = 0; Index < HitFeedbackMeshes.Num(); ++Index)
 	{
-		if (HitFeedbackVisible[Index] > 0)
+		if (HitFeedbackMeshes[Index] && HitFeedbackMeshes[Index]->GetInstanceCount() > 0)
 		{
 			HitFeedbackMeshes[Index]->ClearInstances();
-			HitFeedbackVisible[Index] = 0;
 		}
 	}
 	for (UInstancedStaticMeshComponent* Mesh : HitFeedbackStyleMeshes)
@@ -6489,6 +6533,36 @@ void AWS2Crowd::ClearHitFeedbackMeshes()
 		{
 			Mesh->ClearInstances();
 		}
+	}
+	for (int32 Index = 0; Index < HitFeedbackKindCount; ++Index)
+	{
+		HitFeedbackVisible[Index] = 0;
+	}
+}
+
+void AWS2Crowd::BeginHitFeedbackFrame()
+{
+	HitFeedbackOccupied.Reset();
+	HitFeedbackWorldBounds.Reset();
+	for (auto& Pair : HitFeedbackFrameLayers)
+	{
+		Pair.Value.Reset();
+	}
+	for (int32 Index = 0; Index < HitFeedbackKindCount; ++Index)
+	{
+		HitFeedbackVisible[Index] = 0;
+	}
+}
+
+void AWS2Crowd::FlushHitFeedbackMeshes()
+{
+	// Same incremental pattern as the body and ground layers: keep the existing
+	// prefix and only add or remove the tail. Layers without markers this frame
+	// drop out once; they are never cleared and refilled while markers are live.
+	for (auto& Pair : HitFeedbackFrameLayers)
+	{
+		FlushInstanceLayer(*Pair.Key, Pair.Value.Transforms, false);
+		Pair.Value.CustomData.Reset();
 	}
 }
 
@@ -6591,6 +6665,13 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		EnemyStatusRingLayers.Add(CreateLayer(Cube, RingColors[Type]));
 		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
 		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, GlyphColors[Type]));
+	}
+	// Role signs use one cube layer per special role; index 0 is the unused None slot.
+	EnemyRoleMarkerLayers.Reset();
+	EnemyRoleMarkerLayers.Add(nullptr);
+	for (int32 RoleIndex = 1; RoleIndex < static_cast<int32>(EWS2EnemyRoleMarker::Count); ++RoleIndex)
+	{
+		EnemyRoleMarkerLayers.Add(CreateLayer(Cube, WS2EnemyRoleMarker::Color(static_cast<EWS2EnemyRoleMarker>(RoleIndex))));
 	}
 	// Bresche pressure ring: dark capacity track, warm amber fill, pale gain sparks.
 	BrescheTrackLayer = CreateLayer(Cube, FLinearColor(0.20f, 0.24f, 0.30f));
@@ -6718,6 +6799,26 @@ void AWS2Crowd::DrawEliteAura(const FVector2D& World, float Radius)
 		EnemyInstanceLayers.FindOrAdd(EliteAuraLayer).Add(FTransform(
 			FRotator(0.0, FMath::RadiansToDegrees(Angle) + 45.0, 0.0),
 			FVector(Pos.X, Pos.Y, 3.4), FVector(NodeSize / 100.0, NodeSize / 100.0, 0.055)));
+	}
+}
+
+void AWS2Crowd::DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex)
+{
+	const EWS2EnemyRoleMarker EnemyRole = WS2EnemyRoleMarker::ForDefIndex(DefIndex);
+	const int32 RoleIndex = static_cast<int32>(EnemyRole);
+	if (RoleIndex <= 0 || !GetWorld() || !EnemyRoleMarkerLayers.IsValidIndex(RoleIndex)
+		|| !EnemyRoleMarkerLayers[RoleIndex])
+	{
+		return;
+	}
+	TArray<WS2EnemyRoleMarker::FBar> Bars;
+	WS2EnemyRoleMarker::BuildBars(EnemyRole, Radius, GetWorld()->GetTimeSeconds() * 0.35, Bars);
+	TArray<FTransform>& Transforms = EnemyInstanceLayers.FindOrAdd(EnemyRoleMarkerLayers[RoleIndex]);
+	for (const WS2EnemyRoleMarker::FBar& Bar : Bars)
+	{
+		Transforms.Add(FTransform(FRotator(0.0, Bar.Yaw, 0.0),
+			FVector(World.X + Bar.Offset.X, World.Y + Bar.Offset.Y, 3.2),
+			FVector(Bar.Length / 100.0, Bar.Width / 100.0, 0.035)));
 	}
 }
 
@@ -7232,10 +7333,15 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	{
 		Instance = SubmitClientEnemyBody(*Mesh, *ClientRow, Transform, VisualYaw);
 	}
-	else if (bBoss || (bTurningTank && TraceTankHeadingEnabled()))
+	else if (bBoss)
 	{
-		// Boss materials and the tank heading diagnostic access the ISM immediately.
-		Instance = Mesh->AddInstance(Transform, false);
+		// Boss materials and silhouette queries read the live ISM instance index.
+		Instance = SubmitDirectInstance(*Mesh, Transform);
+	}
+	else if (bTurningTank && TraceTankHeadingEnabled())
+	{
+		// Tank heading diagnostic uses the same in-place direct-write path.
+		Instance = SubmitDirectInstance(*Mesh, Transform);
 	}
 	else
 	{
@@ -7258,7 +7364,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 			(*BossMid)->SetScalarParameterValue(TEXT("Charge"), FMath::Clamp(Windup, 0.f, 1.f));
 		}
 	}
-	static const bool bBossRenderProof = FParse::Param(FCommandLine::Get(), TEXT("ws2bossrenderproof"));
+	static const bool bBossRenderProof = WS2_PROOF_FLAG("ws2bossrenderproof");
 	if (bBoss && bBossRenderProof && Instance != INDEX_NONE && GetWorld() && BossMeshes.IsValidIndex(*MeshIndex))
 	{
 		static double NextBossRenderProofAt = 0.0;
@@ -7271,7 +7377,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 			const TCHAR* ProofStyle = bPaintedBoss ? TEXT("authored")
 				: (BossSurfaceMIDs.Contains(BossIndex) ? TEXT("textured") : TEXT("legacy"));
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("BOSS RENDER PROOF boss=%s style=%s windup=%.3f charge=%.3f paintedCustom=%d pitch=%.2f roll=%.2f scaleZ=%.3f bodyZ=%.2f at=%.3f"),
+				WS2_PROOF_TEXT(TEXT("BOSS RENDER PROOF boss=%s style=%s windup=%.3f charge=%.3f paintedCustom=%d pitch=%.2f roll=%.2f scaleZ=%.3f bodyZ=%.2f at=%.3f"), TEXT("%s%s%.3f%.3f%d%.2f%.2f%.3f%.2f%.3f")),
 				*ProofBossId, ProofStyle, Windup, FMath::Clamp(Windup, 0.f, 1.f), bPaintedBoss ? 1 : 0,
 				Transform.Rotator().Pitch, Transform.Rotator().Roll, Transform.GetScale3D().Z, Transform.GetLocation().Z, ProofNow));
 		}
@@ -7330,6 +7436,10 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	if (bElite && !bBoss)
 	{
 		DrawEliteAura(World, Radius);
+	}
+	if (!bBoss)
+	{
+		DrawEnemyRoleMarker(World, Radius, DefIndex);
 	}
 	DrawEnemyStatus(World, Radius, StatusFlags);
 	DrawBreschePressure(World, Radius, StatusFlags, BreschePressure, BreschePulse);
@@ -7763,12 +7873,16 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 	}
 
 	FBox DrawBounds(ForceInit);
+	const auto QueueInstance = [this](UInstancedStaticMeshComponent& Layer, const FTransform& Instance)
+	{
+		HitFeedbackFrameLayers.FindOrAdd(&Layer).Transforms.Add(Instance);
+	};
 	const auto AddBar = [&](const FVector& Position, float Angle, float Length)
 	{
 		const FRotator Rotation(0.f, Angle, 0.f);
 		if (bLegacy)
 		{
-			Mesh->AddInstance(FTransform(Rotation, Position, FVector(Length, Thickness, HitFeedbackDepth) * 0.01), false);
+			QueueInstance(*Mesh, FTransform(Rotation, Position, FVector(Length, Thickness, HitFeedbackDepth) * 0.01));
 			return;
 		}
 		const auto Submit = [&](UInstancedStaticMeshComponent& Layer, double TopZ, double Rim)
@@ -7778,7 +7892,7 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 			{
 				const FTransform Instance(Rotation, Placement.Center, FVector((Length + Rim) * Placement.Scale,
 					(Thickness + Rim) * Placement.Scale, HitFeedbackDepth) * 0.01);
-				Layer.AddInstance(Instance, false);
+				QueueInstance(Layer, Instance);
 				if (const UStaticMesh* BarMesh = Layer.GetStaticMesh())
 				{
 					DrawBounds += BarMesh->GetBoundingBox().TransformBy(Instance * Layer.GetComponentTransform());
@@ -7808,7 +7922,11 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 		const FVector Marker = bLegacy ? Reference
 			: WS2HitMarkerPlacement::Place(Visual, ProjectionCamera, FaceZ, HitFeedbackDepth).Center
 				+ FVector(0.0, 0.0, HitFeedbackDepth * 0.5);
-		TraceHitFeedback(Index, Reference, Marker, Mesh->GetInstanceCount(), bLegacy, Heading);
+		// Count of this layer's bars queued so far this frame, as the live ISM
+		// count was before the layer was flushed incrementally.
+		const FWS2InstanceFrameBuffer* FrameBuffer = HitFeedbackFrameLayers.Find(Mesh);
+		const int32 LayerCount = FrameBuffer ? FrameBuffer->Transforms.Num() : 0;
+		TraceHitFeedback(Index, Reference, Marker, LayerCount, bLegacy, Heading);
 	}
 }
 
@@ -7862,7 +7980,9 @@ void AWS2Crowd::TraceHitFeedback(int32 Index, const FVector& Reference, const FV
 	}
 
 	const FString Path = FString::Printf(TEXT("%s_%s.png"), *HitFeedbackShotStem, Names[Index]);
+#if !UE_BUILD_SHIPPING
 	WS2FrameProbe::RecordScreenshotRequest();
+#endif
 	FScreenshotRequest::RequestScreenshot(Path, true, false);
 	bHitFeedbackShotRequested[Index] = true;
 	const FString Line = FString::Printf(TEXT("HIT FEEDBACK SHOT role=%s kind=%s screen=(%.1f,%.1f) viewport=%dx%d path=%s"),
@@ -8077,36 +8197,76 @@ void AWS2Crowd::FlushInstanceLayers(TMap<UInstancedStaticMeshComponent*, TArray<
 	}
 }
 
+int32 AWS2Crowd::SubmitDirectInstance(UInstancedStaticMeshComponent& Mesh, const FTransform& Transform)
+{
+	// Instance changes are tracked by the component's instance data manager, so
+	// the renderer picks up updates, additions and removals without a full
+	// render state rebuild. The index stays the live ISM instance index.
+	const int32 Index = DirectFrameCursor.FindOrAdd(&Mesh)++;
+	if (Index < Mesh.GetInstanceCount())
+	{
+		Mesh.UpdateInstanceTransform(Index, Transform, false, false, false);
+		return Index;
+	}
+	return Mesh.AddInstance(Transform, false);
+}
+
+void AWS2Crowd::TrimFrameInstances()
+{
+	const auto TrimMesh = [this](UInstancedStaticMeshComponent* Mesh)
+	{
+		if (!Mesh)
+		{
+			return;
+		}
+		const int32 Written = DirectFrameCursor.FindRef(Mesh);
+		const int32 Existing = Mesh->GetInstanceCount();
+		if (Existing <= Written)
+		{
+			return;
+		}
+		Mesh->SetRemoveSwap();
+		for (int32 Index = Existing - 1; Index >= Written; --Index)
+		{
+			Mesh->RemoveInstance(Index);
+		}
+	};
+	for (UInstancedStaticMeshComponent* Mesh : BossMeshes)
+	{
+		TrimMesh(Mesh);
+	}
+	// The tank heading diagnostic writes its bodies directly while the trace is on.
+	if (TraceTankHeadingEnabled() && FacingEnemyMeshes.Contains(TankMeshDefIndex))
+	{
+		if (const int32* MeshIndex = DefToMesh.Find(TankMeshDefIndex))
+		{
+			if (EnemyMeshes.IsValidIndex(*MeshIndex))
+			{
+				TrimMesh(EnemyMeshes[*MeshIndex]);
+			}
+		}
+	}
+}
+
 void AWS2Crowd::UpdateRender()
 {
+#if !UE_BUILD_SHIPPING
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::CrowdRender);
+#endif
 	if (!Arena)
 	{
 		return;
 	}
 
-	if (TraceTankHeadingEnabled() && FacingEnemyMeshes.Contains(TankMeshDefIndex))
-	{
-		if (const int32* Index = DefToMesh.Find(TankMeshDefIndex))
-		{
-			EnemyMeshes[*Index]->ClearInstances();
-		}
-	}
-	for (UInstancedStaticMeshComponent* Mesh : BossMeshes)
-	{
-		if (Mesh && Mesh->GetInstanceCount() > 0)
-		{
-			Mesh->ClearInstances();
-		}
-	}
+	// Boss bodies, the tank heading diagnostic and contact shadows update their
+	// existing instances in place. Only the per-frame write cursor and the
+	// collected transforms start empty.
+	DirectFrameCursor.Reset();
+	EnemyShadowInstances.Reset();
 	EnsureFactionBadges();
 	EnsureEnemyStatusMeshes();
 
-	ClearHitFeedbackMeshes();
-	if (EnemyShadowMode() > 0 && EnemyShadowMesh && EnemyShadowMesh->GetInstanceCount() > 0)
-	{
-		EnemyShadowMesh->ClearInstances();
-	}
+	BeginHitFeedbackFrame();
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
 	const double Now = GetWorld()->GetTimeSeconds();
 	for (const FEnemy& Enemy : Enemies)
@@ -8146,7 +8306,13 @@ void AWS2Crowd::UpdateRender()
 		PendingGaitSpeed = 0.f;
 	}
 
+	FlushHitFeedbackMeshes();
 	FlushInstanceLayers(EnemyInstanceLayers);
+	if (EnemyShadowMesh)
+	{
+		FlushInstanceLayer(*EnemyShadowMesh, EnemyShadowInstances, false);
+	}
+	TrimFrameInstances();
 	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	for (const FProjectile& Projectile : Projectiles)
 	{

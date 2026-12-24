@@ -23,5 +23,13 @@ public class WS2Gameplay : ModuleRules
 			PrivateDependencyModuleNames.Add("Launch");
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "Android/WS2StudioSplash_UPL.xml"));
 		}
+
+		// Proof and diagnostic-only translation units live in Private/Proof. The shipped
+		// game defines UE_BUILD_SHIPPING and must not compile or link them; the editor
+		// and development builds keep every check unchanged.
+		if (Target.Configuration == UnrealTargetConfiguration.Shipping)
+		{
+			SkipSourceDirectories.Add("Private/Proof");
+		}
 	}
 }

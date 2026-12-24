@@ -1,5 +1,53 @@
 # Android-Download: Groesse, Messung und Budget (Stand Rang 5, 20. Dezember 2026)
 
+## Nachtrag 24. Dezember 2026: Android-Texturgrenze 1024 (1.1.63)
+
+Die Android-Texturgruppen sind im Android-Geraeteprofil auf hoechstens 1024
+Pixel begrenzt (`Config/DefaultDeviceProfiles.ini`, `[Android DeviceProfile]`,
+20 Gruppen; UI, Pixels2D, 8BitData, 16BitData und Bokeh bleiben unveraendert).
+Die Regel gilt nur fuer den Android-Cook und die Android-Geraeteprofile; der
+Windows-Cook und die Editor-Anzeige behalten die volle Quellaufloesung.
+
+Gemessen mit `Tools/check_download_size.py` an zwei frischen lokalen Paketen
+mit demselben Quellstand (24. Dezember 2026):
+
+| Paket | Bytes | MB |
+|---|---:|---:|
+| vorher (`D:/WS2-Android-1.1.62-shrink-before`) | 262.035.439 | 262,04 |
+| nachher (`D:/WS2-Android-1.1.62-shrink-after2`) | 229.560.755 | 229,56 |
+| Ersparnis | -32.474.684 | -32,47 (-12,4 %) |
+
+Die finale 1.1.63-APK aus dem Release-Lauf (`C:/WS2-Android-1.1.63`) misst
+229.561.327 Bytes und liegt damit 55.438.673 Bytes unter dem Budget von
+285.000.000 Bytes; die 1.1.62-APK hatte 262.246.415 Bytes.
+
+Die eingebetteten Spieldaten sinken von 180.825.785 auf 148.351.102 Bytes
+(-32.474.683). Die groessten gemessenen Ordner-Rueckgaenge (gekochtes
+UTOC-Inhalt, unkomprimierte Groesse): `Art/Arena/Warmerdamm` 9,97 -> 3,31 MB,
+`Art/Invasion/Meshy` 24,72 -> 21,29 MB, `Art/Arena/OpenGround` 3,73 -> 1,25 MB,
+`Art/Brandmauer/shield_automaton` 2,75 -> 0,90 MB,
+`Art/Brandmauer/parliament_arena` 1,99 -> 0,49 MB,
+`Art/Brandmauer/light_core` 2,20 -> 0,72 MB,
+`Art/Arena/Innenstadt` 2,07 -> 0,93 MB, `Art/Arena/Kurpark` 2,03 -> 1,18 MB.
+Unveraendert blieben unter anderem `Art/Audio/Music` (22,0 MB),
+Shader-Code (10,8 MB), `Engine/Content/EngineMaterials` (7,8 MB) und
+`Engine/Plugins/Interchange` (3,1 MB).
+
+Zusaetzlich kompiliert `Source/WS2Gameplay/Private/WS2StageThreeAudio.cpp` mit
+dem Android-Clang wieder: die Schleife mit sofortigem `break` wurde durch
+einen einfachen Iterator-Aufruf ohne Verhaltensaenderung ersetzt.
+
+Nicht angefasst wurden weitere Hebel, weil sie ohne Geraetepruefung ein
+Laufzeit- oder Kompatibilitaetsrisiko waeren oder den PC veraendern wuerden:
+`Engine/Content/SlateDebug/Fonts/LastResort.ttf` (5,4 MB, keine saubere
+Projekt-Ausschlussregel), `Engine/Content/EngineMaterials` und
+`Engine/Plugins/Interchange` (rund 11 MB, Engine-Laufzeitinhalt),
+OpenGL ES 3.1 als Vulkan-Rueckfall, niedrigere Musik-BINKA-Qualitaet unter 40
+(auch PC-betreffend), weitere Plugin-/Slate-Debug-Inhalte sowie ungenutzte
+lose Dateien unter `Content/Data` (kein projektseitiger Datei-Ausschluss in den
+Staging-Regeln; zusammen rund 1 MB). Das Android-APK enthaelt weiterhin keine
+Proof-Marker oder Proof-Flags.
+
 Rang 5 der Rangfolge ist umgesetzt: Die Android-APK sinkt von 323,3 MB auf
 262,0 MB (Ziel etwa 265 MB). Gemessen mit `Tools/check_download_size.py` an der
 veroeffentlichten 1.1.54-APK (`Dist/WiesbadenSurvivors2-1.1.54-Android-arm64.apk`,

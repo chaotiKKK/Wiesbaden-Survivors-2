@@ -52,26 +52,32 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.62** (`StoreVersion=79`, Android version code 79). It
-is a clarity, HUD and test-polish release without balance or content changes:
-the enemy contact shadow is on by default (`EnemyShadowMode()` starts at 1,
-`-ws2enemyshadow=0` turns it off) and its layer is created in `BeginPlay`, so
-the first enemy causes no hitch; `SWS2Hud::RebuildSynergyHintRows` and
-`RebuildWeaponRows` compare string references instead of copying every frame;
-and the test expectations that 1.1.60 left behind are fixed (melee values in
-`WS2MeleeBalanceTest.cpp` and `Tools/test_melee_balance_data.py`, Giftblick
-card text in `WS2ShopRankTest.cpp`, and a version check in
-`Tools/test_release_147_ux.py` that no longer hardcodes 1.1.58). It was built,
-packaged and rehearsed locally on 24 December 2026 with `Tools/release_all.py
---version 1.1.62 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping,
-Editor, BuildCookRun, Android, Windows package, delta 1.1.61 -> 1.1.62 and
-update simulation all PASS; 208/208 automation tests, 434 Python tests OK,
-2 skipped). Local `Dist` holds the 1.1.62 packages, so the `DIST_ARTIFACTS`
-blocks describe 1.1.62. See `Docs/Release/v1.1.62/NOTIZEN.md`,
-`Build/release_all_1.1.62_local.log`, `Build/automation_full_1162.log` and
-`Build/python_tests_1162.log` for changes, sizes and SHA-256 values. The
-Android preflight gate checks the 1.1.62 package in local `Dist`. Runner
+Current release: **1.1.63** (`StoreVersion=80`, Android version code 80). It is
+a clarity, performance and package-size release without balance or content
+changes: three persisted HUD profiles VOLL/KOMPAKT/MINIMAL (`WS2InterfaceStyle`,
+option and help in `WS2PlayerController.cpp`), floor role markers for shooter,
+spitter, mortar, healer and summoner (`WS2EnemyRoleMarker`), a 0.15 s buffered
+ability input (`FWS2AbilityInput`), incremental instance buffers and memoized
+HUD text, proof sources moved to `Private/Proof` and compiled only for
+development builds (`WS2ProofCompat.h`), and an Android-only 1024 px texture
+cap in `Config/DefaultDeviceProfiles.ini`. It was built, packaged and rehearsed
+locally on 24 December 2026 with `Tools/release_all.py --version 1.1.63 ...
+--stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
+Android, Windows package, delta 1.1.62 -> 1.1.63 and update simulation all
+PASS; 213/213 automation tests, 435 Python tests OK, 2 environment skips;
+APK 229,561,327 bytes). Local `Dist` holds the 1.1.63 packages, so the
+`DIST_ARTIFACTS` blocks describe 1.1.63. See `Docs/Release/v1.1.63/NOTIZEN.md`,
+`Docs/Release-1.1.63.md`, `Build/release_all_1.1.63_local.log`,
+`Build/automation_full_1163.log`, `Build/python_tests_1163.log` and
+`Build/android_1.1.63_device/check.log` for changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.63 package in local `Dist`. Runner
 `WS2-HP-UE59` is offline.
+
+Previous release: **1.1.62** (`StoreVersion=79`, Android version code 79,
+tag `v1.1.62`). It made the enemy contact shadow default, moved its layer to
+`BeginPlay`, removed per-frame HUD string copies and fixed stale 1.1.60 test
+expectations; it was published on 24 December 2026 (01:09:01 CET) as public
+`latest` with nine assets. See `Docs/Release/v1.1.62/NOTIZEN.md`.
 
 Previous release: **1.1.57** (`StoreVersion=74`, Android version code 74,
 tag `v1.1.57` = `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`). It was a mobile
@@ -474,10 +480,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-86D95ED0497ABFDD3E6C2955271E4DF43C80C6824FA44E834524C9D216CC9EC1  419733917  WiesbadenSurvivors2-1.1.62.zip
-7DCD7161CF1E26AA6E551D7DDA21090AB8F2EC9CBE88CD4EAD44C42B0F646D50   76882493  WiesbadenSurvivors2-1.1.62-debug-symbols.zip
-B298632E69BF5F1E78F97D0780994438CCAB8C8AC4550C7B5CCAC6BD0E29CBD5   21828121  WiesbadenSurvivors2-1.1.62-engine-extras.zip
-EBC9B17C8B8475E0347D946B3A1F44774DF5270FD90E5BAEF8C1AC05A72F2B70        319  WiesbadenSurvivors2-1.1.62.sha256
+0A4213B273838E039CE2685E5DF75BCD755C3EA784778ADE657715812A24EF86  419507208  WiesbadenSurvivors2-1.1.63.zip
+331AF37C10385AAEF50CA47AA451DC18579DB845C0E98F16DF76603C1AA7F7D5   76959323  WiesbadenSurvivors2-1.1.63-debug-symbols.zip
+63B339A29F34CDE76F16060809FD69D9392507CAE1076502765EDD8E85DB02D4   21828121  WiesbadenSurvivors2-1.1.63-engine-extras.zip
+B0C97240B371E47E7877992CED012A57700B3C185BC22E20044A744FDE2A9F6B        319  WiesbadenSurvivors2-1.1.63.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
