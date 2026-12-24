@@ -7518,6 +7518,14 @@ unverändert nur für `-r2`/`-r4`.
   In-App-Update-Weg 1.1.62 → 1.1.63 wurde nicht durchgespielt (nur
   `adb install -r`). Öffentlicher Relay-Server, LAN-Prüfung mit zwei echten
   Geräten und hörbare Abnahme bleiben offen; Runner `WS2-HP-UE59` ist offline.
-- **Veröffentlichung:** Commit, Tag `v1.1.63` und Draft-first-Publish über
-  `Tools/release_all.py` werden nach der Dokuprüfung ausgeführt; danach
-  werden Zeitpunkt, Release-Commit, Asset-Anzahl und Publish-Log hier ergänzt.
+- **Veröffentlichung:** Commit `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`,
+  Tag `v1.1.63`; Publish über den Draft-first-Pfad von `Tools/release_all.py`
+  am 24. Dezember 2026 um 06:15:20 CET (`publishedAt=2026-12-24T05:15:20Z`)
+  als öffentliches Release `latest` mit neun Assets. Publish-Log
+  `Build/release_all_1.1.63_publish.log` endet mit `RELEASE_ALL_OK  v1.1.63
+  verified and public (9 assets)`; `--verify-only`
+  (`Build/release_all_1.1.63_verify.log`) endet mit `RELEASE_ALL_OK  verified
+  published release v1.1.63`. URL:
+  <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.63>.
+  Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+  `WS2-HP-UE59` in `queued`, weil der Runner offline ist.

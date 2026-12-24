@@ -115,10 +115,21 @@ der Veröffentlichungs-Schritt aus denselben Digests.
 
 ## Veröffentlichung
 
-Der lokale Lauf endete mit `RELEASE_ALL_LOCAL_OK`. Commit, Tag `v1.1.63` und
-die Veröffentlichung über den Draft-first-Pfad von `Tools/release_all.py`
-werden nach bestandener Prüfung ausgeführt; Zeitpunkt, Release-Commit,
-Asset-Anzahl und Publish-Log werden danach hier und in `HANDOFF.md` ergänzt.
+1.1.63 wurde über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
+GitHub veröffentlicht: am 24. Dezember 2026 um 06:15:20 CET
+(`publishedAt=2026-12-24T05:15:20Z`) als öffentliches Release `latest` mit
+neun Assets. Tag `v1.1.63` zeigt auf den Release-Commit
+`cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`. Der Publish-Lauf
+(`Build/release_all_1.1.63_publish.log`) prüfte alle neun Assets, die
+APK-v2-Signatur, den anonymen QR-Download, `SHA256SUMS.txt` und
+`releases/latest = v1.1.63` und endete mit Exit 0 und
+`RELEASE_ALL_OK  v1.1.63 verified and public (9 assets)`. Der anschließende
+Lauf `--verify-only` endete mit Exit 0 und
+`RELEASE_ALL_OK  verified published release v1.1.63`
+(`Build/release_all_1.1.63_verify.log`). URL:
+<https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.63>.
+Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+`WS2-HP-UE59` in `queued`, weil der Runner offline ist.
 
 ## Offene Punkte
 

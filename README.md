@@ -4,7 +4,7 @@ Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.63 für Windows und Android (
 
 **Aktuelle Downloads 1.1.63:** **[Windows x64 1.1.63 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.63/WiesbadenSurvivors2-1.1.63-Windows-x64.zip)** · **[Android ARM64 1.1.63 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.63/WiesbadenSurvivors2-1.1.63-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md)
 
-**Release 1.1.63 (24. Dezember 2026):** Übersicht, Leistung und Größe: Drei HUD-Profile (VOLL/KOMPAKT/MINIMAL) räumen die Anzeige auf, eigene Rollenmarker kennzeichnen Schütze, Spucker, Mörser, Heiler und Beschwörer, und Fähigkeitseingaben kurz vor Ende der Abklingzeit werden 0,15 s gepuffert. HUD und Gegnerdarstellung schreiben Instanzdaten inkrementell, Proof-Code wird nur noch für Entwicklungs-Builds kompiliert, und die Android-Texturgrenze von 1024 Pixeln senkt die APK auf 229.561.327 Bytes (Boden am Telefon etwas weicher). Balance, Klang und Spielinhalte bleiben gegenüber 1.1.62 unverändert. 1.1.63 wurde lokal gebaut und geprüft; der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit `ANDROID_ARM64_ACCEPTANCE_OK`. [Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md) · [Docs/Release-1.1.63.md](Docs/Release-1.1.63.md).
+**Release 1.1.63 (24. Dezember 2026):** Übersicht, Leistung und Größe: Drei HUD-Profile (VOLL/KOMPAKT/MINIMAL) räumen die Anzeige auf, eigene Rollenmarker kennzeichnen Schütze, Spucker, Mörser, Heiler und Beschwörer, und Fähigkeitseingaben kurz vor Ende der Abklingzeit werden 0,15 s gepuffert. HUD und Gegnerdarstellung schreiben Instanzdaten inkrementell, Proof-Code wird nur noch für Entwicklungs-Builds kompiliert, und die Android-Texturgrenze von 1024 Pixeln senkt die APK auf 229.561.327 Bytes (Boden am Telefon etwas weicher). Balance, Klang und Spielinhalte bleiben gegenüber 1.1.62 unverändert. 1.1.63 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht; der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit `ANDROID_ARM64_ACCEPTANCE_OK`. [Release-Notizen 1.1.63](Docs/Release/v1.1.63/NOTIZEN.md) · [Docs/Release-1.1.63.md](Docs/Release-1.1.63.md) · [GitHub-Release 1.1.63](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.63).
 
 **Release 1.1.62 (24. Dezember 2026):** Der Kontakt-Schatten unter regulären Gegnern ist jetzt standardmäßig an und macht Figuren in dichten Wellen besser unterscheidbar (`-ws2enemyshadow=0` schaltet ihn ab). Die Schatten-Ebene entsteht schon in `BeginPlay` und kostet beim ersten Gegner keinen Ruckler. Das HUD kopiert Waffen- und Synergiehinweiszeilen nicht mehr in jedem Frame. Zwei Test-Erwartungen aus dem 1.1.60-Waffenschaden sind an der Ursache nachgezogen; Balance, Klang und Spielinhalte bleiben gegenüber 1.1.61 unverändert. 1.1.62 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md) · [GitHub-Release 1.1.62](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.62).
 
@@ -64,7 +64,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.63 (Windows und Android)
+### Release 1.1.63 (Windows und Android, veröffentlicht)
 
 1.1.63 ist ein Übersichts-, Leistungs- und Größen-Release. Neu sind drei
 HUD-Profile (VOLL, KOMPAKT, MINIMAL; Option „HUD-Profil“ in den Optionen),
@@ -82,7 +82,14 @@ Spielinhalte bleiben gegenüber 1.1.62 unverändert. Der lokale Lauf
 Android-APK, Delta 1.1.62 → 1.1.63 und Update-Simulation sind bestanden.
 Automation `WS2.` 213/213 Success, Python 435 Tests OK (2 Umgebungs-Skips);
 der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit
-`ANDROID_ARM64_ACCEPTANCE_OK`.
+`ANDROID_ARM64_ACCEPTANCE_OK`. 1.1.63 wurde am 24. Dezember 2026 um 06:15:20
+CET (`publishedAt=2026-12-24T05:15:20Z`) als öffentliches Release `latest`
+mit neun Assets veröffentlicht; Tag `v1.1.63` zeigt auf Commit
+`cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`. Der Publish-Lauf
+(`Build/release_all_1.1.63_publish.log`) endete mit `RELEASE_ALL_OK  v1.1.63
+verified and public (9 assets)`, `--verify-only` mit `RELEASE_ALL_OK  verified
+published release v1.1.63` (`Build/release_all_1.1.63_verify.log`).
+[GitHub-Release 1.1.63](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.63).
 
 | Asset | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -65,8 +65,10 @@ locally on 24 December 2026 with `Tools/release_all.py --version 1.1.63 ...
 --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
 Android, Windows package, delta 1.1.62 -> 1.1.63 and update simulation all
 PASS; 213/213 automation tests, 435 Python tests OK, 2 environment skips;
-APK 229,561,327 bytes). Local `Dist` holds the 1.1.63 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.63. See `Docs/Release/v1.1.63/NOTIZEN.md`,
+APK 229,561,327 bytes). Published on 24 December 2026 (06:15:20 CET,
+`publishedAt=2026-12-24T05:15:20Z`) as public `latest` with nine assets; tag
+`v1.1.63` = `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`. Local `Dist` holds the
+1.1.63 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.63. See `Docs/Release/v1.1.63/NOTIZEN.md`,
 `Docs/Release-1.1.63.md`, `Build/release_all_1.1.63_local.log`,
 `Build/automation_full_1163.log`, `Build/python_tests_1163.log` and
 `Build/android_1.1.63_device/check.log` for changes, sizes and SHA-256 values.
