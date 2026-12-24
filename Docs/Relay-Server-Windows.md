@@ -9,9 +9,18 @@ des bestehenden WS2-Relay-Protokolls verwaltet.
 `relay.wiesbaden-survivors2.de:26950` (zentral in
 `Source/WS2Core/Public/WS2NetRelay.h`). Host und Gast tauschen dann nur den
 6-stelligen Code (oder Link) aus. Eigener Relay und LAN bleiben auswählbare
-Rückfälle. Der Standard-Endpunkt ist ein konfigurierbarer Name; ein dauerhaft
-öffentlich erreichbarer Server unter diesem Namen wird vom Betreiber
-bereitgestellt und ist nicht Teil dieses Repos. Ohne erreichbaren Server
+Rückfälle. **Gemessener Betriebsstatus (24.12.2026):** Der Name ist nicht
+auflösbar (`NXDOMAIN` bei lokalem DNS, `8.8.8.8` und `1.1.1.1`;
+`getaddrinfo` → `gaierror(11001)`). Der frühere Relay `172.104.241.168:26950`
+verweigert TCP (`ConnectionRefusedError 10061` nach 2,141 s) und antwortet
+nicht per UDP (Timeout 2,005 s); der alte Egress `145.224.83.97:7780` ist
+per TCP/UDP nicht erreichbar (Timeouts 5,006 s / 2,006 s). Im Umfeld gibt es
+keine DNS-/Registrar-Rechte, keinen Serverzugang, keine Deploy-Skripte und
+keine Tunnel-Zugangsdaten; der Anschluss liegt hinter wechselndem IPv4/CGNAT
+(`209.198.153.111`) ohne UPnP, das Spiel-Relay ist IPv4-only. Ein dauerhaft
+öffentlicher Server unter diesem Namen ist daher ohne Betreiberzugang nicht
+herstellbar; die exakte Betreiberanforderung steht unten unter
+[Standard-Relay im Spiel](#standard-relay-im-spiel). Ohne erreichbaren Server
 meldet das Spiel den Fehler und LAN/eigener Relay bleiben verfügbar.
 
 Ursprünglich am 18. Dezember 2026 auf einem echten Windows-PC live geprüft:
@@ -42,6 +51,10 @@ Rohbelege unter [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live
   Raum-/Gastlimits, `WS2ERR busy` und Control-Ratelimit).
 - `Tools/run_standard_relay_proof.py` – reproduzierbarer Zwei-Prozess-Nachweis
   über den Standardpfad (`--own-relay` prüft den eigenen Relay als Rückfall).
+- `Tools/prove_relay_server_exe.py` – UDP-Nachweis gegen die gebaute
+  `Dist/WS2-Relay-Server/WS2-Relay-Server.exe` mit engen Limits und kurzem
+  Lease: Raum-/Gastlimit (`WS2ERR busy`), Datenrundlauf, Control-Flut,
+  Raum-Ablauf mit `WS2ERR host` und Neustart danach.
 
 ## Start
 
@@ -76,11 +89,25 @@ Rohbelege unter [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live
   Standard zurück, sondern meldet den Fehler; `WS2ERR busy` meldet volle
   Räume/Gäste oder Lastschutz mit Hinweis auf späteren Versuch sowie LAN/eigenen
   Relay. LAN, direkte IP und Offline bleiben immer verfügbar.
-- **Betrieb:** Den Relay-Server auf UDP `26950` betreiben und per DNS unter
-  `relay.wiesbaden-survivors2.de` erreichbar machen (oder Clients mit
-  `-ws2standardrelay=host:port` auf einen anderen Endpunkt zeigen lassen).
-  Ohne öffentlich erreichbaren Server ist der Standardpfad nicht nutzbar; das
-  ist der offene Betriebspunkt, solange kein Host für diesen Namen läuft.
+- **Betrieb (offener Punkt, exakte Betreiberanforderung):** Damit der
+  Standard ohne Zutun des Spielers funktioniert, muss der Betreiber:
+  1. einen öffentlich erreichbaren Server (IPv4) mit dem Relay betreiben:
+     `WS2-Relay-Server.exe --port 26950` (Standardlimits `--max-rooms 128`,
+     `--max-guests-per-room 8`, `--max-guests 512`, `--control-rate 20`,
+     `--control-burst 40`, `--lease 120`), UDP `26950` eingehend und ausgehend
+     freigeben und die Windows-Firewall-Regel zulassen;
+  2. für `relay.wiesbaden-survivors2.de` einen DNS-A-Record auf die IPv4
+     dieses Servers setzen (der Name ist derzeit `NXDOMAIN`);
+  3. die Erreichbarkeit prüfen: `nslookup relay.wiesbaden-survivors2.de`
+     liefert die Server-IPv4, und ein UDP-`WS2REG`/`WS2JOIN`-Austausch gegen
+     `relay.wiesbaden-survivors2.de:26950` antwortet mit `WS2REG-OK` /
+     `WS2JOIN-OK`;
+  4. danach den echten Zwei-Prozess-Nachweis ohne Endpoint-Override fahren
+     (Host `Internet-Partie über Relay`, Gast nur mit 6-stelligem Code).
+  Bis dahin ist der Standard-Endpunkt nicht erreichbar; `-ws2standardrelay=host:port`,
+  eigener Relay und LAN bleiben als Wege verfügbar. Der Nachweis mit lokalem
+  Relay über `-ws2standardrelay=127.0.0.1:<port>` belegt nur den
+  Standardauflösungspfad, nicht den öffentlichen Betrieb.
 
 ## Was der Server automatisch macht
 
@@ -222,9 +249,11 @@ Rohbelege unter [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live
 - Relay-Daten sind unverschlüsseltes UDP und werden unverändert
   weitergeleitet; Zugangsschutz ist der 6-stellige Raumcode. Nur für private
   kleine Runden gedacht.
-- Die EXE ist ein lokales Build-Ergebnis (10.206.530 Bytes, Einzeldatei) und
-  wird nicht eingecheckt. Neu bauen:
-  `python Tools/build_relay_server_windows.py` (benötigt PyInstaller).
+- Die EXE ist ein lokales Build-Ergebnis (neu gebaut am 24.12.2026:
+  10.207.085 Bytes, Einzeldatei) und wird nicht eingecheckt. Neu bauen:
+  `python Tools/build_relay_server_windows.py` (benötigt PyInstaller); der
+  Build meldete `PASS relay server build` mit aktuellem Serverstand (Limits,
+  Timeouts, `WS2ERR busy`).
 - Für die Standard-Relay-Erweiterung wurde der Windows-Editor-Build des
   Spiels gebaut und mit den Netzwerk-, Options- und Layout-Automationstests
   sowie Zwei-Prozess-Proofs geprüft; das Relay-Protokoll (`WS2REG`/`WS2JOIN`)
@@ -261,12 +290,42 @@ Rohbelege unter [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live
   (`-ws2testhost=1 -port=7793` / `-ws2testjoin=127.0.0.1:7793`):
   `LAN HOST bind` und `LAN JOIN target=127.0.0.1:7793` im Trace, Koop-Proof
   beidseitig PASS; Logs unter `Build/lan-coop-proof/`.
-- **Offener Betriebspunkt:** Der obige Standardnachweis nutzt den lokalen
-  Relay-Server über den echten Standardauflösungspfad, weil kein dauerhaft
-  öffentlich erreichbarer Host für `relay.wiesbaden-survivors2.de` verfügbar
-  ist. Für echten Internetbetrieb den Server auf UDP 26950 betreiben und den
-  Namen darauf zeigen lassen; bis dahin ist der Standardpfad ohne diesen Host
-  nicht erreichbar (eigener Relay und LAN funktionieren nachweislich).
+- **Standard-Endpunkt real gemessen (24.12., Belege `Build/standard-endpoint-probe/`):**
+  `nslookup relay.wiesbaden-survivors2.de` und `wiesbaden-survivors2.de`
+  liefern `Non-existent domain` (lokaler DNS `fd28:b16a:b1c3:10::1`,
+  `8.8.8.8`, `1.1.1.1`); `getaddrinfo` scheitert mit `gaierror(11001)`.
+  `172.104.241.168:26950`: TCP `ConnectionRefusedError(10061)` nach 2,141 s,
+  UDP-Timeout 2,005 s. `145.224.83.97:7780`: TCP-Timeout 5,006 s,
+  UDP-Timeout 2,006 s. Kein öffentlicher Zwei-Prozess-Nachweis ohne Override
+  möglich, solange der Name nicht auflöst und kein Server läuft.
+- **Relay-EXE neu gebaut und geprüft (24.12.):**
+  `python -B Tools/build_relay_server_windows.py` → `PASS`, 10.207.085 Bytes.
+  `python -B Tools/prove_relay_server_exe.py` gegen genau diese EXE:
+  `RESULT=PASS`; Statusdatei bestätigt `max_rooms=1`,
+  `max_guests_per_room=1`, `max_guests_total=2`, `control_rate=5`,
+  `control_burst=10`; zweiter Raum und zweiter Gast erhalten `WS2ERR busy`;
+  Datenrundlauf Host↔Gast ok; Control-Flut 30 Pakete → 10 Antworten,
+  `control_rate_limited=20`; Host-Abbruch → Gast erhält `WS2ERR host` nach
+  1,06 s, `rooms_expired=1`, `guests_expired=1`; neuer Host registriert danach
+  erfolgreich. Belege `Build/relay-exe-proof/` (`summary.json`, `server.log`).
+- **Lobby-Standardzustand reproduzierbar geprüft (24.12.):**
+  `UnrealEditor.exe ... -game -RenderOffscreen -dx12 -sm6 -WARP
+  -AllowSoftwareRendering -ForceRes -ResX=1280 -ResY=720 -ws2relaylobbyproof
+  -UserDir=<frisches Verzeichnis> -ws2proofdir=... -ws2lobbyproofshot=relay_lobby.png`.
+  Trace: `RELAY LOBBY PROOF DONE result=PASS title=1 button=1
+  endpoint="relay.wiesbaden-survivors2.de:26950" endpointShown=1
+  defaultState=1 status="Relay: Standard
+  (relay.wiesbaden-survivors2.de:26950) · Standard-Relay voreingestellt ·
+  LAN/eigener Relay als Rückfall"`; Knopf `STANDARD-RELAY VERWENDEN`
+  `found=1 inside=1 textInside=1 textFits=1 enabled=1`. Screenshot
+  `Build/relay-lobby-proof/relay_lobby.png` (1280×720) gesichtet: leere Felder
+  mit Hinweis `leer = Standard-Relay`, Reset-Knopf und Statuszeile sichtbar.
+- **Offener Betriebspunkt:** Der Standardnachweis nutzt den lokalen Relay-Server
+  über den echten Standardauflösungspfad (`-ws2standardrelay`), weil
+  `relay.wiesbaden-survivors2.de` nachweislich `NXDOMAIN` ist und kein
+  Serverzugang/Tunnel/DNS-Recht im Umfeld vorhanden ist. Die exakte
+  Betreiberanforderung steht oben unter „Standard-Relay im Spiel“; eigener
+  Relay und LAN funktionieren nachweislich.
 
 ### Frühere Belege (18. Dezember 2026)
 - **Live gefundene und behobene Fehler:**
@@ -278,8 +337,8 @@ Rohbelege unter [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live
   3. Die Statusdatei aktualisierte Paket-/Bytezähler nur bei Raumereignissen;
      jetzt zusätzlich etwa einmal pro Sekunde.
   4. `parse_public_ip` verwirft jetzt auch CGNAT- und RFC1918-Adressen.
-- Gepackte EXE neu gebaut: `PASS relay server build ... (10206530 bytes)`,
-  Smoke Exit 0, Loopback-Host/Gast-Proof mit `RelayHostProxy`/
+- Gepackte EXE am 18.12.2026 neu gebaut: `PASS relay server build ...
+  (10206530 bytes)`, Smoke Exit 0, Loopback-Host/Gast-Proof mit `RelayHostProxy`/
   `RelayClientProxy` Exit 0 (Code `ABC234`, Live-Status `guest_packets=1
   host_packets=1` vor dem Beenden, externer Port `relay.example.org:26950`).
 - Belege der Live-Prüfung:

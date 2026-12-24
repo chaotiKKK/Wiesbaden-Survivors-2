@@ -72,6 +72,23 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
 > und antwortet bei Überlast mit dem kompatiblen `WS2ERR busy`. Details,
 > Nachweise und der offene Betriebspunkt eines öffentlich erreichbaren
 > Standard-Hosts stehen in [Docs/Relay-Server-Windows.md](Relay-Server-Windows.md).
+>
+> **Messung und Nachweise 24.12.2026:** `relay.wiesbaden-survivors2.de` ist
+> bei lokalem DNS, `8.8.8.8` und `1.1.1.1` `NXDOMAIN` (`getaddrinfo` →
+> `gaierror(11001)`); der frühere Relay `172.104.241.168:26950` verweigert TCP
+> (`10061`, 2,141 s) und antwortet nicht per UDP (2,005 s);
+> `145.224.83.97:7780` läuft per TCP/UDP in Timeouts (5,006 s / 2,006 s). Ohne
+> DNS-/Serverzugang, Deploy-Skripte oder Tunnel-Credentials im Umfeld ist kein
+> dauerhaft öffentlicher Standard-Endpunkt herstellbar; die exakte
+> Betreiberanforderung (DNS-A-Record auf Server-IPv4, UDP 26950, Relay-EXE mit
+> Standardlimits) steht in der Relay-Doku. Die neu gebaute
+> `Dist/WS2-Relay-Server/WS2-Relay-Server.exe` (10.207.085 Bytes) besteht den
+> Überlast-/Abbruch-Nachweis (`RESULT=PASS`: `WS2ERR busy`, Control-Ratelimit,
+> `WS2ERR host` nach Lease-Ablauf, Neustart) über
+> `Tools/prove_relay_server_exe.py`; der Lobby-Standardzustand ist mit frischem
+> `-UserDir` per `-ws2relaylobbyproof` als `result=PASS` belegt (Knopf
+> `STANDARD-RELAY VERWENDEN`, Status mit Standard-Endpunkt, Screenshot
+> `Build/relay-lobby-proof/relay_lobby.png`).
 
 ## 1. Diagnose und Hardware-Abnahme
 
