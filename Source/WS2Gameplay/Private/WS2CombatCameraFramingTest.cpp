@@ -17,9 +17,9 @@ bool FWS2CombatCameraFramingTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(Quiet, Pressure, 1e-9) && FMath::IsNearlyEqual(Quiet, Crowded, 1e-9));
 	TestTrue(TEXT("boss arrival does not zoom the fixed camera"),
 		FMath::IsNearlyEqual(Quiet, Boss, 1e-9));
-	TestTrue(TEXT("wide zoom is a smooth tactical pull-back"),
-		HeightForZoom(WarmDamm, 1.0) > Quiet * 1.1
-		&& FMath::IsNearlyEqual(HeightForZoom(WarmDamm, 0.5), Quiet * (1.0 + (WideZoomScale - 1.0) * 0.5), 1e-6));
+	TestTrue(TEXT("legacy zoom input never changes the Brotato distance"),
+		FMath::IsNearlyEqual(HeightForZoom(WarmDamm, 1.0), Quiet, 1e-9)
+		&& FMath::IsNearlyEqual(HeightForZoom(WarmDamm, 0.5), Quiet, 1e-9));
 
 	TestTrue(TEXT("gameplay view is one slightly tilted 2.5D isometric angle"),
 		GameplayPitch >= 50.0 && GameplayPitch <= 65.0
@@ -133,8 +133,8 @@ bool FWS2CombatCameraPlayerCenteredCloserTest::RunTest(const FString& Parameters
 			FMath::IsNearlyEqual(FocusRayDistance(Normal, ReferenceFocusZ, View), ReferenceDistance, 1e-9));
 		TestTrue(*FString::Printf(TEXT("%s camera stands at the fixed world height"), *Label),
 			FMath::IsNearlyEqual(CameraWorldLocation(Normal, ReferenceFocusZ, View).Z, ReferenceHeight, 1e-9));
-		TestTrue(*FString::Printf(TEXT("%s wide zoom stays an explicit user pull-back"), *Label),
-			FMath::IsNearlyEqual(Wide / Normal, WideZoomScale, 1e-9));
+		TestTrue(*FString::Printf(TEXT("%s generic zoom request keeps the fixed Brotato distance"), *Label),
+			FMath::IsNearlyEqual(Wide, Normal, 1e-9));
 		TestTrue(*FString::Printf(TEXT("%s centre ray hits the focus at FocusZ=42"), *Label),
 			(CameraWorldLocation(Normal, ReferenceFocusZ, View) + View.Vector() * FocusRayDistance(Normal, ReferenceFocusZ, View))
 				.Equals(FVector(0.0, 0.0, ReferenceFocusZ), 0.01));

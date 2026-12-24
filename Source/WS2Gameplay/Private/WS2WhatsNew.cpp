@@ -1,4 +1,4 @@
-#include "WS2WhatsNew.h"
+﻿#include "WS2WhatsNew.h"
 
 #include "Misc/ConfigCacheIni.h"
 
@@ -13,6 +13,15 @@ namespace
 	// Small table on purpose: a new release adds one entry and the title screen
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
+		{
+			TEXT("1.1.67"),
+			{
+				TEXT("Aufgeräumtes HUD: Kopfgeld und Elite-Badges entfallen, die Wellenzeit läuft doppelt so groß in Rot, und über dem Spieler sitzt eine WoW-artige Lebensleiste."),
+				TEXT("Fusionen zeigen ihre Gewinne oben links bei der Waffe und im Fusionstext; die Kamera folgt fest im Brotato-Stil ohne Zoom, Schub oder Wackeln."),
+				TEXT("Der gelbe Flowkreis und Bodenmarkierungen von Nichtbossen sind entfernt; Bosswarnungen bleiben. Statische Helden haben eine Laufanimation in Arena und Vorschau."),
+				TEXT("Ö heißt jetzt Denise McKay, farbige Air-Force-Technikerin. Android: Versionscode 84; das Update von 1.1.66 ist auf Windows als Delta verfügbar."),
+			}
+		},
 		{
 			TEXT("1.1.66"),
 			{

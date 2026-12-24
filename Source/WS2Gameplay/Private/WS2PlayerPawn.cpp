@@ -1,4 +1,4 @@
-#include "WS2PlayerPawn.h"
+﻿#include "WS2PlayerPawn.h"
 #include "WS2ProofCompat.h"
 #include "WS2WeaponFusion.h"
 
@@ -127,15 +127,6 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	Body->SetupAttachment(VisualAnchor);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
-
-	FlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FlowLight"));
-	FlowLight->SetupAttachment(VisualAnchor);
-	FlowLight->SetMobility(EComponentMobility::Movable);
-	FlowLight->SetRelativeLocation(FVector(0.f, 0.f, 105.f));
-	FlowLight->SetIntensity(0.f);
-	FlowLight->SetAttenuationRadius(520.f);
-	FlowLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.32f));
-	FlowLight->SetCastShadows(false);
 
 	HeroRig = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("HeroRig"));
 	HeroRig->SetupAttachment(VisualAnchor);
@@ -497,6 +488,11 @@ FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 		{
 			Result.RecipeName = Recipe->Name;
 		}
+		if (Equipped->GetDef() && !Equipped->GetFusionDonors().IsEmpty())
+		{
+			Result.FusionGains = WS2WeaponFusion::DescribeGains(
+				Equipped->GetDef()->GetTier(Result.Tier), Equipped->GetEffectiveTier());
+		}
 		// A secondary always yields less than the lowest merchant price for its tier.
 		if (Slot > 0 && Equipped->GetFusionDonors().IsEmpty()) Result.Refund = WS2MerchantDraw::SecondaryWeaponRefund(Result.Tier);
 	}
@@ -815,6 +811,20 @@ FString AWS2PlayerPawn::GetPrimaryFusionName() const
 		return Recipe->Name;
 	}
 	return FString();
+}
+
+FString AWS2PlayerPawn::GetPrimaryFusionGains() const
+{
+	if (!Weapon || Weapon->GetWeaponId().IsEmpty() || Weapon->GetFusionDonors().IsEmpty())
+	{
+		return FString();
+	}
+	const WS2::FWeaponDef* Def = Weapon->GetDef();
+	if (!Def || Def->Tiers.IsEmpty())
+	{
+		return FString();
+	}
+	return WS2WeaponFusion::DescribeGains(Def->GetTier(Weapon->GetTier()), Weapon->GetEffectiveTier());
 }
 
 void AWS2PlayerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -1675,35 +1685,13 @@ void AWS2PlayerPawn::TickFlowState()
 	}
 }
 
-void AWS2PlayerPawn::UpdateFlowLight(float DeltaSeconds)
+void AWS2PlayerPawn::UpdateFlowLight(float /*DeltaSeconds*/)
 {
-	if (!FlowLight)
+	// The yellow Flow glow was removed; Flow stays a HUD-only mechanic.
+	if (FlowLight)
 	{
-		return;
+		FlowLight->SetIntensity(0.f);
 	}
-	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
-	const bool bCombat = !bDown && NetState && NetState->bRunStarted && NetState->bWaveActive
-		&& !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
-	const int32 Stage = bCombat ? FlowStage : 0;
-	float TargetIntensity = 0.f;
-	FLinearColor TargetColor(1.f, 0.78f, 0.32f);
-	if (Stage == 1)
-	{
-		TargetIntensity = 320.f;
-	}
-	else if (Stage == 2)
-	{
-		TargetIntensity = 680.f;
-		TargetColor = FLinearColor(1.f, 0.62f, 0.22f);
-	}
-	else if (Stage >= WS2StageOne::MaxFlowStage)
-	{
-		FlowLightPulse += DeltaSeconds * 9.f;
-		TargetIntensity = 1150.f + 420.f * (0.5f + 0.5f * FMath::Sin(FlowLightPulse));
-		TargetColor = FLinearColor(1.f, 0.88f, 0.42f);
-	}
-	FlowLight->SetLightColor(TargetColor);
-	FlowLight->SetIntensity(TargetIntensity);
 }
 
 void AWS2PlayerPawn::EnsureFlowAuraMeshes()
@@ -1726,68 +1714,13 @@ void AWS2PlayerPawn::EnsureFlowAuraMeshes()
 	FlowAuraOutlinePaint = Cast<UMaterialInstanceDynamic>(FlowAuraOutline ? FlowAuraOutline->GetMaterial(0) : nullptr);
 }
 
-void AWS2PlayerPawn::UpdateFlowAura(float DeltaSeconds)
+void AWS2PlayerPawn::UpdateFlowAura(float /*DeltaSeconds*/)
 {
-	const UWorld* World = GetWorld();
-	const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
-	const bool bCombat = !bDown && NetState && NetState->bRunStarted && NetState->bWaveActive
-		&& !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
-	const bool bDedicated = World && World->GetNetMode() == NM_DedicatedServer;
-	const WS2FlowFeel::FAuraStyle& Style = WS2FlowFeel::AuraStyle(bCombat ? FlowStage : 0);
-	if (bDedicated || !World || !Style.bVisible)
-	{
-		if (FlowAuraStage != 0 || (FlowAuraAccent && FlowAuraAccent->GetInstanceCount() > 0))
-		{
-			if (FlowAuraAccent) { FlowAuraAccent->ClearInstances(); }
-			if (FlowAuraOutline) { FlowAuraOutline->ClearInstances(); }
-			FlowAuraStage = 0;
-		}
-		return;
-	}
-	EnsureFlowAuraMeshes();
-	if (!FlowAuraOutline || !FlowAuraAccent || !FlowAuraPaint || !FlowAuraOutlinePaint)
-	{
-		return;
-	}
-	const double Now = World->GetTimeSeconds();
-	const bool bReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
-	const float Pulse = WS2FlowFeel::AuraPulse(Now, FlowStage, bReduceFlash);
-	if (FlowAuraStage != FlowStage)
-	{
-		FlowAuraPaint->SetVectorParameterValue(TEXT("Color"), Style.Accent);
-		FlowAuraOutlinePaint->SetVectorParameterValue(TEXT("Color"), Style.OutlineColor);
-		FlowAuraStage = FlowStage;
-	}
-	const FVector Location = GetActorLocation();
-	const double GroundZ = Style.GroundZ;
-	FlowAuraOutline->SetWorldLocationAndRotation(FVector(Location.X, Location.Y, GroundZ), FRotator::ZeroRotator);
-	FlowAuraAccent->SetWorldLocationAndRotation(FVector(Location.X, Location.Y, GroundZ), FRotator::ZeroRotator);
-	TArray<FTransform> OutlineTransforms;
-	OutlineTransforms.Reserve(64);
-	TArray<FTransform> AccentTransforms;
-	AccentTransforms.Reserve(64);
-	WS2GroundBars::FBarSink Sink{ OutlineTransforms, AccentTransforms, Style.OutlineExtraWidth, Style.OutlineZDrop, Style.SegmentOverlap };
-	const double AuraRadius = static_cast<double>(Style.Radius) * Pulse;
-	const double Rotation = Now * Style.RotationSpeed;
-	const int32 ArcCount = FMath::Max(1, Style.ArcCount);
-	const double Span = 2.0 * PI / ArcCount;
-	const double Gap = Style.ArcGapRadians;
-	for (int32 Arc = 0; Arc < ArcCount; ++Arc)
-	{
-		const double Start = Rotation + Arc * Span + Gap * 0.5;
-		WS2GroundBars::AddArc(Sink, FVector2D::ZeroVector, AuraRadius, Start, Start + Span - Gap,
-			Style.BarWidth, 0.0, Style.BarHeight, Style.SegmentsPerArc);
-	}
-	for (int32 Pip = 0; Pip < Style.CrownPips; ++Pip)
-	{
-		const double Angle = Rotation + Pip * (2.0 * PI / FMath::Max(1, Style.CrownPips)) + Style.PipAngleOffsetRadians;
-		WS2GroundBars::AddBar(Sink,
-			WS2GroundBars::Polar(FVector2D::ZeroVector, AuraRadius + Style.PipInnerOffset, Angle),
-			WS2GroundBars::Polar(FVector2D::ZeroVector, AuraRadius + Style.PipOuterOffset, Angle),
-			Style.PipWidth, Style.PipZ, Style.PipHeight);
-	}
-	WS2GroundBars::FlushMesh(FlowAuraOutline, OutlineTransforms);
-	WS2GroundBars::FlushMesh(FlowAuraAccent, AccentTransforms);
+	// The ground Flow circle was removed; clear any legacy instances.
+	if (FlowAuraAccent && FlowAuraAccent->GetInstanceCount() > 0) FlowAuraAccent->ClearInstances();
+	if (FlowAuraOutline && FlowAuraOutline->GetInstanceCount() > 0) FlowAuraOutline->ClearInstances();
+	FlowAuraStage = 0;
+	return;
 }
 
 double AWS2PlayerPawn::GetTotalDamageTaken() const

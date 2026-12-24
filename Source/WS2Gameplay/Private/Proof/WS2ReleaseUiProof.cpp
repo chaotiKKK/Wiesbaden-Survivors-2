@@ -1,4 +1,4 @@
-#include "WS2PlayerController.h"
+﻿#include "WS2PlayerController.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -1148,6 +1148,191 @@ void AWS2PlayerController::TickReleaseProof()
 		return;
 	}
 
+	if (Mode == TEXT("readme"))
+	{
+		struct FReadmeUiProof
+		{
+			int32 Stage = 0;
+			int32 Fails = 0;
+			double At = 0.0;
+			bool bShot = false;
+		};
+		static FReadmeUiProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.At > 0.0 && Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("README UI PROOF DONE fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const TSharedPtr<SWidget> Root = MenuWidget;
+		const bool bSplash = bMenuVisible && Root.IsValid()
+			&& (Root->GetType().ToString().Contains(TEXT("StudioIntro"))
+				|| FindReleaseTextBlock(Root, TEXT("ÜBERSPRINGEN")).IsValid() || FindReleaseTextBlock(Root, TEXT("PRÄSENTIERT")).IsValid());
+		const TSharedPtr<SButton> WhatsNewOk = bMenuVisible && Root.IsValid() ? FindReleaseButton(Root, TEXT("Schließen")) : nullptr;
+		const bool bTitleReady = bMenuVisible && Root.IsValid()
+			&& (FindReleaseButton(Root, TEXT("EINZELSPIELER")).IsValid() || FindReleaseButton(Root, TEXT("Spiel starten")).IsValid());
+		switch (Proof.Stage)
+		{
+		case 0:
+			if (FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			if (bSplash)
+			{
+				RequestReleaseShot(ReleaseShotPath(TEXT("developer.png")), TEXT("readme_developer"));
+				Proof.At = Now + 0.7;
+				Proof.Stage = 1;
+				return;
+			}
+			if (bTitleReady)
+			{
+				ReleaseUiTrace(TEXT("README UI PROOF developer skipped (splash already gone)"));
+				Proof.At = Now;
+				Proof.Stage = 1;
+			}
+			return;
+		case 1:
+			if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			if (!bTitleReady)
+			{
+				return;
+			}
+			if (WhatsNewOk.IsValid())
+			{
+				ClickReleaseButton(WhatsNewOk, TEXT("readme_whatsnew_ok"));
+				Proof.At = Now + 0.8;
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title.png")), TEXT("readme_title"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 2;
+			return;
+		case 2:
+			if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			ShowSoloMenu();
+			Proof.At = Now + 1.4;
+			Proof.Stage = 3;
+			return;
+		case 3:
+			if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("charselect.png")), TEXT("readme_charselect"));
+			Proof.At = Now + 0.9;
+			Proof.Stage = 4;
+			return;
+		case 4:
+			if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			Proof.Stage = 90;
+			Proof.At = Now + 0.2;
+			return;
+		default:
+			return;
+		}
+	}
+
+	if (Mode == TEXT("readmeboss"))
+	{
+		struct FReadmeBossProof
+		{
+			int32 Stage = 0;
+			int32 ShotIndex = 0;
+			int32 Fails = 0;
+			double At = 0.0;
+			double ReadyAt = 0.0;
+		};
+		static FReadmeBossProof Proof;
+		const AWS2GameState* State = World->GetGameState<AWS2GameState>();
+		AWS2GameMode* Game = World->GetAuthGameMode<AWS2GameMode>();
+		AWS2PlayerPawn* ProofPawn = GetPawn<AWS2PlayerPawn>();
+		if (!State || !Game || !Game->GetArena() || !ProofPawn)
+		{
+			return;
+		}
+		if (Proof.Stage == 0)
+		{
+			UWS2WaveDirector* Director = Game->GetDirector();
+			if (!State->bRunStarted || State->Outcome != EWS2RunOutcome::InProgress || bMenuVisible || !HudWidget.IsValid() || State->bShopOpen || !Director || !Director->IsWaveActive() || !Game->GetCrowd())
+			{
+				return;
+			}
+			if (Proof.ReadyAt == 0.0)
+			{
+				Proof.ReadyAt = Now;
+				return;
+			}
+			if (Now < Proof.ReadyAt + 7.0)
+			{
+				return;
+			}
+			Director->SetComponentTickEnabled(false);
+			WS2InterfaceStyle::SetOnboardingHidden(true);
+			AWS2Crowd* Crowd = Game->GetCrowd();
+			Crowd->ClearAll();
+			const WS2::FBossDef* Sebbo = WS2::FDatabase::Get().FindBoss(TEXT("rogueki"));
+			AWS2Arena* Arena = Game->GetArena();
+			FVector2D BossPos = Arena->GetCenter();
+			Arena->ResolveCircle(BossPos, Sebbo ? Sebbo->Radius : 60.f);
+			const int32 BossSlot = Sebbo ? Crowd->SpawnBoss(*Sebbo, BossPos, 40.f, true) : INDEX_NONE;
+			FVector2D PlayerPos = BossPos + FVector2D(-230.f, -170.f);
+			Arena->ResolveCircle(PlayerPos, ProofPawn->GetRadius());
+			const FVector2D PlayerWorld = Arena->ArenaToWorld(PlayerPos);
+			ProofPawn->SetActorLocation(FVector(PlayerWorld.X, PlayerWorld.Y, 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+			ProofPawn->bInvulnerable = true;
+			ReleaseUiTrace(FString::Printf(TEXT("README BOSS PROOF SETUP boss=rogueki slot=%d bossArena=(%.1f,%.1f) playerArena=(%.1f,%.1f)"), BossSlot, BossPos.X, BossPos.Y, PlayerPos.X, PlayerPos.Y));
+			if (BossSlot == INDEX_NONE)
+			{
+				Proof.Fails++;
+				Proof.Stage = 3;
+				Proof.At = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 3.0;
+			Proof.Stage = 1;
+			return;
+		}
+		if (Proof.Stage == 1)
+		{
+			if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			if (Proof.ShotIndex < 10)
+			{
+				const FString Path = ReleaseShotPath(FString::Printf(TEXT("sebbo_orbit_%02d.png"), Proof.ShotIndex));
+				RequestReleaseShot(Path, TEXT("readme_sebbo_orbit"));
+				Proof.ShotIndex++;
+				Proof.At = Now + 1.5;
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("README BOSS PROOF DONE shots=%d fails=%d"), Proof.ShotIndex, Proof.Fails));
+			Proof.Stage = 3;
+			Proof.At = Now + 0.4;
+			return;
+		}
+		if (Proof.Stage == 3 && Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			Proof.Stage = 4;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+		return;
+	}
+
 	if (Mode == TEXT("shot"))
 	{
 		struct FShotProof
@@ -1338,7 +1523,7 @@ void AWS2PlayerController::TickReleaseProof()
 				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Untouched->IsEnabled(), TEXT("preview_card_contract_untouched"), ReleaseButtonText(Untouched));
 			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
-				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Bounty->IsEnabled(), TEXT("preview_card_contract_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("preview_longest.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("preview_longest")))
@@ -1723,7 +1908,7 @@ void AWS2PlayerController::TickReleaseProof()
 				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Untouched->IsEnabled(), TEXT("contract_untouched"), ReleaseButtonText(Untouched));
 			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
-				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Bounty->IsEnabled(), TEXT("contract_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview")))
@@ -1877,7 +2062,7 @@ void AWS2PlayerController::TickReleaseProof()
 					&& ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched)) && Untouched->IsEnabled(),
 					TEXT("contract_shop_untouched"), ReleaseButtonText(Untouched));
 				Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
-					&& ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter)) && Bounty->IsEnabled(),
+					&& ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched)) && Bounty->IsEnabled(),
 					TEXT("contract_shop_bounty"), ReleaseButtonText(Bounty));
 				Proof.bShopContractsChecked = true;
 				UGameplayStatics::SetGlobalTimeDilation(World, 2.5f);
@@ -1948,7 +2133,7 @@ void AWS2PlayerController::TickReleaseProof()
 				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Untouched->IsEnabled(), TEXT("contract_event_untouched"), ReleaseButtonText(Untouched));
 			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
-				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Bounty->IsEnabled(), TEXT("contract_event_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview_event.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview_event")))
@@ -2045,7 +2230,7 @@ void AWS2PlayerController::TickReleaseProof()
 				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Untouched->IsEnabled(), TEXT("contract_boss_untouched"), ReleaseButtonText(Untouched));
 			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
-				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
 				&& Bounty->IsEnabled(), TEXT("contract_boss_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview_boss.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview_boss")))

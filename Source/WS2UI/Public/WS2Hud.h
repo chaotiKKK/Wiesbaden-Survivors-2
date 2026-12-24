@@ -327,6 +327,7 @@ private:
 	TSharedPtr<SVerticalBox> LayoutWeaponRows;
 	FString BuiltSynergyHint;
 	FString BuiltWeaponName;
+	FString BuiltFusionGains;
 	bool bSynergyRowsBuilt = false;
 	bool bWeaponRowsBuilt = false;
 	TSharedPtr<SBox> LayoutPreviewCard;
@@ -351,7 +352,6 @@ private:
 	TSharedPtr<SVerticalBox> LayoutAdrenalineRow;
 	TSharedPtr<SBox> LayoutAdrenalineBar;
 	TSharedPtr<SBox> LayoutLevelRow;
-	TSharedPtr<SBox> LayoutBountyPanel;
 	TSharedPtr<SBox> LayoutBossPanel;
 	TSharedPtr<SBox> LayoutWeaponRow;
 	TSharedPtr<SBox> LayoutSecondaryRow;
@@ -458,8 +458,6 @@ private:
 	FText WavePreviewDetailText() const;
 	FText SelectedContractText() const;
 	FText ActiveContractText() const;
-	FText BountyTitleText() const;
-	FText BountyRewardLineText() const;
 	FString ContractChoiceLabel(int32 Choice, bool bCompact = false) const;
 	bool CanChooseContract() const;
 	bool IsContractSelected(int32 Choice) const;

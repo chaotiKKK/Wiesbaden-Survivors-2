@@ -219,6 +219,8 @@ public:
 	int32 GetPrimaryWeaponTier() const;
 	/** Matching fusion recipe name of the primary weapon slot, empty if none. */
 	FString GetPrimaryFusionName() const;
+	/** What the primary fusion adds over its unfused base row, empty if unfused. */
+	FString GetPrimaryFusionGains() const;
 
 	/**
 	 * Applies one item's stat block; the shop calls this for every purchased item.

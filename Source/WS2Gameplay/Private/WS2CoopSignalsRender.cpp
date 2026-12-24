@@ -1,4 +1,4 @@
-#include "WS2Crowd.h"
+﻿#include "WS2Crowd.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -17,24 +17,24 @@ namespace
 	constexpr double GroundZ = 8.1;
 	constexpr double Plate = 0.035;
 
-	void BuildCoopEmblem(WS2GroundBars::FBarSink& Sink, EEmblem Emblem, const FVector2D& Center, double Radius,
+	void BuildCoopEmblem(WS2GroundBars::FBarSink& Sink, WS2CoopSignals::EEmblem Emblem, const FVector2D& Center, double Radius,
 		double Rotation, double Z, double Height)
 	{
 		switch (Emblem)
 		{
-		case EEmblem::DownCross:
+		case WS2CoopSignals::EEmblem::DownCross:
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.62, Rotation + PI * 0.25),
 				WS2GroundBars::Polar(Center, Radius * 0.62, Rotation + PI * 1.25), 5.4, Z, Height);
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.62, Rotation - PI * 0.25),
 				WS2GroundBars::Polar(Center, Radius * 0.62, Rotation + PI * 0.75), 5.4, Z, Height);
 			break;
-		case EEmblem::RevivePlus:
+		case WS2CoopSignals::EEmblem::RevivePlus:
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.72, Rotation),
 				WS2GroundBars::Polar(Center, Radius * 0.72, Rotation + PI), 5.2, Z, Height);
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.72, Rotation + PI * 0.5),
 				WS2GroundBars::Polar(Center, Radius * 0.72, Rotation - PI * 0.5), 5.2, Z, Height);
 			break;
-		case EEmblem::ReadyCheck:
+		case WS2CoopSignals::EEmblem::ReadyCheck:
 		{
 			const FVector2D A = WS2GroundBars::Polar(Center, Radius * 0.62, Rotation + PI * 1.10);
 			const FVector2D B = WS2GroundBars::Polar(Center, Radius * 0.50, Rotation + PI * 1.48);
@@ -43,7 +43,7 @@ namespace
 			WS2GroundBars::AddBar(Sink, B, C, 5.4, Z, Height);
 			break;
 		}
-		case EEmblem::SlapRings:
+		case WS2CoopSignals::EEmblem::SlapRings:
 			for (int32 Ring = 0; Ring < 3; ++Ring)
 			{
 				WS2GroundBars::AddArc(Sink, Center, Radius * (0.42 + 0.23 * Ring), Rotation + 0.25, Rotation + PI * 1.35,
@@ -52,7 +52,7 @@ namespace
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.18, Rotation),
 				WS2GroundBars::Polar(Center, Radius * 0.52, Rotation), 5.0, Z + 0.3, Height);
 			break;
-		case EEmblem::AbilityBurst:
+		case WS2CoopSignals::EEmblem::AbilityBurst:
 			for (int32 Ray = 0; Ray < 6; ++Ray)
 			{
 				const double Angle = Rotation + Ray * PI / 3.0;
@@ -61,7 +61,7 @@ namespace
 			}
 			WS2GroundBars::AddArc(Sink, Center, Radius * 0.40, Rotation, Rotation + 2.0 * PI, 3.4, Z + 0.2, Height, 10);
 			break;
-		case EEmblem::ZugabeReadyCrown:
+		case WS2CoopSignals::EEmblem::ZugabeReadyCrown:
 			for (int32 Pip = 0; Pip < 4; ++Pip)
 			{
 				const double Angle = Rotation + Pip * PI * 0.5 + PI * 0.25;
@@ -70,7 +70,7 @@ namespace
 			}
 			WS2GroundBars::AddArc(Sink, Center, Radius * 0.52, Rotation, Rotation + 2.0 * PI, 3.4, Z + 0.2, Height, 12);
 			break;
-		case EEmblem::ZugabeFlare:
+		case WS2CoopSignals::EEmblem::ZugabeFlare:
 			for (int32 Chevron = 0; Chevron < 2; ++Chevron)
 			{
 				const double Offset = Radius * (0.22 + Chevron * 0.34);
@@ -84,7 +84,7 @@ namespace
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.92, Rotation - 0.15),
 				WS2GroundBars::Polar(Center, Radius * 1.14, Rotation - 0.15), 3.8, Z + 0.2, Height);
 			break;
-		case EEmblem::EvadeSwish:
+		case WS2CoopSignals::EEmblem::EvadeSwish:
 			WS2GroundBars::AddArc(Sink, Center, Radius * 0.88, Rotation + PI * 0.72, Rotation + PI * 1.35, 4.6, Z, Height, 9);
 			WS2GroundBars::AddArc(Sink, Center, Radius * 0.60, Rotation + PI * 0.85, Rotation + PI * 1.30, 3.6, Z + 0.15, Height, 7);
 			WS2GroundBars::AddBar(Sink, WS2GroundBars::Polar(Center, Radius * 0.28, Rotation + PI * 0.40),
@@ -322,7 +322,7 @@ void AWS2Crowd::RenderCoopSignals()
 					WS2GroundBars::AddArc(DownSink, Center, 92.0, -PI * 0.5, -PI * 0.5 + 2.0 * PI * Progress,
 						6.2, GroundZ + 0.03, Plate, FMath::Max(2, FMath::CeilToInt(20 * Progress)));
 				}
-				BuildCoopEmblem(DownSink, EEmblem::DownCross, Center, 56.0, 0.0, GroundZ + 0.04, Plate);
+				BuildCoopEmblem(DownSink, WS2CoopSignals::EEmblem::DownCross, Center, 56.0, 0.0, GroundZ + 0.04, Plate);
 			}
 			if (PlayerRow.bZugabeReady && !PlayerRow.bDown)
 			{

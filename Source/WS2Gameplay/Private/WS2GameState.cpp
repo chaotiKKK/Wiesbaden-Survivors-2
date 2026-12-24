@@ -268,6 +268,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.WeaponName.Reset();
 	OutState.PrimaryWeaponTier = INDEX_NONE;
 	OutState.PrimaryFusionName.Reset();
+	OutState.PrimaryFusionGains.Reset();
 	OutState.SecondaryWeaponName.Reset();
 	OutState.SecondaryWeaponId = NAME_None;
 	OutState.SecondaryWeaponTier = INDEX_NONE;
@@ -608,6 +609,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.WeaponName = LocalPlayer->WeaponName;
 		OutState.PrimaryWeaponTier = LocalPlayer->PrimaryWeaponTier;
 		OutState.PrimaryFusionName = LocalPlayer->PrimaryFusionName;
+		OutState.PrimaryFusionGains = LocalPlayer->PrimaryFusionGains;
 		OutState.SecondaryWeaponName = LocalPlayer->SecondaryWeaponName;
 		OutState.SecondaryWeaponId = LocalPlayer->SecondaryWeaponId;
 		OutState.SecondaryWeaponTier = LocalPlayer->SecondaryWeaponTier;
@@ -633,6 +635,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.WeaponName = First.WeaponName;
 		OutState.PrimaryWeaponTier = First.PrimaryWeaponTier;
 		OutState.PrimaryFusionName = First.PrimaryFusionName;
+		OutState.PrimaryFusionGains = First.PrimaryFusionGains;
 		OutState.SecondaryWeaponName = First.SecondaryWeaponName;
 		OutState.SecondaryWeaponId = First.SecondaryWeaponId;
 		OutState.SecondaryWeaponTier = First.SecondaryWeaponTier;

@@ -69,7 +69,7 @@ def test_expectations(source: str) -> dict[str, tuple[int, float, float, list[in
     return result
 
 
-CAST_ROWS = (("Sylvia", "Sylvia"), ("Ö", "oe"), ("Marleen", "marleen"))
+CAST_ROWS = (("Sylvia", "Sylvia"), ("Denise McKay", "oe"), ("Marleen", "marleen"))
 CLIP_LENGTH = 3.8333
 
 

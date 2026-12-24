@@ -570,8 +570,24 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 		}
 		const double CameraYaw = Camera->GetRelativeLocation().Rotation().Yaw;
 		const double FacingYaw = CameraYaw - 18.0 + UserYaw;
-		Static->SetRelativeLocation(ModelBaseLocation + FVector(0.0, 0.0, 0.7 * FMath::Sin(Seconds * 1.25f)));
-		Static->SetRelativeRotation(FRotator(0.0, FacingYaw + 7.0 * FMath::Sin(Seconds * 0.68f), 0.0));
+		// Static heroes (no skeleton) get the same idle-run-idle rhythm as the
+		// rigged cast through a full-body procedural run cycle: footfall bounce,
+		// forward lean, lateral sway and a small roll. No more frozen statue.
+		const double Loop = 5.4;
+		const double T = FMath::Fmod(Seconds, Loop);
+		const bool bRun = T >= 1.8 && T < 4.8;
+		const float RunPhase = bRun ? FMath::Fmod(static_cast<float>(T - 1.8) * 2.6f, 1.f) : 0.f;
+		const float Lift = bRun
+			? WS2CharacterMotion::FootfallLift(RunPhase) * 2.4f
+			: 0.7f * FMath::Sin(static_cast<float>(Seconds) * 1.25f);
+		const float Sway = bRun ? WS2CharacterMotion::BodySway(RunPhase) * 1.1f : 0.f;
+		const float Lean = bRun ? -7.0f : 0.f;
+		const double SwayRadians = FMath::DegreesToRadians(FacingYaw);
+		const FVector Lateral(-FMath::Sin(SwayRadians), FMath::Cos(SwayRadians), 0.0);
+		const double RunYawSway = bRun ? WS2CharacterMotion::BodySway(RunPhase) * 3.0 : 0.0;
+		const double Roll = bRun ? 2.8 * FMath::Sin(RunPhase * UE_TWO_PI) : 0.0;
+		Static->SetRelativeLocation(ModelBaseLocation + Lateral * Sway + FVector(0.0, 0.0, Lift));
+		Static->SetRelativeRotation(FRotator(Lean, FacingYaw + 5.0 * FMath::Sin(Seconds * 0.68f) + RunYawSway, Roll));
 		Camera->CaptureSceneDeferred();
 		return;
 	}

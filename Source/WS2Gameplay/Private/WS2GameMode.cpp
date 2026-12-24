@@ -1,4 +1,4 @@
-#include "WS2GameMode.h"
+﻿#include "WS2GameMode.h"
 #include "WS2ProofCompat.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2Mastery.h"
@@ -1979,6 +1979,7 @@ void AWS2GameMode::UpdateNetState()
 		Row.WeaponName = Pawn->GetWeaponDisplayName();
 		Row.PrimaryWeaponTier = Pawn->GetPrimaryWeaponTier();
 		Row.PrimaryFusionName = Pawn->GetPrimaryFusionName();
+		Row.PrimaryFusionGains = Pawn->GetPrimaryFusionGains();
 		const FWS2SecondaryWeaponHud Secondary = Pawn->GetSecondaryWeaponHud();
 		Row.SecondaryWeaponName = Secondary.Name;
 		Row.SecondaryWeaponId = Secondary.Id;
@@ -2672,7 +2673,11 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 	}
 	const FString FusionRecipeId = Buyer->GetFusionRecipeIdForSlot(Target);
 	const FString FusionHeadline = WS2UpgradeFeel::BuildFusionHeadline(FusionRecipeId, FusedView.RecipeName);
-	const FString FusionSubline = WS2UpgradeFeel::BuildFusionSubline(FusedView.Label, FusedView.Tier);
+	FString FusionSubline = WS2UpgradeFeel::BuildFusionSubline(FusedView.Label, FusedView.Tier);
+	if (!FusedView.FusionGains.IsEmpty())
+	{
+		FusionSubline += TEXT("\n") + FusedView.FusionGains;
+	}
 	const FLinearColor FusionAccent = WS2UpgradeFeel::AccentForEvent(true, FusedView.Tier, FusionRecipeId);
 	ShowUpgradeBanner(FusionHeadline, FusionSubline, FusionAccent, FMath::Max(0, FusedView.Tier) + 1, 2.6f);
 	AddToast(WS2UpgradeFeel::BuildFusionToast(FusedView.RecipeName, FusedView.Label), 2.6f);
@@ -4145,7 +4150,6 @@ void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 	State.bWavePreviewValid = false;
 	State.Wave = Wave;
 	ExpireBounty(false);
-	SpawnBountyElite(Wave);
 	State.WaveTimeLeft = Duration;
 	State.Status = FString::Printf(TEXT("WELLE %d"), Wave);
 	{
@@ -4855,9 +4859,7 @@ void AWS2GameMode::UpdateWavePreview()
 	if (AutoContractProof > 0 && State.SelectedWaveContract == 0 && ContractChoiceWave != NextWave
 		&& PlayerPawns.Num() > 0 && IsValid(PlayerPawns[0]))
 	{
-		const uint8 Choice = (NextWave % 2 == 1)
-			? static_cast<uint8>(WS2StageOne::EWaveContract::BountyHunter)
-			: static_cast<uint8>(WS2StageOne::EWaveContract::Untouched);
+		const uint8 Choice = static_cast<uint8>(WS2StageOne::EWaveContract::Untouched);
 		SelectWaveContract(PlayerPawns[0], Choice, NextWave);
 	}
 }
@@ -5081,19 +5083,6 @@ void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyNam
 			*EnemyId, *HazardName, WS2StageOne::ArenaKillBonusXp, WS2StageOne::ArenaKillBonusMaterial, ArenaPosition.X, ArenaPosition.Y));
 	}
 	const WS2StageOne::EWaveContract ActiveContract = static_cast<WS2StageOne::EWaveContract>(State.ActiveWaveContract);
-	if (ActiveContract == WS2StageOne::EWaveContract::BountyHunter && !bContractBonusPaid && bBounty && bBountyKilledInTime)
-	{
-		const WS2StageOne::FContractOutcome Outcome = WS2StageOne::EvaluateWaveContract(ActiveContract, bContractTookDamage, true);
-		if (Outcome.bFulfilled)
-		{
-			const FString RewardText = AddContractReward(Outcome, ActiveContract);
-			if (!RewardText.IsEmpty()) Messages.Add(RewardText);
-			bContractBonusPaid = true;
-			bContractPaidNow = true;
-			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT FULFILLED wave=%d contract=bounty_hunter material=%d freererolls=%d"),
-				State.Wave, Outcome.Material, Outcome.FreeRerolls));
-		}
-	}
 	if (!Messages.IsEmpty())
 	{
 		AddToast(FString::Join(Messages, TEXT(" · ")), 2.8f);

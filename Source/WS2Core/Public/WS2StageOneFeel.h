@@ -172,14 +172,12 @@ namespace WS2StageOne
 	enum class EWaveContract : uint8
 	{
 		None = 0,
-		Untouched = 1,
-		BountyHunter = 2
+		Untouched = 1
 	};
 
 	inline bool IsValidContractChoice(uint8 Choice)
 	{
-		return Choice == static_cast<uint8>(EWaveContract::Untouched)
-			|| Choice == static_cast<uint8>(EWaveContract::BountyHunter);
+		return Choice == static_cast<uint8>(EWaveContract::Untouched);
 	}
 
 	inline FString ContractName(EWaveContract Contract)
@@ -187,7 +185,6 @@ namespace WS2StageOne
 		switch (Contract)
 		{
 		case EWaveContract::Untouched: return FString(TEXT("OHNE TREFFER"));
-		case EWaveContract::BountyHunter: return FString(TEXT("KOPFGELDJAGD"));
 		default: return FString(TEXT("KEIN AUFTRAG"));
 		}
 	}
@@ -197,7 +194,6 @@ namespace WS2StageOne
 		switch (Contract)
 		{
 		case EWaveContract::Untouched: return FString(TEXT("Kein Spieler verliert LP in dieser Welle."));
-		case EWaveContract::BountyHunter: return FString(TEXT("Besiege die markierte Elite vor Ablauf ihrer Zeit."));
 		default: return FString();
 		}
 	}
@@ -209,7 +205,7 @@ namespace WS2StageOne
 
 	inline int32 ContractRewardFreeRerolls(EWaveContract Contract)
 	{
-		return Contract == EWaveContract::BountyHunter ? 1 : 0;
+		return 0;
 	}
 
 	inline FString ContractRewardText(EWaveContract Contract)
@@ -217,7 +213,6 @@ namespace WS2StageOne
 		switch (Contract)
 		{
 		case EWaveContract::Untouched: return FString(TEXT("+20 Material"));
-		case EWaveContract::BountyHunter: return FString(TEXT("+1 Gratis-Reroll"));
 		default: return FString();
 		}
 	}
@@ -229,14 +224,10 @@ namespace WS2StageOne
 		int32 FreeRerolls = 0;
 	};
 
-	inline FContractOutcome EvaluateWaveContract(EWaveContract Contract, bool bTookDamage, bool bBountyKilledInTime)
+	inline FContractOutcome EvaluateWaveContract(EWaveContract Contract, bool bTookDamage, bool /*bBountyKilledInTime*/)
 	{
 		FContractOutcome Outcome;
 		if (Contract == EWaveContract::Untouched && !bTookDamage)
-		{
-			Outcome.bFulfilled = true;
-		}
-		else if (Contract == EWaveContract::BountyHunter && bBountyKilledInTime)
 		{
 			Outcome.bFulfilled = true;
 		}

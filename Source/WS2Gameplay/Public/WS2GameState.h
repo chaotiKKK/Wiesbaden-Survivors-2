@@ -40,6 +40,9 @@ struct FWS2CoopPlayer
 	FString PrimaryFusionName;
 
 	UPROPERTY()
+	FString PrimaryFusionGains;
+
+	UPROPERTY()
 	FString SecondaryWeaponName;
 
 	UPROPERTY()

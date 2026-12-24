@@ -290,7 +290,7 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 	}
 	TArray<FWS2DangerMarker> Markers;
 	Crowd->GetDangerMarkers(Markers);
-	TestTrue(TEXT("off-screen markers include runner melee"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+	TestFalse(TEXT("non-boss melee no longer marks the ground or markers"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 		{ return Marker.Kind == WS2Danger::Encode(EKind::MeleeRunner); }));
 
 	// Shooter wind-ups map to bolt, spitter and burst.
@@ -352,7 +352,7 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("mortar wind-up kind"), static_cast<int32>(Mortar.DangerKind),
 			static_cast<int32>(WS2Danger::Encode(EKind::Mortar)));
 		Crowd->GetDangerMarkers(Markers);
-		TestTrue(TEXT("danger markers include mortar target"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		TestFalse(TEXT("non-boss mortar no longer marks a ground target"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 			{ return Marker.Kind == WS2Danger::Encode(EKind::Mortar); }));
 		Mortar.MortarSerial = 0;
 	}
@@ -368,7 +368,7 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 			static_cast<int32>(WS2Danger::Encode(EKind::Exploder)));
 		TestTrue(TEXT("exploder warning announced once"), Exploder.bExploderAnnounced);
 		Crowd->GetDangerMarkers(Markers);
-		TestTrue(TEXT("danger markers include exploder"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		TestFalse(TEXT("exploder no longer draws a ground blast marker"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 			{ return Marker.Kind == WS2Danger::Encode(EKind::Exploder); }));
 	}
 
@@ -383,6 +383,8 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 	Crowd->GetDangerMarkers(Markers);
 	TestTrue(TEXT("danger markers include boss mend"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 		{ return Marker.Kind == WS2Danger::Encode(EKind::BossMend); }));
+	TestFalse(TEXT("only boss kinds reach the shared marker list"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		{ WS2Danger::EKind Kind = WS2Danger::EKind::Count; return !WS2Danger::Decode(Marker.Kind, Kind) || !WS2Danger::Style(Kind).bBoss; }));
 
 	// --- Real trigger paths: the systems must emit cues themselves, not only test fixtures ---
 	// Melee wind-up from UpdateEnemyMelee.

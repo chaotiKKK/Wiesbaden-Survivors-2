@@ -67,4 +67,8 @@ namespace WS2WeaponFusion
 	 * The primary weapon retains its own attack type and timing. */
 	WS2::FWeaponTier BuildTier(const WS2::FWeaponTier& Base, TConstArrayView<WS2::FWeaponTier> Donors,
 		const FRecipe* Recipe = nullptr);
+
+	/** Short German list of what the fused profile gains over the unfused base row.
+	 * Empty when the fusion adds nothing measurable. */
+	FString DescribeGains(const WS2::FWeaponTier& Base, const WS2::FWeaponTier& Fused);
 }

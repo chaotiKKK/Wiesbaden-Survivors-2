@@ -256,31 +256,21 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 
 	const bool bHoldDefeatFrame = FPlatformTime::Seconds() < BossDefeatFrameUntil &&
 		NetState && NetState->bRunStarted && !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
-	const bool bTrackBoss = !Player->bDown && (bBossFrame || bHoldDefeatFrame);
-	// Boss state stays tracked for HUD/sound diagnostics, but the fixed
-	// Brotato-style camera never zooms or tilts when a boss arrives.
-	BossBlend = FMath::Lerp(BossBlend, bTrackBoss ? 1.f : 0.f, BlendAmount(Dt, 4.f));
-	BossNamedBlend = FMath::Lerp(BossNamedBlend, bNamedBossFrame ? 1.f : 0.f, BlendAmount(Dt, 4.f));
+	// Brotato camera only: no boss blend, no zoom, no shake or punch. Boss
+	// state stays tracked for HUD and diagnostics.
+	BossBlend = 0.f;
+	BossNamedBlend = 0.f;
+	ZoomBlend = 0.f;
 
-	// Fixed isometric distance: no alive-count zoom, no boss pull-back. The only
-	// distance change is the user's smooth wide-zoom preference.
+	// Fixed isometric distance and angle for every mode and arena.
 	const FRotator ViewRotation = GetViewRotation();
-	const FVector ViewForward = ViewRotation.Vector();
-	const double TargetHeight = WS2::CombatFraming::HeightForZoom(
-		Extent, bWideZoom ? 1.0 : 0.0, UseLegacyFraming());
+	const double TargetHeight = WS2::CombatFraming::HeightForZoom(Extent, 0.0, UseLegacyFraming());
 	const double FocusZ = Player->GetActorLocation().Z;
 	const bool bWasInitialized = bFrameInitialized;
 	if (!bWasInitialized)
 	{
 		CurrentHeight = static_cast<float>(TargetHeight);
-		ZoomBlend = bWideZoom ? 1.f : 0.f;
 		bFrameInitialized = true;
-	}
-	else
-	{
-		const float ZoomStep = BlendAmount(Dt, 6.f);
-		ZoomBlend = FMath::Lerp(ZoomBlend, bWideZoom ? 1.f : 0.f, ZoomStep);
-		CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(TargetHeight), ZoomStep);
 	}
 	// Brotato follow: the hero stays centered in the open arena; near the walls
 	// the view footprint clamps to the arena edge instead of showing void.
@@ -293,71 +283,34 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 			CurrentHeight, ViewRotation.Pitch, ViewRotation.Yaw);
 	}
 
-	const double ImpactAge = FPlatformTime::Seconds() - ImpactStartedAt;
-	const WS2CameraImpact::FProfile& Impact = WS2CameraImpact::Profile(ActiveImpact.Kind);
-	const bool bActiveRun = NetState && NetState->RunSerial == ActiveImpact.RunSerial && !NetState->bShopOpen &&
-		(NetState->Outcome == EWS2RunOutcome::InProgress || ActiveImpact.Kind == EWS2CameraImpactKind::BossDown);
-	if (!bActiveRun || Player->bDown || ImpactAge >= Impact.Duration)
-	{
-		ActiveImpact = {};
-	}
-
-	FVector2D Shake = FVector2D::ZeroVector;
-	FVector2D Away = FVector2D::ZeroVector;
-	float Height = CurrentHeight;
-	if (ActiveImpact.Kind != EWS2CameraImpactKind::None)
-	{
-		const double Falloff = FMath::Square(1.0 - ImpactAge / Impact.Duration);
-		const double Strength = Falloff * ImpactDistanceScale * WS2ImpactMotion::Scale();
-		Away = (PlayerPosition - FVector2D(ActiveImpact.WorldOrigin)).GetSafeNormal();
-		if (Away.IsNearlyZero())
-		{
-			Away = -ScreenUp;
-		}
-		const FVector2D Side(-Away.Y, Away.X);
-		const double Phase = ImpactAge * 14.0 * UE_TWO_PI;
-		Shake = (Away * (0.72 + FMath::Cos(Phase) * 0.28) + Side * (FMath::Sin(Phase) * 0.28)) *
-			(Strength * Impact.Shake);
-		Height *= 1.f - static_cast<float>(Strength * Impact.Punch * 0.07);
-	}
-	const double HurtAge = FPlatformTime::Seconds() - PlayerHurtStartedAt;
-	if (const float HurtStrength = WS2CombatFeel::HurtShakeStrength(PlayerHurtSeverity, HurtAge); HurtStrength > 0.f)
-	{
-		// A hit on the player kicks the frame sideways and slightly up, faster and
-		// shorter than a kill impact so it reads as damage rather than a reward.
-		const float Strength = HurtStrength * WS2ImpactMotion::Scale();
-		const FVector2D HurtRight(ScreenUp.Y, -ScreenUp.X);
-		Shake += (HurtRight * FMath::Sin(HurtAge * UE_TWO_PI * 17.0)
-			+ ScreenUp * (0.55f * FMath::Sin(HurtAge * UE_TWO_PI * 12.0))) * (24.0 * Strength);
-	}
-	const double SlapAge = FPlatformTime::Seconds() - ShopSlapStartedAt;
-	if (NetState && NetState->bShopOpen && SlapAge >= 0.0 && SlapAge < 0.26)
-	{
-		const double Strength = 21.0 * FMath::Square(1.0 - SlapAge / 0.26) * WS2ImpactMotion::Scale();
-		const FVector2D SlapRight(ScreenUp.Y, -ScreenUp.X);
-		Shake += (SlapRight * FMath::Sin(SlapAge * UE_TWO_PI * 11.0)
-			+ ScreenUp * (0.32 * FMath::Sin(SlapAge * UE_TWO_PI * 8.0))) * Strength;
-	}
-	const FVector2D PresentCenter = ClampedCenter + Shake;
-	// Fixed rotation: the camera ray stays on the chosen focus point while hit
-	// shake and impact punch move the camera, never the player or gameplay state.
-	const FVector CameraOffset = WS2::CombatFraming::CameraWorldLocation(Height, FocusZ, ViewRotation);
+	ActiveImpact = {};
+	const FVector2D PresentCenter = ClampedCenter;
+	const FVector CameraOffset = WS2::CombatFraming::CameraWorldLocation(CurrentHeight, FocusZ, ViewRotation);
 	const FVector World = FVector(PresentCenter.X, PresentCenter.Y, FocusZ) + CameraOffset;
 	SetActorLocationAndRotation(World, ViewRotation);
-	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
-	{
-		const FVector2D Motion = PresentCenter - ClampedCenter;
-		const float Zoom = CurrentHeight - Height;
-		if (!Motion.IsNearlyZero() || Zoom > 0.f)
-		{
-			bImpactFrameTraced = true;
-			WS2PackageTrace::Write(FString::Printf(
-				TEXT("CAMERA IMPACT FRAME role=%s id=%d kind=%s dx=%.2f dy=%.2f zoom=%.2f along=%.2f dilation=%.2f"),
-				WS2CameraImpact::Role(*GetWorld()), ActiveImpact.Sequence, Impact.Name, Motion.X, Motion.Y,
-				Zoom, FVector2D::DotProduct(Motion, Away), GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation()));
-		}
-	}
 
+	// README proof lens only: one 360 degree orbit around the live boss so a
+	// single capture can show Sebbo from all sides. Never active in normal play.
+	const bool bSebboOrbit = FParse::Param(FCommandLine::Get(), TEXT("ws2sebboorbit"));
+	if (bSebboOrbit && NetState)
+	{
+		const FVector2D BossWorld = NetState->BossWorldPos;
+		const FVector Target(BossWorld.X, BossWorld.Y, 70.0);
+		float AngleDeg = 0.f;
+		const bool bFixedAngle = FParse::Value(FCommandLine::Get(), TEXT("ws2orbitangle="), AngleDeg);
+		if (!bFixedAngle)
+		{
+			AngleDeg = FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds()) * 30.f, 360.f);
+		}
+		const double Rad = FMath::DegreesToRadians(static_cast<double>(AngleDeg));
+		const double Radius = 760.0;
+		const FVector View(Target.X + FMath::Cos(Rad) * Radius, Target.Y + FMath::Sin(Rad) * Radius, 360.0);
+		if (Camera)
+		{
+			Camera->SetFieldOfView(45.f);
+		}
+		SetActorLocationAndRotation(View, (Target - View).Rotation());
+	}
 	// Stage-three proof lens: a quarter-front close-up of the rendered hero.
 	// The facing comes from the pawn's body-facing direction, not the rig's
 	// component axis (the first skeletal lookup was the hidden legacy body).
@@ -567,30 +520,23 @@ FVector AWS2ArenaCamera::ConstrainThirdPerson(const FVector& PlayerWorld, const 
 	return Clipped;
 }
 
-void AWS2ArenaCamera::SetWideZoom(bool bEnabled)
+void AWS2ArenaCamera::SetWideZoom(bool /*bEnabled*/)
 {
-	if (bWideZoom == bEnabled)
-	{
-		return;
-	}
-	bWideZoom = bEnabled;
-	UE_LOG(LogWS2Cam, Display, TEXT("CAMERA zoom wide=%d"), bWideZoom ? 1 : 0);
+	// Brotato camera: one fixed distance, no zoom toggle.
+	bWideZoom = false;
 }
 
 void AWS2ArenaCamera::ToggleWideZoom()
 {
-	SetWideZoom(!bWideZoom);
+	bWideZoom = false;
 }
 
 void AWS2ArenaCamera::PlayShopSlapShake()
 {
-	ShopSlapStartedAt = FPlatformTime::Seconds();
 }
 
-void AWS2ArenaCamera::PlayPlayerHurtShake(float Severity)
+void AWS2ArenaCamera::PlayPlayerHurtShake(float /*Severity*/)
 {
-	PlayerHurtStartedAt = FPlatformTime::Seconds();
-	PlayerHurtSeverity = FMath::Clamp(Severity, 0.f, 1.f);
 }
 
 void AWS2ArenaCamera::ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn)

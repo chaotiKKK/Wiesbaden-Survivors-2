@@ -171,11 +171,11 @@ namespace WS2::CombatFraming
 		return HeightForScale(Extent, Alive, BossBlend, bLegacy, CameraDistanceScale);
 	}
 
-	/** Smoothly blended user zoom: 0 = fixed Brotato distance, 1 = wider tactical pull-back. */
-	inline double HeightForZoom(const FVector2D& Extent, double ZoomBlend01, bool bLegacy = false)
+	/** Brotato-fixed camera: the old zoom input is accepted for source
+	 * compatibility but never changes the distance. */
+	inline double HeightForZoom(const FVector2D& Extent, double /*ZoomBlend01*/, bool bLegacy = false)
 	{
-		const double Zoom = FMath::Clamp(ZoomBlend01, 0.0, 1.0);
-		return Height(Extent, 0, 0.0, bLegacy) * (1.0 + (WideZoomScale - 1.0) * Zoom);
+		return Height(Extent, 0, 0.0, bLegacy);
 	}
 
 	/**

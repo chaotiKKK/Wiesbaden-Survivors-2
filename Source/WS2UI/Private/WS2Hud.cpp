@@ -491,12 +491,16 @@ namespace
 		SLATE_BEGIN_ARGS(SWS2PlayerMarker) {}
 			SLATE_ATTRIBUTE(TOptional<FVector2D>, ViewportPosition)
 			SLATE_ATTRIBUTE(FString, SpeechText)
+			SLATE_ATTRIBUTE(float, HealthPercent)
+			SLATE_ATTRIBUTE(bool, PlayerDown)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			ViewportPosition = InArgs._ViewportPosition;
 			SpeechText = InArgs._SpeechText;
+			HealthPercent = InArgs._HealthPercent;
+			PlayerDown = InArgs._PlayerDown;
 			PreloadCurseIcons();
 			ForceVolatile(true);
 		}
@@ -563,6 +567,45 @@ namespace
 					ESlateDrawEffect::NoPixelSnapping, Color, true, Thickness * Unit);
 			};
 
+			// WoW-style nameplate health bar above the head: framed bar, green to
+			// yellow to red, pulsing below 25 %, empty while the player is down.
+			{
+				const float Pct = FMath::Clamp(PlayerDown.Get(false) ? 0.f : HealthPercent.Get(1.f), 0.f, 1.f);
+				const float BarW = 92.f * Unit;
+				const float BarH = 12.f * Unit;
+				const float Border = 2.f * Unit;
+				const FVector2D BarTopLeft(Anchor.X - BarW * 0.5f, Anchor.Y - 47.f * Unit);
+				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+				FLinearColor Fill(0.22f, 0.78f, 0.24f, 1.f);
+				if (Pct < 0.55f) Fill = FLinearColor(0.92f, 0.76f, 0.16f, 1.f);
+				if (Pct < 0.25f)
+				{
+					const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 9.f);
+					Fill = FLinearColor(0.95f, 0.16f + 0.10f * Pulse, 0.12f, 1.f);
+				}
+				FSlateDrawElement::MakeBox(DrawElements, Layer,
+					Geometry.ToPaintGeometry(FVector2f(BarW, BarH), FSlateLayoutTransform(FVector2f(BarTopLeft))),
+					White, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.015f, 0.012f, 0.012f, 0.96f));
+				FSlateDrawElement::MakeBox(DrawElements, Layer + 1,
+					Geometry.ToPaintGeometry(FVector2f(BarW - Border * 2.f, BarH - Border * 2.f),
+						FSlateLayoutTransform(FVector2f(BarTopLeft.X + Border, BarTopLeft.Y + Border))),
+					White, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.08f, 0.07f, 0.07f, 0.96f));
+				const float FillW = (BarW - Border * 2.f) * Pct;
+				if (FillW > 0.1f)
+				{
+					const float FillH = BarH - Border * 2.f;
+					FSlateDrawElement::MakeBox(DrawElements, Layer + 2,
+						Geometry.ToPaintGeometry(FVector2f(FillW, FillH),
+							FSlateLayoutTransform(FVector2f(BarTopLeft.X + Border, BarTopLeft.Y + Border))),
+						White, ESlateDrawEffect::NoPixelSnapping, Fill);
+					// Soft top highlight gives the bar the classic bevelled nameplate look.
+					FSlateDrawElement::MakeBox(DrawElements, Layer + 3,
+						Geometry.ToPaintGeometry(FVector2f(FillW, FillH * 0.42f),
+							FSlateLayoutTransform(FVector2f(BarTopLeft.X + Border, BarTopLeft.Y + Border))),
+						White, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 1.f, 1.f, 0.20f));
+				}
+			}
+
 			// The open contour leaves the hero's silhouette and the nearby hit effects unobscured.
 			DrawKeylined({ {-16.f, -8.f}, {-20.f, -2.f}, {-19.f, 7.f}, {-14.f, 13.f},
 				{-6.f, 16.f}, {6.f, 16.f}, {14.f, 13.f}, {19.f, 7.f}, {20.f, -2.f}, {16.f, -8.f} },
@@ -590,7 +633,7 @@ namespace
 				const FVector2D BubbleSize = bCurse
 					? FVector2D(PadX + IconSize + Gap + TextSize.X + PadX, BubbleHeight)
 					: FVector2D(TextSize.X + PadX * 2.f, BubbleHeight);
-				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 34.f * Unit - BubbleSize.Y);
+				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 52.f * Unit - BubbleSize.Y);
 				const bool bBelow = TopLeft.Y < 4.f * Unit;
 				if (bBelow)
 				{
@@ -651,6 +694,8 @@ namespace
 
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
 		TAttribute<FString> SpeechText;
+		TAttribute<float> HealthPercent;
+		TAttribute<bool> PlayerDown;
 		TStrongObjectPtr<UTexture2D> CurseTextures[WS2Curses::Count];
 		TUniquePtr<FSlateBrush> CurseBrushes[WS2Curses::Count];
 	};
@@ -1750,7 +1795,7 @@ void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeom
 	const FString Line = FString::Printf(
 		TEXT("HUD LAYOUT root=%.2f,%.2f,%.2f,%.2f dpi=%.3f window=%.1f,%.1f card=%s dodgeRow=%s dodgeBar=%s ")
 		TEXT("adrenalineRow=%s adrenalineBar=%s levelRow=%s weaponRow=%s secondaryRow=%s ")
-		TEXT("flow=%s buildBar=%s preview=%s previewButtons=%s deathCoach=%s deathCause=%s deathTip=%s shop=%s bounty=%s boss=%s time=%.6f\n"),
+		TEXT("flow=%s buildBar=%s preview=%s previewButtons=%s deathCoach=%s deathCause=%s deathTip=%s shop=%s boss=%s time=%.6f\n"),
 		RootPosition.X, RootPosition.Y, RootSize.X, RootSize.Y,
 		RootGeometry.GetAccumulatedLayoutTransform().GetScale(),
 		WindowOrigin.X, WindowOrigin.Y,
@@ -1759,7 +1804,7 @@ void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeom
 		*Rect(LayoutLevelRow), *Rect(LayoutWeaponRow), *Rect(LayoutSecondaryRow),
 		*Rect(LayoutFlowRow), *Rect(LayoutBuildBar), *Rect(LayoutPreviewCard), *Rect(LayoutPreviewButtons),
 		*Rect(LayoutDeathCoach), *Rect(LayoutDeathCause), *Rect(LayoutDeathTip), *Rect(ShopPanelWidget),
-		*Rect(LayoutBountyPanel), *Rect(LayoutBossPanel), FPlatformTime::Seconds());
+		*Rect(LayoutBossPanel), FPlatformTime::Seconds());
 	FFileHelper::SaveStringToFile(Line, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
 		&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
 }
@@ -2478,9 +2523,13 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return TimerText(); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 12.f, false); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 40.f : 24.f, true); })
 						.ColorAndOpacity_Lambda([this]() -> FSlateColor
 						{
+							if (State.IsValid() && State->Clock.Mode == EWS2WaveClockMode::Timed)
+							{
+								return FSlateColor(FLinearColor(1.f, 0.18f, 0.14f, 1.f));
+							}
 							if (State.IsValid() && State->bCatchUpPulseActive)
 							{
 								return FSlateColor(CatchUpWarningColor);
@@ -2674,40 +2723,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.ColorAndOpacity(RewardColor))
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 5.f, 0.f, 0.f)
-			[
-				SAssignNew(LayoutBountyPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
-				.Visibility_Lambda([this] { return State.IsValid() && State->bBountyActive && !State->bShopOpen && !HasRunResult()
-					? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-				[
-					Card(SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-						[
-							SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 448.f : 428.f))
-							[
-								SNew(STextBlock)
-								.Text_Lambda([this] { return BountyTitleText(); })
-								.Justification(ETextJustify::Center)
-								.AutoWrapText(true)
-								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f, true); })
-								.ColorAndOpacity(FLinearColor(1.f, 0.84f, 0.26f, 1.f))
-							]
-						]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
-						[
-							SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 448.f : 428.f))
-							[
-								SNew(STextBlock)
-								.Text_Lambda([this] { return BountyRewardLineText(); })
-								.Justification(ETextJustify::Center)
-								.AutoWrapText(true)
-								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f, false); })
-								.ColorAndOpacity(ValueColor)
-							]
-						]
-					)
-				]
-			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 6.f, 0.f, 0.f)
 			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
@@ -2804,7 +2819,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 10.f, 0.f, 0.f)
 			[
 				SAssignNew(LayoutBossPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
-				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && State->bBossAlive ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
@@ -3480,6 +3495,9 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			SNew(SWS2PlayerMarker)
 			.ViewportPosition(InArgs._LocalPlayerMarker)
 			.SpeechText_Lambda([this] { return State.IsValid() ? State->Ability.SpeechText : FString(); })
+			.HealthPercent_Lambda([this] { return State.IsValid() && State->MaxHp > 0.f
+				? FMath::Clamp(State->Hp / State->MaxHp, 0.f, 1.f) : 1.f; })
+			.PlayerDown_Lambda([this] { return State.IsValid() && State->bPlayerDown; })
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 		+ SOverlay::Slot(2)
@@ -5164,7 +5182,7 @@ FText SWS2Hud::BossText() const
 	// Rebuild only when a boss or elite field shown in the line changes.
 	const bool bHasState = State.IsValid();
 	const bool bBossAlive = bHasState && State->bBossAlive;
-	const bool bEliteAlive = bHasState && State->bEliteAlive;
+	const bool bEliteAlive = false;
 	if (bBossTextMemoValid && bBossTextMemoState == bHasState && bBossTextMemoBossAlive == bBossAlive
 		&& bBossTextMemoEliteAlive == bEliteAlive
 		&& (!bHasState || (BossTextMemoName == State->BossName
@@ -5203,10 +5221,6 @@ FText SWS2Hud::BossText() const
 		if (!State->BossTask.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossTask);
 		if (!State->BossCounter.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossCounter);
 		BossTextMemoText = FText::FromString(Text);
-	}
-	else if (bEliteAlive)
-	{
-		BossTextMemoText = FText::FromString(FString::Printf(TEXT("ELITE · %s  ·  %.0f%%"), *State->BossName, State->BossHpPct * 100.f));
 	}
 	else
 	{
@@ -7192,12 +7206,14 @@ void SWS2Hud::RebuildWeaponRows()
 	}
 	static const FString EmptyText;
 	const FString& WeaponName = State.IsValid() ? State->WeaponName : EmptyText;
-	if (bWeaponRowsBuilt && WeaponName == BuiltWeaponName)
+	const FString& Gains = State.IsValid() ? State->PrimaryFusionGains : EmptyText;
+	if (bWeaponRowsBuilt && WeaponName == BuiltWeaponName && Gains == BuiltFusionGains)
 	{
 		return;
 	}
 	bWeaponRowsBuilt = true;
 	BuiltWeaponName = WeaponName;
+	BuiltFusionGains = Gains;
 	LayoutWeaponRows->ClearChildren();
 	TArray<FString> Rows;
 	SplitWeaponRows(WeaponName, Rows);
@@ -7210,6 +7226,16 @@ void SWS2Hud::RebuildWeaponRows()
 			.Text(FText::FromString(Line))
 			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f); })
 			.ColorAndOpacity(ValueColor)
+		];
+	}
+	if (!Gains.IsEmpty())
+	{
+		LayoutWeaponRows->AddSlot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(Gains))
+			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 12.f, true); })
+			.ColorAndOpacity(FLinearColor(0.98f, 0.80f, 0.30f, 1.f))
 		];
 	}
 }
@@ -7327,18 +7353,6 @@ FText SWS2Hud::ActiveContractText() const
 	}
 	const auto Choice = static_cast<WS2StageOne::EWaveContract>(State->ActiveWaveContract);
 	return FText::FromString(FString::Printf(TEXT("AUFTRAG · %s · %s"), *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)));
-}
-
-FText SWS2Hud::BountyTitleText() const
-{
-	if (!State.IsValid()) return FText::GetEmpty();
-	return FText::FromString(FString::Printf(TEXT("KOPFGELD · %s · %d\u00A0s"), *State->BountyEnemyName, FMath::CeilToInt(FMath::Max(0.f, State->BountySecondsLeft))));
-}
-
-FText SWS2Hud::BountyRewardLineText() const
-{
-	if (!State.IsValid()) return FText::GetEmpty();
-	return FText::FromString(FString::Printf(TEXT("Belohnung: %s · markierte Elite besiegen"), *State->BountyRewardText));
 }
 
 FString SWS2Hud::ContractChoiceLabel(int32 Choice, bool bCompact) const

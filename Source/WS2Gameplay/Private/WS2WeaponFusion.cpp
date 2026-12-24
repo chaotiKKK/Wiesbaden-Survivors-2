@@ -278,3 +278,51 @@ WS2::FWeaponTier WS2WeaponFusion::BuildTier(const WS2::FWeaponTier& Base,
 	if (Count > 0 && Result.SlowTime > 0.f && Result.Slow < .45f) Result.Slow = .45f;
 	return Result;
 }
+
+FString WS2WeaponFusion::DescribeGains(const WS2::FWeaponTier& Base, const WS2::FWeaponTier& Fused)
+{
+	const auto German = [](float Value, int32 Decimals) -> FString
+	{
+		FString Text = Decimals > 0 ? FString::Printf(TEXT("%0.1f"), Value) : FString::Printf(TEXT("%0.0f"), Value);
+		return Text.Replace(TEXT("."), TEXT(","));
+	};
+	const auto ElementLabel = [](const FString& Element) -> FString
+	{
+		if (Element == TEXT("burn")) return FString(TEXT("Brand"));
+		if (Element == TEXT("ice")) return FString(TEXT("Eis"));
+		if (Element == TEXT("shock")) return FString(TEXT("Schock"));
+		if (Element == TEXT("boom")) return FString(TEXT("Explosiv"));
+		return Element;
+	};
+	TArray<FString> Parts;
+	if (Base.Damage > 0.f && Fused.Damage > Base.Damage + KINDA_SMALL_NUMBER)
+	{
+		const int32 Percent = FMath::RoundToInt((Fused.Damage / Base.Damage - 1.f) * 100.f);
+		if (Percent > 0) Parts.Add(FString::Printf(TEXT("+%d %% Schaden"), Percent));
+	}
+	if (Fused.Element != Base.Element && !Fused.Element.IsEmpty())
+	{
+		Parts.Add(FString::Printf(TEXT("+Element: %s"), *ElementLabel(Fused.Element)));
+	}
+	if (Fused.Burn > Base.Burn + KINDA_SMALL_NUMBER)
+	{
+		Parts.Add(FString::Printf(TEXT("+Brand (%s/s)"), *German(Fused.Burn, 1)));
+	}
+	if (Fused.SlowTime > Base.SlowTime + KINDA_SMALL_NUMBER)
+	{
+		Parts.Add(FString::Printf(TEXT("+Verlangsamung %s s"), *German(Fused.SlowTime, 1)));
+	}
+	if (Fused.Slow > Base.Slow + KINDA_SMALL_NUMBER)
+	{
+		Parts.Add(FString::Printf(TEXT("+%d %% Verlangsamung"), FMath::RoundToInt(Fused.Slow * 100.f)));
+	}
+	if (Fused.Stun > Base.Stun + KINDA_SMALL_NUMBER)
+	{
+		Parts.Add(FString::Printf(TEXT("+Betäubung %s s"), *German(Fused.Stun, 1)));
+	}
+	if (Fused.ArmorPierce > Base.ArmorPierce + KINDA_SMALL_NUMBER)
+	{
+		Parts.Add(FString::Printf(TEXT("+%d %% Rüstungsdurchschlag"), FMath::RoundToInt(Fused.ArmorPierce * 100.f)));
+	}
+	return FString::Join(Parts, TEXT(" · "));
+}

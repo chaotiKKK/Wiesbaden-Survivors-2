@@ -285,6 +285,10 @@ struct WS2CORE_API FWS2ShopWeaponSlot
 	/** Named recipe currently active on this slot, empty for an experiment. */
 	UPROPERTY()
 	FString RecipeName;
+
+	/** What the fusion added over the unfused base row, e.g. "+20 % Schaden · +Eis". */
+	UPROPERTY()
+	FString FusionGains;
 };
 
 /** One fusion recipe as shown in the shop recipe list. */
@@ -792,6 +796,8 @@ struct FWS2RunState
 	FString WeaponName = TEXT("Dienstpistole");
 	int32 PrimaryWeaponTier = INDEX_NONE;
 	FString PrimaryFusionName;
+	/** Gains of the fused primary weapon, empty while it is unfused. */
+	FString PrimaryFusionGains;
 	FName PresentedWeaponId = NAME_None;
 	int32 DartRounds = INDEX_NONE;
 	float DartReloadLeft = 0.f;

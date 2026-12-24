@@ -451,17 +451,17 @@
   },
   {
     "id": "oe",
-    "name": "Ö",
-    "role": "Lebensberaterin · Gute Ratschläge",
+    "name": "Denise McKay",
+    "role": "Air-Force-Technikerin · Gute Ratschläge",
     "col": "#ffd24a",
     "col2": "#8a5cff",
-    "desc": "Locken mit Zopf, Brille auf der Nase, und für jede Lage einen gut gemeinten Rat. Ihr Hauptangriff sind gute Ratschläge, walla — Sprechblasen, die durch ganze Gegnerreihen gehen und sie nachdenklich (und langsam) machen.",
+    "desc": "Denise McKay ist farbige Air-Force-Technikerin mit Zöpfen und Brille auf der Nase. Für jede Lage hat sie einen gut gemeinten Rat. Ihr Hauptangriff sind gute Ratschläge, walla — Sprechblasen, die durch ganze Gegnerreihen gehen und sie nachdenklich (und langsam) machen.",
     "skin": {
       "build": "normal",
-      "head": "#e8bf95",
+      "head": "#5b3a29",
       "hat": "lockenzopf",
       "prop": "none",
-      "chest": "#ffd24a"
+      "chest": "#8a8f5c"
     },
     "stats": {
       "ranged": 12,

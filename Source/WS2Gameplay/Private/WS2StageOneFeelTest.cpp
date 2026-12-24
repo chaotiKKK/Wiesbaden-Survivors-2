@@ -1,4 +1,4 @@
-#include "CoreMinimal.h"
+﻿#include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 #include "WS2EvadeFeel.h"
 #include "WS2StageOneFeel.h"
@@ -151,27 +151,19 @@ bool FWS2StageOneContractTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2StageOne;
 	TestTrue(TEXT("Untouched contract option is valid"), IsValidContractChoice(static_cast<uint8>(EWaveContract::Untouched)));
-	TestTrue(TEXT("Bounty hunter contract option is valid"), IsValidContractChoice(static_cast<uint8>(EWaveContract::BountyHunter)));
+	TestFalse(TEXT("Removed bounty contract is no longer a valid choice"), IsValidContractChoice(2));
 	TestFalse(TEXT("No contract is not a choice"), IsValidContractChoice(static_cast<uint8>(EWaveContract::None)));
 	TestFalse(TEXT("Unknown contract choice is rejected"), IsValidContractChoice(9));
 
 	TestTrue(TEXT("Untouched has a name, rule and reward"),
 		!ContractName(EWaveContract::Untouched).IsEmpty() && !ContractDescription(EWaveContract::Untouched).IsEmpty()
 		&& !ContractRewardText(EWaveContract::Untouched).IsEmpty());
-	TestTrue(TEXT("Bounty hunter has a name, rule and reward"),
-		!ContractName(EWaveContract::BountyHunter).IsEmpty() && !ContractDescription(EWaveContract::BountyHunter).IsEmpty()
-		&& !ContractRewardText(EWaveContract::BountyHunter).IsEmpty());
 
 	const FContractOutcome Clean = EvaluateWaveContract(EWaveContract::Untouched, false, false);
 	TestTrue(TEXT("Untouched pays when nobody took damage"), Clean.bFulfilled);
 	TestTrue(TEXT("Untouched bonus is material"), Clean.Material > 0 && Clean.FreeRerolls == 0);
 	TestFalse(TEXT("Untouched fails after any damage"), EvaluateWaveContract(EWaveContract::Untouched, true, false).bFulfilled);
 	TestEqual(TEXT("Failed contract pays no material"), EvaluateWaveContract(EWaveContract::Untouched, true, false).Material, 0);
-
-	const FContractOutcome Hunter = EvaluateWaveContract(EWaveContract::BountyHunter, true, true);
-	TestTrue(TEXT("Bounty hunter pays when the bounty died in time"), Hunter.bFulfilled);
-	TestTrue(TEXT("Bounty hunter bonus is a free reroll"), Hunter.FreeRerolls == 1 && Hunter.Material == 0);
-	TestFalse(TEXT("Bounty hunter fails without a timely bounty"), EvaluateWaveContract(EWaveContract::BountyHunter, false, false).bFulfilled);
 	TestFalse(TEXT("No contract never pays"), EvaluateWaveContract(EWaveContract::None, false, true).bFulfilled);
 	TestEqual(TEXT("No contract pays zero material"), EvaluateWaveContract(EWaveContract::None, false, true).Material, 0);
 	return true;
@@ -581,7 +573,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2FlowFeelAuraTest, "WS2.Combat.Flow.FeelWorl
 
 bool FWS2FlowFeelAuraTest::RunTest(const FString& Parameters)
 {
-	using namespace WS2FlowFeel;
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("flow test world"), World))
 	{
@@ -609,118 +600,24 @@ bool FWS2FlowFeelAuraTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Idle wave builds no aura meshes"), FWS2FlowFeelTestAccess::Accent(*Pawn));
 
 	Net->bWaveActive = true;
-	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	TestNull(TEXT("Stage 0 keeps the aura hidden"), FWS2FlowFeelTestAccess::Accent(*Pawn));
-
 	for (int32 Guard = 0; Guard < 20 && Pawn->GetFlowStage() < 1; ++Guard)
 	{
 		Pawn->RegisterFlowKill(false, false);
 	}
 	TestEqual(TEXT("Pawn reaches Flow stage 1"), Pawn->GetFlowStage(), 1);
-	TestEqual(TEXT("Pawn counts the chain kills"), Pawn->GetFlowChainKills(), WS2StageOne::FlowThresholdForStage(1));
 	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	UInstancedStaticMeshComponent* Accent = FWS2FlowFeelTestAccess::Accent(*Pawn);
-	UInstancedStaticMeshComponent* Outline = FWS2FlowFeelTestAccess::Outline(*Pawn);
-	if (!TestTrue(TEXT("Stage 1 builds both aura layers"), Accent && Outline))
-	{
-		return false;
-	}
-	const int32 Stage1Count = Accent->GetInstanceCount();
-	TestEqual(TEXT("Stage 1 draws every arc bar from the aura table"), Stage1Count,
-		AuraStyle(1).ArcCount * AuraStyle(1).SegmentsPerArc);
-	TestEqual(TEXT("Outline backs every accent bar"), Outline->GetInstanceCount(), Stage1Count);
-	TestTrue(TEXT("Aura sits on the ground height from the aura table"),
-		FMath::IsNearlyEqual(Outline->GetComponentLocation().Z, AuraStyle(1).GroundZ, 0.001));
-	TestTrue(TEXT("Aura follows the pawn"), FVector::Dist2D(Outline->GetComponentLocation(), Pawn->GetActorLocation()) < 1.f);
-	UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Accent->GetMaterial(0));
-	TestNotNull(TEXT("Aura uses a tinted material instance"), Paint);
-	if (Paint)
-	{
-		TestTrue(TEXT("Stage 1 aura uses the blue accent"), FlowColorNear(Paint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(1).Accent));
-	}
-	UMaterialInstanceDynamic* OutlinePaint = Cast<UMaterialInstanceDynamic>(Outline->GetMaterial(0));
-	TestNotNull(TEXT("Outline uses a tinted material instance"), OutlinePaint);
-	if (OutlinePaint)
-	{
-		TestTrue(TEXT("Outline colour comes from the aura table"),
-			FlowColorNear(OutlinePaint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(1).OutlineColor));
-	}
-	FTransform AccentBar;
-	FTransform OutlineBar;
-	if (TestTrue(TEXT("Aura bars expose their transforms"),
-		Accent->GetInstanceTransform(0, AccentBar, false) && Outline->GetInstanceTransform(0, OutlineBar, false)))
-	{
-		const FAuraStyle& Stage1 = AuraStyle(1);
-		TestTrue(TEXT("Bar width comes from the aura table"),
-			FMath::IsNearlyEqual(AccentBar.GetScale3D().Y * 100.0, static_cast<double>(Stage1.BarWidth), 0.01));
-		TestTrue(TEXT("Outline width comes from the aura table"),
-			FMath::IsNearlyEqual((OutlineBar.GetScale3D().Y - AccentBar.GetScale3D().Y) * 100.0, static_cast<double>(Stage1.OutlineExtraWidth), 0.01));
-		TestTrue(TEXT("Outline Z drop comes from the aura table"),
-			FMath::IsNearlyEqual(AccentBar.GetLocation().Z - OutlineBar.GetLocation().Z, static_cast<double>(Stage1.OutlineZDrop), 0.01));
-		TestTrue(TEXT("Bar height comes from the aura table"),
-			FMath::IsNearlyEqual(AccentBar.GetScale3D().Z, static_cast<double>(Stage1.BarHeight), 0.001));
-	}
+	TestNull(TEXT("The removed Flow circle never builds ground meshes"), FWS2FlowFeelTestAccess::Accent(*Pawn));
+	TestNull(TEXT("The removed Flow circle never builds an outline"), FWS2FlowFeelTestAccess::Outline(*Pawn));
+	TestEqual(TEXT("Hidden aura keeps its stage at zero"), FWS2FlowFeelTestAccess::AuraStage(*Pawn), 0);
 
-	for (int32 Guard = 0; Guard < 30 && Pawn->GetFlowStage() < 2; ++Guard)
+	for (int32 Guard = 0; Guard < 80 && Pawn->GetFlowStage() < 3; ++Guard)
 	{
 		Pawn->RegisterFlowKill(false, false);
 	}
-	TestEqual(TEXT("Pawn reaches Flow stage 2"), Pawn->GetFlowStage(), 2);
+	TestEqual(TEXT("Flow mechanic still advances to stage 3"), Pawn->GetFlowStage(), 3);
 	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	const int32 Stage2Count = Accent->GetInstanceCount();
-	TestEqual(TEXT("Stage 2 draws every arc bar from the aura table"), Stage2Count,
-		AuraStyle(2).ArcCount * AuraStyle(2).SegmentsPerArc);
-	TestEqual(TEXT("Outline follows the stage 2 count"), Outline->GetInstanceCount(), Stage2Count);
-	if (Paint)
-	{
-		TestTrue(TEXT("Stage 2 aura uses the orange accent"), FlowColorNear(Paint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(2).Accent));
-	}
-	if (OutlinePaint)
-	{
-		TestTrue(TEXT("Stage 2 outline colour comes from the aura table"),
-			FlowColorNear(OutlinePaint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(2).OutlineColor));
-	}
-
-	Net->bShopOpen = true;
-	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	TestEqual(TEXT("Shop hides the accent layer"), Accent->GetInstanceCount(), 0);
-	TestEqual(TEXT("Shop hides the outline layer"), Outline->GetInstanceCount(), 0);
-	TestEqual(TEXT("Hidden aura resets its stage"), FWS2FlowFeelTestAccess::AuraStage(*Pawn), 0);
-	Net->bShopOpen = false;
-	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	TestEqual(TEXT("Aura returns after the shop"), Accent->GetInstanceCount(), Stage2Count);
-
-	Net->Outcome = EWS2RunOutcome::Defeat;
-	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	TestEqual(TEXT("Run outcome hides the aura"), Accent->GetInstanceCount(), 0);
-	Net->Outcome = EWS2RunOutcome::InProgress;
-
-	for (int32 Guard = 0; Guard < 40 && Pawn->GetFlowStage() < 3; ++Guard)
-	{
-		Pawn->RegisterFlowKill(false, false);
-	}
-	TestEqual(TEXT("Pawn reaches Flow stage 3"), Pawn->GetFlowStage(), 3);
-	FWS2FlowFeelTestAccess::UpdateAura(*Pawn);
-	const int32 Stage3Count = Accent->GetInstanceCount();
-	TestEqual(TEXT("Stage 3 draws every ring bar and crown pip from the aura table"), Stage3Count,
-		AuraStyle(3).ArcCount * AuraStyle(3).SegmentsPerArc + AuraStyle(3).CrownPips);
-	TestEqual(TEXT("Outline follows the stage 3 count"), Outline->GetInstanceCount(), Stage3Count);
-	FTransform PipBar;
-	if (TestTrue(TEXT("Crown pip transform is available"),
-		Stage3Count > AuraStyle(3).CrownPips && Accent->GetInstanceTransform(Stage3Count - 1, PipBar, false)))
-	{
-		TestTrue(TEXT("Crown pip width comes from the aura table"),
-			FMath::IsNearlyEqual(PipBar.GetScale3D().Y * 100.0, static_cast<double>(AuraStyle(3).PipWidth), 0.01));
-	}
-	if (Paint)
-	{
-		TestTrue(TEXT("Stage 3 aura uses the gold accent"), FlowColorNear(Paint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(3).Accent));
-	}
-	if (OutlinePaint)
-	{
-		TestTrue(TEXT("Stage 3 outline colour comes from the aura table"),
-			FlowColorNear(OutlinePaint->K2_GetVectorParameterValue(TEXT("Color")), AuraStyle(3).OutlineColor));
-	}
+	TestNull(TEXT("Stage 3 still renders no ground circle"), FWS2FlowFeelTestAccess::Accent(*Pawn));
+	TestEqual(TEXT("Removed aura resets stage"), FWS2FlowFeelTestAccess::AuraStage(*Pawn), 0);
 	return true;
 }
 

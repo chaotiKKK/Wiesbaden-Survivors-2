@@ -1924,7 +1924,7 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 		{
 			const EWS2EnemyRoleMarker EnemyRole = Enemy.bBoss ? EWS2EnemyRoleMarker::None
 				: WS2EnemyRoleMarker::ForDefIndex(Enemy.DefIndex);
-			if (!Enemy.bAlive || (!Enemy.bBoss && !Enemy.bElite && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular))
+			if (!Enemy.bAlive || (!Enemy.bBoss && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular))
 			{
 				continue;
 			}
@@ -1932,8 +1932,8 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 			FWS2ThreatMarker& Marker = OutMarkers.AddDefaulted_GetRef();
 			Marker.WorldLocation = FVector(World.X, World.Y, 0.0);
 			Marker.bBoss = Enemy.bBoss;
-			Marker.bElite = Enemy.bElite && !Enemy.bBoss;
-			Marker.bBounty = Enemy.bBounty;
+			Marker.bElite = false;
+			Marker.bBounty = false;
 			Marker.RoleMarker = static_cast<uint8>(EnemyRole);
 			Marker.BossDefIndex = Enemy.bBoss ? Enemy.BossIndex : INDEX_NONE;
 		}
@@ -1945,15 +1945,15 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 		{
 			const EWS2EnemyRoleMarker EnemyRole = Row.bBoss ? EWS2EnemyRoleMarker::None
 				: WS2EnemyRoleMarker::ForDefIndex(Row.DefIndex);
-			if (!Row.bBoss && !Row.bElite && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular)
+			if (!Row.bBoss && EnemyRole == EWS2EnemyRoleMarker::None && !bShowRegular)
 			{
 				continue;
 			}
 			FWS2ThreatMarker& Marker = OutMarkers.AddDefaulted_GetRef();
 			Marker.WorldLocation = Row.WorldPos;
 			Marker.bBoss = Row.bBoss;
-			Marker.bElite = Row.bElite && !Row.bBoss;
-			Marker.bBounty = Row.bBounty;
+			Marker.bElite = false;
+			Marker.bBounty = false;
 			Marker.RoleMarker = static_cast<uint8>(EnemyRole);
 			Marker.BossDefIndex = Row.bBoss ? Row.BossIndex : INDEX_NONE;
 		}
@@ -1963,9 +1963,7 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 	{
 		const auto Rank = [](const FWS2ThreatMarker& Marker)
 		{
-			if (Marker.bBounty) return 4;
 			if (Marker.bBoss) return 3;
-			if (Marker.bElite) return 2;
 			return Marker.RoleMarker != 0 ? 1 : 0;
 		};
 		return Rank(A) > Rank(B);
@@ -7555,13 +7553,9 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera,
 			HitFeedbackHeading, HitFeedbackStyle, HitFeedbackVariant);
 	}
-	if (bElite && !bBoss)
-	{
-		DrawEliteAura(World, Radius);
-	}
 	if (!bBoss)
 	{
-		DrawEnemyRoleMarker(World, Radius, DefIndex, bElite);
+		DrawEnemyRoleMarker(World, Radius, DefIndex, false);
 	}
 	DrawEnemyStatus(World, Radius, StatusFlags);
 	DrawBreschePressure(World, Radius, StatusFlags, BreschePressure, BreschePulse);

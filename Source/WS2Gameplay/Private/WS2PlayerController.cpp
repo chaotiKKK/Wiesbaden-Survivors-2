@@ -4609,9 +4609,10 @@ void AWS2PlayerController::ToggleCameraMode()
 	{
 		return;
 	}
-	Camera->ToggleWideZoom();
-	WS2Settings::SetWideCameraZoom(Camera->IsWideZoom());
-	UE_LOG(LogWS2Net, Display, TEXT("CAMERA ZOOM wide=%d"), Camera->IsWideZoom() ? 1 : 0);
+	// Brotato camera: fixed distance, the old zoom key is intentionally inert.
+	Camera->SetWideZoom(false);
+	WS2Settings::SetWideCameraZoom(false);
+	UE_LOG(LogWS2Net, Display, TEXT("CAMERA fixed zoom=off"));
 }
 
 void AWS2PlayerController::EscapeOrPause()
@@ -4662,10 +4663,6 @@ void AWS2PlayerController::ClientPlayShopSlap_Implementation()
 	if (HudWidget.IsValid())
 	{
 		HudWidget->PlayShopSlapFlash();
-	}
-	if (AWS2ArenaCamera* Camera = Cast<AWS2ArenaCamera>(GetViewTarget()))
-	{
-		Camera->PlayShopSlapShake();
 	}
 	if (const APawn* LocalPawn = GetPawn())
 	{
@@ -5576,28 +5573,18 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			const EWS2EnemyRoleMarker EnemyRole = Marker.RoleMarker > 0
 				&& Marker.RoleMarker < static_cast<uint8>(EWS2EnemyRoleMarker::Count)
 				? static_cast<EWS2EnemyRoleMarker>(Marker.RoleMarker) : EWS2EnemyRoleMarker::None;
-			const FString ThreatLabel = Marker.bBounty ? TEXT("KOPFGELD")
-				: (Marker.bBoss ? TEXT("BOSS") : (Marker.bElite ? TEXT("ELITE")
-					: (EnemyRole != EWS2EnemyRoleMarker::None ? WS2EnemyRoleMarker::Label(EnemyRole) : FString())));
+			const FString ThreatLabel = Marker.bBoss ? TEXT("BOSS")
+				: (EnemyRole != EWS2EnemyRoleMarker::None ? WS2EnemyRoleMarker::Label(EnemyRole) : FString());
 			OffscreenIndicators::FEdgeArrow Arrow;
 			if (!OffscreenIndicators::ResolveEdgeArrowSlot(BaseArrow, ArrowView, Unit, ThreatLabel, PlacedArrows, Arrow))
 			{
 				continue;
 			}
 			FLinearColor Tint;
-			if (Marker.bBounty)
-			{
-				Tint = FLinearColor(1.f, 0.86f, 0.26f, 0.98f);
-			}
-			else if (Marker.bBoss)
+			if (Marker.bBoss)
 			{
 				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::BossAttack).Color;
 				Tint.A = 0.96f;
-			}
-			else if (Marker.bElite)
-			{
-				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EliteAura).Color;
-				Tint.A = 0.94f;
 			}
 			else if (EnemyRole != EWS2EnemyRoleMarker::None)
 			{
@@ -8668,27 +8655,6 @@ void AWS2PlayerController::ShowOptionsMenu()
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
 		.ColorAndOpacity(WS2InterfaceStyle::Text)
 		.AutoWrapText(true)
-	];
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-	[
-		MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
-		{
-			return FText::FromString(WS2Settings::WideCameraZoom()
-				? TEXT("Kamera  ·  ISO-ZOOM  ·  WEIT") : TEXT("Kamera  ·  ISO-ZOOM  ·  NORMAL"));
-		}), FSimpleDelegate::CreateWeakLambda(this, [this]()
-		{
-			WS2Settings::SetWideCameraZoom(!WS2Settings::WideCameraZoom());
-			AWS2ArenaCamera* Camera = LocalCamera.Get();
-			if (!Camera)
-			{
-				Camera = Cast<AWS2ArenaCamera>(GetViewTarget());
-			}
-			if (Camera)
-			{
-				Camera->SetWideZoom(WS2Settings::WideCameraZoom());
-			}
-			UE_LOG(LogWS2Net, Display, TEXT("CAMERA ZOOM wide=%d"), WS2Settings::WideCameraZoom() ? 1 : 0);
-		}), bTouch)
 	];
 	const auto BuildDiagnosticsSnapshot = [this]()
 	{

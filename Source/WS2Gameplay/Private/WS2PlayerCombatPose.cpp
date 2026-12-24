@@ -719,14 +719,21 @@ void AWS2PlayerPawn::UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool b
 	const float SpeedAlpha = FMath::Clamp(VisualSpeed / WS2CharacterMotion::BaseMoveSpeed, 0.f, 1.f);
 	const float Stop = StopSettleAge >= 0.f ? WS2CharacterMotion::StopDip(StopSettleAge) : 0.f;
 	const float EvadeRecovery = EvadeRecoveryAge >= 0.f ? WS2CharacterMotion::StopDip(EvadeRecoveryAge, 0.20f) : 0.f;
-	const float TargetBob = WS2CharacterMotion::FootfallLift(VisualGaitPhase) * 1.25f * SpeedAlpha
+	// A hero without a usable rig (static mesh body) relies on this procedural
+	// pose alone, so its run cycle gets a clearly stronger bounce, lean and roll.
+	const bool bStaticBody = !HeroRig || !HeroRig->GetSkeletalMeshAsset();
+	const float GaitBoost = bStaticBody ? 1.85f : 1.f;
+	const float TargetBob = WS2CharacterMotion::FootfallLift(VisualGaitPhase) * 1.25f * GaitBoost * SpeedAlpha
 		+ WS2CharacterMotion::IdleSway(VisualMotionTime, IdlePhaseOffset) * 0.30f * (1.f - SpeedAlpha)
+		+ (bStaticBody ? FMath::Abs(FMath::Sin(VisualGaitPhase * UE_TWO_PI)) * 1.6f * SpeedAlpha : 0.f)
 		+ (bEvading ? 0.4f : 0.f) - Stop * 1.0f - EvadeRecovery * 0.8f;
-	VisualBob = FMath::FInterpTo(VisualBob, FMath::Clamp(TargetBob, -0.9f, 1.8f), Dt, 16.f);
+	VisualBob = FMath::FInterpTo(VisualBob, FMath::Clamp(TargetBob, -0.9f, bStaticBody ? 3.2f : 1.8f), Dt, 16.f);
 
-	const float TargetRoll = WS2CharacterMotion::TurnRoll(VisualTurnRate);
+	const float TargetRoll = WS2CharacterMotion::TurnRoll(VisualTurnRate)
+		+ (bStaticBody ? WS2CharacterMotion::BodySway(VisualGaitPhase) * 1.8f * SpeedAlpha : 0.f);
 	VisualLeanRoll = FMath::FInterpTo(VisualLeanRoll, TargetRoll, Dt, 9.f);
-	const float TargetPitch = WS2CharacterMotion::AccelerationPitch(Accel) - Stop * 2.2f - EvadeRecovery * 1.5f;
+	const float TargetPitch = WS2CharacterMotion::AccelerationPitch(Accel) - Stop * 2.2f - EvadeRecovery * 1.5f
+		- (bStaticBody ? 6.5f * SpeedAlpha : 0.f);
 	VisualLeanPitch = FMath::FInterpTo(VisualLeanPitch, TargetPitch, Dt, 8.f);
 	VisualSway = FMath::FInterpTo(VisualSway,
 		WS2CharacterMotion::BodySway(VisualGaitPhase) * 0.55f * SpeedAlpha, Dt, 14.f);
