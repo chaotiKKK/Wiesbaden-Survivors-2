@@ -105,6 +105,14 @@ Kills, 3640 Schüsse, 6361 Treffer, 354 s); der Trace zeigt 379
 Haptik-Aufrufe mit 59–615 µs `callUs` (alle unter 1 ms) und 94
 `ARENA SIGHTLINE`-Zeilen. Die Sichtprüfung `Build/meshy_grox/phone_grox_curse.png`
 zeigt GROXS und die gelbe Fluchblase „Бляха-муха!“ mit Fliegen-Symbol.
+1.1.65 wurde am 24. Dezember 2026 um 16:03:56 CET
+(`publishedAt=2026-12-24T15:03:56Z`) als öffentliches Release `latest` mit neun
+Assets veröffentlicht; Tag `v1.1.65` zeigt auf Commit
+`28f3412590fdf719586d1a602274d2d3752225f9`. Der Publish-Lauf
+(`Build/release_all_1.1.65_publish.log`) endete mit `RELEASE_ALL_OK  v1.1.65
+verified and public (9 assets)`, `--verify-only`
+(`Build/release_all_1.1.65_verify.log`) mit `RELEASE_ALL_OK  verified published
+release v1.1.65`. [GitHub-Release 1.1.65](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.65).
 
 | Asset | Bytes | SHA-256 |
 | --- | ---: | --- |

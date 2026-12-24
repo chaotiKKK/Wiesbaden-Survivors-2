@@ -60,15 +60,20 @@ output). On Android, haptic pulses queue to a dedicated Java `HandlerThread`
 (latest-wins coalescing, cached Vibrator/VibrationAttributes, 300 ms Bresche
 gap, 12 ms/80 ms touch taps) and `RequestHitStop` is skipped so dense hit
 bursts no longer drop the whole simulation to 15 % speed; camera kick and sound
-stay. A 20-wave phone campaign as GROXS ended with victory at wave 20 and 379
-haptic calls at 59-615 µs `callUs`. It was built, packaged and rehearsed
+stay. A 20-wave phone campaign as GROXS (Development APK) ended with victory at
+wave 20 and 379 haptic calls at 59-615 µs `callUs`. It was built, packaged and rehearsed
 locally on 24 December 2026 with `Tools/release_all.py --version 1.1.65 ...
 --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
 Android, Windows package, delta 1.1.64 -> 1.1.65 and update simulation all
 PASS; 224/224 automation tests, 443 Python tests OK, 2 environment skips;
 APK 232,587,499 bytes). The Poco F7 Pro (`f030379a`) device check ended with
-`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.65 (82). Local `Dist` holds the 1.1.65
-packages, so the `DIST_ARTIFACTS` blocks describe 1.1.65. See
+`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.65 (82). Tag `v1.1.65` points at
+`28f3412590fdf719586d1a602274d2d3752225f9`; the release was published on
+24 December 2026 (16:03:56 CET, `publishedAt=2026-12-24T15:03:56Z`) as public
+`latest` with nine assets (`RELEASE_ALL_OK  v1.1.65 verified and public
+(9 assets)`, `--verify-only`: `RELEASE_ALL_OK  verified published release
+v1.1.65`). Local `Dist` holds the 1.1.65 packages, so the `DIST_ARTIFACTS`
+blocks describe 1.1.65. See
 `Docs/Release/v1.1.65/NOTIZEN.md`, `Docs/Release-1.1.65.md`,
 `Build/release_all_1.1.65_local.log`, `Build/automation_1.1.65.log`,
 `Build/unittest_1.1.65.log`, `Build/meshy_grox/` and

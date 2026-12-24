@@ -16,12 +16,13 @@ gegenüber 1.1.64 unverändert. Version 1.1.65, Android-Versionscode 82.
   und russischem Fluch-Charme. Erstellt mit Meshy Text to Image
   (`nano-banana-3`), Image to 3D (`meshy-t2.5`, PBR `meshy-7`), Rigging mit
   Mixamo-Skelett und der Animation `RunFast`; in Blender auf 11.800 Dreiecke
-  und drei LOD-Stufen (9.387 / 3.880 / 2.058 Dreiecke) gebracht und mit dem
+  und drei LOD-Stufen (9.387 / 3.880 / 2.058 Vertices) gebracht und mit dem
   Skelett `SK_GROXS_Skeleton` exportiert. Die Zeitachse läuft 93 Frames
   (3,83 s bei 24 fps).
 - **Texturen:** `T_Base`, `T_Normal` und `T_ORM` als 2048er-PBR-Set am
-  Material `M_CharacterPBR`. Der Android-Cook begrenzt sie wie alle
-  Spieltexturen über die 1024er-Texturgrenze aus 1.1.63.
+  Material `M_CharacterPBR`. Die Android-Texturgruppen im Geräteprofil begrenzen
+  sie wie alle Spieltexturen beim Abspielen auf 1024 Pixel (`MaxLODSize`, seit
+  1.1.63); der Android-Cook kodiert die Quellen mit 2048².
 - **Unveränderte Schnittstelle:** Die Figuren-ID `bollwerk` bleibt für
   Speicherstände, Beweise und Tests unverändert. Größe, Kamera-Referenz
   (`Height 148`), Startwaffe, Lauf- und Kampfverhalten bleiben wie in 1.1.64.
@@ -116,6 +117,9 @@ gegenüber 1.1.64 unverändert. Version 1.1.65, Android-Versionscode 82.
 - **Menschliche Spielprüfung:** Der Lauf auf dem Telefon ist ein
   automatisierter Kampagnenbeweis; eine vollständige manuelle Runde mit 1.1.65
   steht aus.
+- **Build-Trennung:** Kampagnenlauf, Fluchaufnahme und Benchmark liefen mit der
+  Entwicklungs-APK (1.1.65/82); die finale Release-APK wurde beim Gerätecheck
+  bis zum Titel beobachtet.
 - **Vibration auf anderer Hardware:** Die asynchrone Haptik wurde auf dem Poco
   F7 Pro (Android 17) geprüft; andere Hersteller und Android-Versionen können
   Vibrationssysteme anders takten.

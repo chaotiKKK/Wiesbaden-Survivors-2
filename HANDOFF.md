@@ -7639,8 +7639,8 @@ unverändert nur für `-r2`/`-r4`.
 
 ### Release 1.1.65 (24. Dezember 2026)
 
-- **Meshy-GROXS:** `SK_GROXS` (11.800 Dreiecke, LODs 9.387/3.880/2.058,
-  28 Knochen, 93 Frames = 3,8333 s, PBR 2048²) aus Meshy Text to Image
+- **Meshy-GROXS:** `SK_GROXS` (11.800 Dreiecke, LOD-Vertices
+  9.387/3.880/2.058, 28 Knochen, 93 Frames = 3,8333 s, PBR 2048²) aus Meshy Text to Image
   (`nano-banana-3`), Image to 3D (`meshy-t2.5`, `meshy-7`), Mixamo-Rig und
   `RunFast`; `prepare_meshy_cast.py` entfernt `mixamorig:`-Präfixe und
   überspringt die Arm-Glättung (0 verschobene Vertices). UE-Import über
@@ -7711,9 +7711,22 @@ unverändert nur für `-r2`/`-r4`.
   `Docs/LAN_VALIDATION_RUNBOOK.md`, `Docs/Android-Download-Groesse.md` und
   `Docs/Android-ARM64-Abnahme.md` beschreiben 1.1.65; die
   `DIST_ARTIFACTS`-Blöcke führen die 1.1.65-Pakete.
-- **Offene Punkte:** Keine vollständige manuelle Runde mit 1.1.65; die
-  asynchrone Haptik wurde nur auf dem Poco F7 Pro (Android 17) geprüft, der
-  Touch-Puls `TriggerTouch` nicht separat am Gerät; kein Soak-/Thermik-Lauf und
-  kein durchgespielter In-App-Update-Weg 1.1.64 → 1.1.65. Öffentlicher
-  Relay-Server, LAN-Prüfung mit zwei echten Geräten und hörbare Abnahme bleiben
-  offen; Runner `WS2-HP-UE59` ist offline.
+- **Offene Punkte:** Keine vollständige manuelle Runde mit 1.1.65;
+  Kampagnenlauf, Fluchaufnahme und Benchmark liefen mit der Entwicklungs-APK
+  (1.1.65/82), die finale Release-APK wurde beim Gerätecheck nur bis zum Titel
+  beobachtet. Die asynchrone Haptik wurde nur auf dem Poco F7 Pro (Android 17)
+  geprüft, der Touch-Puls `TriggerTouch` nicht separat am Gerät; kein
+  Soak-/Thermik-Lauf und kein durchgespielter In-App-Update-Weg 1.1.64 → 1.1.65.
+  Öffentlicher Relay-Server, LAN-Prüfung mit zwei echten Geräten und hörbare
+  Abnahme bleiben offen; Runner `WS2-HP-UE59` ist offline.
+- **Veröffentlichung:** Commit `28f3412590fdf719586d1a602274d2d3752225f9`, Tag
+  `v1.1.65`; Publish über den Draft-first-Pfad von `Tools/release_all.py` am
+  24. Dezember 2026 um 16:03:56 CET (`publishedAt=2026-12-24T15:03:56Z`) als
+  öffentliches Release `latest` mit neun Assets. Publish-Log
+  `Build/release_all_1.1.65_publish.log` endet mit `RELEASE_ALL_OK  v1.1.65
+  verified and public (9 assets)`; `--verify-only`
+  (`Build/release_all_1.1.65_verify.log`) endet mit
+  `RELEASE_ALL_OK  verified published release v1.1.65`. URL:
+  <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.65>.
+  Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+  `WS2-HP-UE59` in `queued`, weil der Runner offline ist.

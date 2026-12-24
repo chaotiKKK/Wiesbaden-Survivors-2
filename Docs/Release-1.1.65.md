@@ -12,7 +12,7 @@ bleiben gegenüber 1.1.64 unverändert. Version 1.1.65, Android-Versionscode 82.
 
 ### GROXS (Meshy)
 
-- Neues riggtes Modell `SK_GROXS` (11.800 Dreiecke, LODs 9.387 / 3.880 /
+- Neues riggtes Modell `SK_GROXS` (11.800 Dreiecke, LOD-Vertices 9.387 / 3.880 /
   2.058, 28 Knochen, 93 Frames = 3,8333 s, Material `M_CharacterPBR`) mit
   PBR-Texturen `T_Base`, `T_Normal`, `T_ORM` (2048²). Pipeline: Meshy Text to
   Image (`nano-banana-3`) → Image to 3D (`meshy-t2.5`, PBR `meshy-7`) →
@@ -162,15 +162,29 @@ Veröffentlichungs-Schritt aus denselben Digests.
 
 ## Veröffentlichung
 
-1.1.65 wird über den lokalen Draft-first-Pfad von `Tools/release_all.py`
-veröffentlicht (Publish-Lauf `Build/release_all_1.1.65_publish.log` und
-`--verify-only` `Build/release_all_1.1.65_verify.log`; die Ergebnisse werden
-nach der Veröffentlichung hier ergänzt).
+1.1.65 wurde über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
+GitHub veröffentlicht: am 24. Dezember 2026 um 16:03:56 CET
+(`publishedAt=2026-12-24T15:03:56Z`) als öffentliches Release `latest` mit neun
+Assets. Tag `v1.1.65` zeigt auf den Release-Commit
+`28f3412590fdf719586d1a602274d2d3752225f9`. Der Publish-Lauf
+(`Build/release_all_1.1.65_publish.log`) prüfte alle neun Assets, die
+APK-v2-Signatur, den anonymen QR-Download, `SHA256SUMS.txt` und
+`releases/latest = v1.1.65` und endete mit Exit 0 und
+`RELEASE_ALL_OK  v1.1.65 verified and public (9 assets)`. Der anschließende
+Lauf `--verify-only` endete mit Exit 0 und
+`RELEASE_ALL_OK  verified published release v1.1.65`
+(`Build/release_all_1.1.65_verify.log`). URL:
+<https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.65>.
+Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+`WS2-HP-UE59` in `queued`, weil der Runner offline ist.
 
 ## Offene Punkte
 
 - **Menschliche Spielprüfung:** Keine vollständige manuelle Runde mit 1.1.65;
   der 20-Wellen-Lauf auf dem Telefon war ein automatisierter Kampagnenbeweis.
+- **Build-Trennung:** Kampagnenlauf, Fluchaufnahme und Benchmark liefen mit der
+  Entwicklungs-APK (gleicher Versionsstand 1.1.65/82); die finale Release-APK
+  wurde beim Gerätecheck bis zum Titel beobachtet und nicht im Gefecht gespielt.
 - **Vibration auf anderer Hardware:** Die asynchrone Haptik wurde auf dem Poco
   F7 Pro (Android 17) geprüft; andere Hersteller und Android-Versionen können
   Vibrationssysteme anders takten.
