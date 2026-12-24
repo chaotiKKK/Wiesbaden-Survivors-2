@@ -2,7 +2,9 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "WS2Hud.h"
 #include "WS2HudLayout.h"
+#include "WS2RunReport.h"
 #include "WS2TouchControls.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2LayoutCheckTest, "WS2.UI.Layout.Viewports",
@@ -68,6 +70,75 @@ bool FWS2LayoutCheckTest::RunTest(const FString& Parameters)
 	TooLarge.MarginPercent = 6;
 	const WS2Touch::FOverlayMetrics Metrics = WS2Touch::MeasureOverlay(TooLarge, true, 130);
 	TestTrue(TEXT("800 px touch width is detected as overlapping"), Metrics.GapAtWidth(800.f) < Constants::MinTouchClusterGap);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ResultReportLayoutTest, "WS2.UI.Layout.ResultReport",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ResultReportLayoutTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2HudLayout;
+	FWS2RunReportData Report;
+	Report.RunMode = EWS2RunMode::Standard;
+	Report.Outcome = EWS2RunOutcome::Victory;
+	Report.ArenaName = TEXT("Warmer Damm");
+	Report.HeroName = TEXT("Leonidas");
+	Report.Wave = 20;
+	Report.WaveTarget = 20;
+	Report.WavesCleared = 20;
+	Report.DurationSeconds = 192.0;
+	Report.Kills = 145;
+	Report.Weapons.Add({ TEXT("pistol"), TEXT("Dienstpistole"), 1234.0 });
+	Report.Weapons.Add({ TEXT("giftblick"), TEXT("Giftblick"), 800.0 });
+	Report.Purchases.Add({ TEXT("Dienstpistole"), TEXT("weapon"), 2, 45, 2 });
+	Report.Fusions.Add({ TEXT("Giftblick"), TEXT("Dienstpistole + Giftflasche") });
+	Report.MaterialsStart = 46;
+	Report.MaterialsEarned = 120;
+	Report.MaterialsSpent = 45;
+	Report.MaterialsEnd = 121;
+	Report.ProfileLevelBefore = 1;
+	Report.ProfileLevelAfter = 2;
+	Report.BestWaveBefore = 4;
+	Report.BestWaveAfter = 20;
+	Report.MasteryXpGain = 150;
+	Report.bNewBest = true;
+	Report.Medal = 1;
+	Report.bProfileApplied = true;
+	Report.UnlockedArenas = TEXT("Warmer Damm");
+
+	TSharedPtr<FWS2RunState> Model = MakeShared<FWS2RunState>();
+	Model->Outcome = EWS2RunOutcome::Victory;
+	Model->RunMode = EWS2RunMode::Standard;
+	Model->Wave = 20;
+	Model->WaveTarget = 20;
+	Model->WavesCleared = 20;
+	Model->RunReportSummary = WS2RunReport::BuildSummary(Report);
+	Model->bRunReportAvailable = true;
+	Model->bCanRestartRun = true;
+
+	for (const bool bMobile : { false, true })
+	{
+		TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(bMobile);
+		const FString Display = Hud->GetResultReportSummaryDisplayTextForTest();
+		TestTrue(*FString::Printf(TEXT("report summary is rendered (%s)"), bMobile ? TEXT("mobile") : TEXT("desktop")),
+			!Display.IsEmpty() && Hud->GetResultReportSummaryTextForTest() == Model->RunReportSummary);
+		const float Height = Hud->GetResultReportSummaryDisplayHeightForTest();
+		TestTrue(*FString::Printf(TEXT("report summary wraps to multiple lines and keeps a bounded height (%s: %.1f)"),
+			bMobile ? TEXT("mobile") : TEXT("desktop"), Height), Display.Contains(TEXT("\n")) && Height > 0.f && Height < 360.f);
+		TestEqual(TEXT("report action is fully labelled"), Hud->GetResultReportActionLabelForTest(),
+			FString(TEXT("Bericht speichern/kopieren")));
+	}
+
+	for (const FViewportSpec& Spec : StandardViewports())
+	{
+		TArray<FString> Issues;
+		const bool bOk = CheckViewport(Spec.Width, Spec.Height, Spec.bMobile, Spec.Name, Issues);
+		TestTrue(*FString::Printf(TEXT("%s still fits the result panel with the report block (%s)"),
+			Spec.Name, *FString::Join(Issues, TEXT("; "))), bOk);
+		TestTrue(TEXT("result panel covers the report summary width plus margins"),
+			Constants::ResultPanelWidth >= 760.f && Spec.Width >= static_cast<int32>(Constants::ResultPanelWidth + 2.f * (Spec.bMobile ? Constants::ShopMobilePadding : Constants::ShopDesktopPadding)));
+	}
 	return true;
 }
 

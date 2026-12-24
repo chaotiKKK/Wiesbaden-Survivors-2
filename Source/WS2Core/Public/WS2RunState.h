@@ -941,6 +941,11 @@ struct FWS2RunState
 	bool bRunIsBrandmauer = false;
 	FString RunBestWeaponName;
 	double RunBestWeaponDamage = 0.0;
+
+	// Local run report (not replicated; server/standalone and local fallback fill it).
+	FString RunReportSummary;
+	FString RunReportPath;
+	bool bRunReportAvailable = false;
 };
 
 /**

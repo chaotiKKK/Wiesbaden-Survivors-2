@@ -3,6 +3,7 @@
 #include "WS2Hud.h"
 #include "WS2ArenaProgression.h"
 #include "WS2InterfaceStyle.h"
+#include "WS2RunReport.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OnboardingHintsTest, "WS2.UI.Onboarding.Hints",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -134,6 +135,47 @@ bool FWS2ResultSummaryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("no damage names the current weapon"), None.Contains(TEXT("noch kein Schaden erfasst")) && None.Contains(TEXT("Dienstpistole")));
 	const FString Unknown = BestWeaponSummary(FString(), 0.0, FString());
 	TestTrue(TEXT("empty current weapon falls back to dash"), Unknown.Contains(TEXT("(-)")));
+
+	FWS2RunReportData Report;
+	Report.RunMode = EWS2RunMode::Daily;
+	Report.Outcome = EWS2RunOutcome::Victory;
+	Report.ArenaName = TEXT("Kurpark");
+	Report.HeroName = TEXT("Leonidas");
+	Report.Wave = 20;
+	Report.WaveTarget = 20;
+	Report.WavesCleared = 20;
+	Report.DurationSeconds = 125.0;
+	Report.Kills = 99;
+	Report.DeathCause = TEXT("");
+	Report.Weapons.Add({ TEXT("pistol"), TEXT("Dienstpistole"), 500.0 });
+	Report.MaterialsStart = 46;
+	Report.MaterialsEnd = 61;
+	Report.ProfileLevelBefore = 1;
+	Report.ProfileLevelAfter = 2;
+	Report.BestWaveBefore = 4;
+	Report.BestWaveAfter = 20;
+	Report.MasteryXpGain = 120;
+	Report.bNewBest = true;
+	Report.bProfileApplied = true;
+	const FString ReportSummary = WS2RunReport::BuildSummary(Report);
+	TestTrue(TEXT("result report summary names outcome, mode, wave and duration"),
+		ReportSummary.Contains(TEXT("Bericht · Sieg · Tageslauf · Kurpark · Leonidas"))
+		&& ReportSummary.Contains(TEXT("Welle 20/20")) && ReportSummary.Contains(TEXT("02:05")));
+	TestTrue(TEXT("result report summary handles empty death cause and lists damage"),
+		ReportSummary.Contains(TEXT("Tod: —")) && ReportSummary.Contains(TEXT("Schaden: Dienstpistole 500")));
+	TestTrue(TEXT("result report summary shows material and profile growth"),
+		ReportSummary.Contains(TEXT("Material: 46 +0 -0 +0 = 61")) && ReportSummary.Contains(TEXT("Profil: 1→2 · +120 XP · Bestwelle 4→20")));
+
+	FWS2RunReportData Special;
+	Special.Outcome = EWS2RunOutcome::Defeat;
+	Special.ArenaName = TEXT("Süd & <Test>\nHalle");
+	Special.HeroName = TEXT("\"Held\"");
+	Special.DeathCause = TEXT("Brut & <Kontakt>\tSchaden");
+	const FString SpecialText = WS2RunReport::FormatText(Special);
+	TestTrue(TEXT("result report keeps special characters on one clean line"),
+		SpecialText.Contains(TEXT("Arena: Süd & <Test> Halle"))
+		&& SpecialText.Contains(TEXT("Held: \"Held\""))
+		&& SpecialText.Contains(TEXT("Todesursache: Brut & <Kontakt> Schaden")));
 	return true;
 }
 #endif

@@ -263,6 +263,7 @@ private:
 	bool HasRunOutcome() const;
 	void RestartFinishedRun();
 	void LeaveFinishedRun();
+	void SaveCopyRunReport(FString& OutFeedback);
 	void ReturnToTitle();
 	void BeginLocalDeparture(bool bQuitGame);
 	void FinishLocalDeparture();

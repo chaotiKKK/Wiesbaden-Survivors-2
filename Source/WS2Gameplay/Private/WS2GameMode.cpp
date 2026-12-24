@@ -3,6 +3,8 @@
 #include "WS2LanLobbyRules.h"
 #include "WS2Mastery.h"
 #include "WS2RunProgress.h"
+#include "WS2RunReport.h"
+#include "WS2ArenaProgression.h"
 #include "WS2ArenaEvents.h"
 #include "WS2ArenaAtmosphere.h"
 #include "WS2BossAbilities.h"
@@ -789,6 +791,17 @@ void AWS2GameMode::StartRun()
 	State.bRunSummaryNewBest = false;
 	State.bRunSummaryProfileApplied = false;
 	State.RunUnlockedArenas.Reset();
+	State.RunReportSummary.Reset();
+	State.RunReportPath.Reset();
+	State.bRunReportAvailable = false;
+	RunStartedAt = FPlatformTime::Seconds();
+	RunMaterialsEarned = RunMaterialsSpent = RunMaterialsRefunded = RunReportRerolls = 0;
+	RunReportPurchases.Reset();
+	RunReportFusions.Reset();
+	RunReportData = FWS2RunReportData();
+	RunReportText.Reset();
+	RunReportFilePath.Reset();
+	bRunReportAvailable = false;
 	State.bBountyActive = false; State.BountySecondsLeft = 0.f; State.BountyRewardText.Reset(); State.BountyEnemyName.Reset();
 	State.bPersonalMaterials = GetNetMode() != NM_Standalone || PlayerPawns.Num() > 1;
 	if (State.bPersonalMaterials)
@@ -2570,10 +2583,12 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	else
 	{
 		Balance -= Cost;
+		RunMaterialsSpent = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(RunMaterialsSpent) + Cost, MAX_int32));
 		++Personal->ShopRerolls;
 	}
 	SyncMaterialView();
 	++RerollCount;
+	++RunReportRerolls;
 	++Personal->MerchantRerolls;
 	RefillMerchant(Buyer, *Personal);
 	SyncHostShopView();
@@ -2634,6 +2649,11 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 	}
 	SyncHostShopView();
 	const FWS2ShopWeaponSlot FusedView = Buyer->DescribeShopWeaponSlot(Target);
+	{
+		FWS2RunReportFusion& Fusion = RunReportFusions.AddDefaulted_GetRef();
+		Fusion.Name = !FusedView.RecipeName.IsEmpty() ? FusedView.RecipeName : FusedView.Label;
+		Fusion.Detail = !FusedView.RecipeName.IsEmpty() ? FusedView.Label : FString();
+	}
 	const FString FusionRecipeId = Buyer->GetFusionRecipeIdForSlot(Target);
 	const FString FusionHeadline = WS2UpgradeFeel::BuildFusionHeadline(FusionRecipeId, FusedView.RecipeName);
 	const FString FusionSubline = WS2UpgradeFeel::BuildFusionSubline(FusedView.Label, FusedView.Tier);
@@ -2669,6 +2689,7 @@ bool AWS2GameMode::RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 Ex
 	if (Equipped.Refund <= 0 || Balance > MAX_int32 - Equipped.Refund || !Buyer->RecycleSecondaryWeapon(Slot)) return false;
 
 	Balance += Equipped.Refund;
+	RunMaterialsRefunded = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(RunMaterialsRefunded) + Equipped.Refund, MAX_int32));
 	SyncMaterialView();
 	Personal->Revision = ++ShopRevisionCounter;
 	for (FWS2ShopOffer& Offer : Personal->Offers)
@@ -2831,6 +2852,18 @@ bool AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRe
 	}
 
 	Balance -= Offer.Cost;
+	{
+		FWS2RunReportPurchase& Purchase = RunReportPurchases.AddDefaulted_GetRef();
+		Purchase.Label = Offer.Label;
+		Purchase.Kind = Offer.Kind;
+		Purchase.Tier = Offer.Kind == TEXT("weapon") ? Offer.Tier + 1 : 0;
+		Purchase.Cost = Offer.Cost;
+		Purchase.Wave = State.Wave;
+		if (Offer.Cost > 0)
+		{
+			RunMaterialsSpent = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(RunMaterialsSpent) + Offer.Cost, MAX_int32));
+		}
+	}
 	SyncMaterialView();
 	if (bLevelUpShop)
 	{
@@ -3405,6 +3438,7 @@ int32 AWS2GameMode::GetMaterialPayoutCapacity() const
 void AWS2GameMode::AddMaterials(int32 Amount)
 {
 	if (Amount <= 0 || HasFinishedRun()) return;
+	RunMaterialsEarned = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(RunMaterialsEarned) + Amount, MAX_int32));
 	if (!State.bPersonalMaterials)
 	{
 		State.Materials = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(State.Materials) + Amount, MAX_int32));
@@ -3685,6 +3719,8 @@ void AWS2GameMode::CommitProfile()
 	}
 	bProfileCommitted = true;
 	const int32 BestWaveBefore = Profile->BestWave;
+	const int32 BestBeforeForMode = RunMode == EWS2RunMode::Endless ? Profile->BestEndlessWave
+		: (RunMode == EWS2RunMode::Daily ? Profile->DailyBestWave : Profile->BestWave);
 	const int32 MedalBefore = ArenaId.IsEmpty() ? 0 : Profile->ArenaMedals.FindRef(ArenaId);
 	++Profile->Runs;
 	Profile->TotalKills += State.Kills;
@@ -3726,6 +3762,36 @@ void AWS2GameMode::CommitProfile()
 	// Only a new or upgraded medal belongs in the completion line; a lower
 	// re-clear never claims the older higher medal as this run's reward.
 	State.RunSummaryMedal = MedalAfter > MedalBefore ? MedalAfter : 0;
+	const int32 BestAfterForMode = RunMode == EWS2RunMode::Endless ? Profile->BestEndlessWave
+		: (RunMode == EWS2RunMode::Daily ? Profile->DailyBestWave : Profile->BestWave);
+	RunReportData.ProfileLevelBefore = WS2ArenaProgression::ProfileLevel(BestBeforeForMode);
+	RunReportData.ProfileLevelAfter = WS2ArenaProgression::ProfileLevel(BestAfterForMode);
+	RunReportData.BestWaveBefore = BestBeforeForMode;
+	RunReportData.BestWaveAfter = BestAfterForMode;
+	RunReportData.MasteryXpGain = MasteryGain;
+	RunReportData.bNewBest = bNewBest;
+	RunReportData.Medal = State.RunSummaryMedal;
+	RunReportData.bProfileApplied = true;
+	RunReportData.UnlockedArenas.Reset();
+	if (RunMode == EWS2RunMode::Standard && bNewBest)
+	{
+		TArray<const WS2::FArenaDef*> Before;
+		TArray<const WS2::FArenaDef*> After;
+		WS2ArenaProgression::CollectUnlockedArenas(WS2::FDatabase::Get(), BestBeforeForMode, Before);
+		WS2ArenaProgression::CollectUnlockedArenas(WS2::FDatabase::Get(), BestAfterForMode, After);
+		for (const WS2::FArenaDef* UnlockedArena : After)
+		{
+			if (!UnlockedArena || Before.Contains(UnlockedArena))
+			{
+				continue;
+			}
+			if (!RunReportData.UnlockedArenas.IsEmpty())
+			{
+				RunReportData.UnlockedArenas += TEXT(", ");
+			}
+			RunReportData.UnlockedArenas += UnlockedArena->Name;
+		}
+	}
 	bool bBackedUp = false;
 	FString BackupSlot;
 #if WITH_DEV_AUTOMATION_TESTS

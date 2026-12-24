@@ -6270,6 +6270,43 @@ void AWS2Crowd::GetWaveWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2Wav
 	});
 }
 
+void AWS2Crowd::GetRunWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const
+{
+	OutRows.Reset();
+	if (!Pawn)
+	{
+		return;
+	}
+	const TMap<FString, double>* ByWeapon = RunWeaponDamageByWeaponId.Find(TWeakObjectPtr<AWS2PlayerPawn>(Pawn));
+	if (!ByWeapon)
+	{
+		return;
+	}
+	for (const TPair<FString, double>& Entry : *ByWeapon)
+	{
+		if (!(Entry.Value > 0.0))
+		{
+			continue;
+		}
+		FWS2WaveWeaponReport Row;
+		Row.WeaponId = Entry.Key;
+		Row.DamageDealt = Entry.Value;
+		if (const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Entry.Key))
+		{
+			Row.WeaponName = Def->Name;
+		}
+		if (Row.WeaponName.IsEmpty())
+		{
+			Row.WeaponName = Entry.Key;
+		}
+		OutRows.Add(Row);
+	}
+	OutRows.Sort([](const FWS2WaveWeaponReport& A, const FWS2WaveWeaponReport& B)
+	{
+		return A.DamageDealt == B.DamageDealt ? A.WeaponId < B.WeaponId : A.DamageDealt > B.DamageDealt;
+	});
+}
+
 bool AWS2Crowd::GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& OutRow) const
 {
 	OutRow = FWS2WaveWeaponReport();

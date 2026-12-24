@@ -3,7 +3,11 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "WS2Arena.h"
+#include "WS2ArenaProgression.h"
+#include "WS2RunReport.h"
 #include "WS2Audio.h"
 #include "WS2CoopSignals.h"
 #include "WS2Crowd.h"
@@ -86,6 +90,8 @@ void AWS2GameMode::FinishRun(EWS2RunOutcome Outcome)
 	// CommitProfile is the single owner of the profile delta and fills the
 	// completion summary from the profile update that really happened.
 	CommitProfile();
+	// The report reads the finished state and the committed profile values only.
+	BuildRunReport();
 	ClearOwnedSoloCheckpoint();
 
 	if (NetState)
@@ -102,6 +108,207 @@ void AWS2GameMode::FinishRun(EWS2RunOutcome Outcome)
 		RunSerial, bWon ? TEXT("victory") : TEXT("defeat"), State.Wave, State.Kills, State.Level, PlayerPawns.Num(), State.Materials);
 	UE_LOG(LogWS2RunOutcome, Display, TEXT("%s"), *Marker);
 	WS2PackageTrace::Write(Marker);
+}
+
+void AWS2GameMode::BuildRunReport()
+{
+	FWS2RunReportData& Report = RunReportData;
+	Report.RunMode = RunMode;
+	Report.Outcome = State.Outcome;
+	Report.ArenaId = ArenaId;
+	Report.ArenaName = State.ArenaName.IsEmpty() ? ArenaId : State.ArenaName;
+	Report.HeroName = State.HeroName;
+	Report.DailyDateKey = RunDateKey;
+	Report.RunSeed = RunSeed;
+	Report.Wave = State.Wave;
+	Report.WaveTarget = State.WaveTarget;
+	Report.WavesCleared = State.WavesCleared;
+	Report.DurationSeconds = RunStartedAt > 0.0 ? FMath::Max(0.0, FPlatformTime::Seconds() - RunStartedAt) : 0.0;
+	Report.Kills = State.Kills;
+	Report.Level = State.Level;
+	Report.bBrandmauer = bBrandmauer;
+	Report.DeathCause.Reset();
+	Report.DeathTip.Reset();
+	if (State.Outcome == EWS2RunOutcome::Defeat)
+	{
+		const AWS2PlayerPawn* CausePawn = nullptr;
+		for (const AWS2PlayerPawn* Pawn : PlayerPawns)
+		{
+			if (!IsValid(Pawn))
+			{
+				continue;
+			}
+			if (!CausePawn && (!Pawn->GetDeathSourceName().IsEmpty() || !Pawn->GetDeathAttackName().IsEmpty()
+				|| Pawn->GetDeathDamage() > 0.f))
+			{
+				CausePawn = Pawn;
+			}
+		}
+		if (!CausePawn)
+		{
+			for (const AWS2PlayerPawn* Pawn : PlayerPawns)
+			{
+				if (IsValid(Pawn) && Pawn->bDown)
+				{
+					CausePawn = Pawn;
+					break;
+				}
+			}
+		}
+		if (CausePawn)
+		{
+			const WS2StageOne::FDeathCoach Coach = WS2StageOne::MakeDeathCoach(CausePawn->GetDeathSourceName(),
+				CausePawn->GetDeathAttackName(), CausePawn->GetDeathDamage(), CausePawn->GetDeathDamageKind());
+			Report.DeathCause = Coach.CauseLine;
+			Report.DeathTip = Coach.Tip;
+		}
+	}
+
+	Report.Weapons.Reset();
+	if (Crowd)
+	{
+		TMap<FString, FWS2RunReportWeapon> ByWeapon;
+		for (const AWS2PlayerPawn* Pawn : PlayerPawns)
+		{
+			if (!IsValid(Pawn))
+			{
+				continue;
+			}
+			TArray<FWS2WaveWeaponReport> Rows;
+			Crowd->GetRunWeaponDamageByWeapon(const_cast<AWS2PlayerPawn*>(Pawn), Rows);
+			for (const FWS2WaveWeaponReport& Row : Rows)
+			{
+				if (!(Row.DamageDealt > 0.0))
+				{
+					continue;
+				}
+				const FString Key = Row.WeaponId.IsEmpty() ? Row.WeaponName : Row.WeaponId;
+				FWS2RunReportWeapon& Entry = ByWeapon.FindOrAdd(Key);
+				if (Entry.WeaponId.IsEmpty())
+				{
+					Entry.WeaponId = Row.WeaponId;
+					Entry.Name = Row.WeaponName;
+				}
+				Entry.Damage += Row.DamageDealt;
+			}
+		}
+		for (const TPair<FString, FWS2RunReportWeapon>& Pair : ByWeapon)
+		{
+			if (Pair.Value.Damage > 0.0)
+			{
+				Report.Weapons.Add(Pair.Value);
+			}
+		}
+		Report.Weapons.Sort([](const FWS2RunReportWeapon& A, const FWS2RunReportWeapon& B)
+		{
+			if (A.Damage == B.Damage)
+			{
+				return A.Name < B.Name;
+			}
+			return A.Damage > B.Damage;
+		});
+	}
+
+	Report.Purchases = RunReportPurchases;
+	Report.Fusions = RunReportFusions;
+	Report.Rerolls = RunReportRerolls;
+	Report.MaterialsStart = StartingMaterials * (State.bPersonalMaterials ? FMath::Max(1, PlayerPawns.Num()) : 1);
+	Report.MaterialsEarned = RunMaterialsEarned;
+	Report.MaterialsSpent = RunMaterialsSpent;
+	Report.MaterialsRefunded = RunMaterialsRefunded;
+	if (State.bPersonalMaterials)
+	{
+		int32 Total = 0;
+		for (const AWS2PlayerPawn* Pawn : PlayerPawns)
+		{
+			if (IsValid(Pawn))
+			{
+				Total += GetMaterialBalance(Pawn);
+			}
+		}
+		Report.MaterialsEnd = Total;
+	}
+	else
+	{
+		Report.MaterialsEnd = State.Materials;
+	}
+	if (!Report.bProfileApplied && Profile)
+	{
+		const int32 CurrentBest = RunMode == EWS2RunMode::Endless ? Profile->BestEndlessWave
+			: (RunMode == EWS2RunMode::Daily ? Profile->DailyBestWave : Profile->BestWave);
+		Report.ProfileLevelBefore = WS2ArenaProgression::ProfileLevel(CurrentBest);
+		Report.ProfileLevelAfter = Report.ProfileLevelBefore;
+		Report.BestWaveBefore = CurrentBest;
+		Report.BestWaveAfter = CurrentBest;
+	}
+
+	RunReportText = WS2RunReport::FormatText(Report);
+	State.RunReportSummary = WS2RunReport::BuildSummary(Report);
+	State.RunReportPath.Reset();
+	State.bRunReportAvailable = !RunReportText.IsEmpty();
+	bRunReportAvailable = State.bRunReportAvailable;
+#if WITH_DEV_AUTOMATION_TESTS
+	if (!bSkipProfileStorage)
+#endif
+	{
+		FString WrittenPath;
+		WriteRunReportFile(WrittenPath);
+	}
+	if (HudState.IsValid())
+	{
+		HudState->RunReportSummary = State.RunReportSummary;
+		HudState->RunReportPath = State.RunReportPath;
+		HudState->bRunReportAvailable = State.bRunReportAvailable;
+	}
+}
+
+bool AWS2GameMode::WriteRunReportFile(FString& OutPath)
+{
+	if (RunReportText.IsEmpty())
+	{
+		OutPath.Reset();
+		return false;
+	}
+	const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2"));
+	IFileManager::Get().MakeDirectory(*Directory, true);
+	if (RunReportFilePath.IsEmpty())
+	{
+		RunReportFilePath = FPaths::Combine(Directory,
+			WS2RunReport::BuildFileName(RunReportData, FDateTime::UtcNow(), RunSerial));
+	}
+	const bool bSaved = FFileHelper::SaveStringToFile(RunReportText, *RunReportFilePath,
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	if (bSaved)
+	{
+		State.RunReportPath = RunReportFilePath;
+		if (!bRunReportAvailable)
+		{
+			State.bRunReportAvailable = true;
+		}
+		UE_LOG(LogWS2RunOutcome, Display, TEXT("RUN REPORT saved path=%s mode=%s outcome=%s wave=%d kills=%d"),
+			*RunReportFilePath, *WS2RunReport::ModeLabel(RunReportData.RunMode),
+			*WS2RunReport::OutcomeLabel(RunReportData.Outcome), RunReportData.Wave, RunReportData.Kills);
+		OutPath = RunReportFilePath;
+	}
+	else
+	{
+		UE_LOG(LogWS2RunOutcome, Warning, TEXT("RUN REPORT save failed path=%s"), *RunReportFilePath);
+		OutPath.Reset();
+	}
+	return bSaved;
+}
+
+bool AWS2GameMode::SaveRunReportFile(FString& OutPath, FString& OutText)
+{
+	OutPath.Reset();
+	OutText.Reset();
+	if (!bRunReportAvailable || RunReportText.IsEmpty())
+	{
+		return false;
+	}
+	OutPath = RunReportFilePath;
+	OutText = RunReportText;
+	return WriteRunReportFile(OutPath);
 }
 
 void AWS2GameMode::RestartFinishedRun()

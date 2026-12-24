@@ -470,6 +470,33 @@ bool FW2RunProgressRuntimeTest::RunTest(const FString&)
 		TestEqual(TEXT("victory records the earned bronze medal"), Finished.RunSummaryMedal, 1);
 		TestEqual(TEXT("victory records kill and victory mastery"),
 			Finished.RunSummaryXpGain, Finished.Kills + 100);
+		const FWS2RunReportData& VictoryReport = Fixture.Mode->GetRunReport();
+		TestTrue(TEXT("victory builds a run report"), Fixture.Mode->HasRunReport()
+			&& VictoryReport.Outcome == EWS2RunOutcome::Victory && VictoryReport.RunMode == EWS2RunMode::Standard);
+		TestEqual(TEXT("report carries arena, hero, wave and kills"),
+			VictoryReport.ArenaId, FString(TEXT("warmerdamm")));
+		TestEqual(TEXT("report carries wave goal"), VictoryReport.WaveTarget, 20);
+		TestEqual(TEXT("report carries kills"), VictoryReport.Kills, Finished.Kills);
+		TestTrue(TEXT("report carries profile growth"), VictoryReport.bProfileApplied
+			&& VictoryReport.bNewBest && VictoryReport.MasteryXpGain == Finished.RunSummaryXpGain
+			&& VictoryReport.Medal == Finished.RunSummaryMedal);
+		TestTrue(TEXT("report carries the material balance"),
+			VictoryReport.MaterialsStart == 46 && VictoryReport.MaterialsEnd == Finished.Materials);
+		TestTrue(TEXT("state carries the compact report summary"),
+			Finished.bRunReportAvailable && !Finished.RunReportSummary.IsEmpty()
+			&& Finished.RunReportSummary.Contains(TEXT("Bericht · Sieg · Standard"))
+			&& Finished.RunReportSummary.Contains(TEXT("Welle 20/20")));
+		{
+			TSharedPtr<FWS2RunState> ReportModel = MakeShared<FWS2RunState>(Finished);
+			TSharedRef<SWS2Hud> ReportHud = SNew(SWS2Hud).State(ReportModel).MobileLayout(false);
+			TestEqual(TEXT("result panel shows the compact report summary"),
+				ReportHud->GetResultReportSummaryTextForTest(), Finished.RunReportSummary);
+			TestTrue(TEXT("result panel summary wraps inside the result width"),
+				!ReportHud->GetResultReportSummaryDisplayTextForTest().IsEmpty()
+				&& ReportHud->GetResultReportSummaryDisplayHeightForTest() > 0.f);
+			TestEqual(TEXT("result panel names the save/copy action"),
+				ReportHud->GetResultReportActionLabelForTest(), FString(TEXT("Bericht speichern/kopieren")));
+		}
 		FWS2RunProgressTestAccess::UpdateNetState(*Fixture.Mode);
 		TestTrue(TEXT("net state carries the finished outcome"), Fixture.Net->Outcome == EWS2RunOutcome::Victory);
 		TestEqual(TEXT("net state carries 20 cleared waves"), Fixture.Net->WavesCleared, 20);
@@ -582,6 +609,19 @@ bool FW2RunProgressRuntimeTest::RunTest(const FString&)
 				WS2ArenaProgression::ProfileLevel(4), WS2ArenaProgression::ProfileLevel(8), *ExpectedDefeatUnlocked);
 		TestEqual(TEXT("defeat result summary shows level, mastery, record and unlocks"),
 			ResultHud->GetResultSummaryTextForTest(), ExpectedDefeatSummary);
+		const FWS2RunReportData& DefeatReport = Fixture.Mode->GetRunReport();
+		TestTrue(TEXT("defeat builds a run report"), Fixture.Mode->HasRunReport()
+			&& DefeatReport.Outcome == EWS2RunOutcome::Defeat && DefeatReport.Wave == 8);
+		TestTrue(TEXT("defeat report carries cleared waves and fallback lists"),
+			DefeatReport.WavesCleared == 5 && DefeatReport.Weapons.IsEmpty()
+			&& DefeatReport.Purchases.IsEmpty() && DefeatReport.Fusions.IsEmpty());
+		TestTrue(TEXT("defeat state carries the compact report summary"),
+			Finished.bRunReportAvailable && Finished.RunReportSummary.Contains(TEXT("Bericht · Niederlage · Standard"))
+			&& Finished.RunReportSummary.Contains(TEXT("Welle 8/20")));
+		TSharedPtr<FWS2RunState> DefeatReportModel = MakeShared<FWS2RunState>(Finished);
+		TSharedRef<SWS2Hud> DefeatReportHud = SNew(SWS2Hud).State(DefeatReportModel).MobileLayout(true);
+		TestEqual(TEXT("mobile result panel shows the compact report summary"),
+			DefeatReportHud->GetResultReportSummaryTextForTest(), Finished.RunReportSummary);
 	}
 	return true;
 }
@@ -634,6 +674,10 @@ bool FW2RunProgressRestartTest::RunTest(const FString&)
 	TestEqual(TEXT("finished run kept the earned medal"), Finished.RunSummaryMedal, 1);
 	TestTrue(TEXT("finished run kept the new best flag"), Finished.bRunSummaryNewBest);
 	TestTrue(TEXT("finished run kept the applied summary flag"), Finished.bRunSummaryProfileApplied);
+	TestTrue(TEXT("finished run has a report summary and data"),
+		Fixture.Mode->HasRunReport() && Finished.bRunReportAvailable
+		&& Finished.RunReportSummary.Contains(TEXT("Bericht · Sieg · Standard"))
+		&& Fixture.Mode->GetRunReport().Outcome == EWS2RunOutcome::Victory);
 	FWS2RunProgressTestAccess::UpdateNetState(*Fixture.Mode);
 	TestEqual(TEXT("finished net state has twenty cleared waves"), Fixture.Net->WavesCleared, 20);
 	TestEqual(TEXT("finished net state has the mastery xp"), Fixture.Net->RunSummaryXpGain, 220);
@@ -655,6 +699,12 @@ bool FW2RunProgressRestartTest::RunTest(const FString&)
 	TestFalse(TEXT("restart clears the new best flag"), Restarted.bRunSummaryNewBest);
 	TestFalse(TEXT("restart clears the applied summary flag"), Restarted.bRunSummaryProfileApplied);
 	TestTrue(TEXT("restart clears the unlocked arenas"), Restarted.RunUnlockedArenas.IsEmpty());
+	TestTrue(TEXT("restart clears the report summary and availability"),
+		Restarted.RunReportSummary.IsEmpty() && !Restarted.bRunReportAvailable
+		&& !Fixture.Mode->HasRunReport());
+	TestTrue(TEXT("restart resets the in-memory report data"),
+		Fixture.Mode->GetRunReport().Outcome == EWS2RunOutcome::InProgress
+		&& Fixture.Mode->GetRunReport().Wave == 0);
 	TestEqual(TEXT("restart respawns exactly one player pawn"), Fixture.Mode->GetPlayerPawns().Num(), 1);
 	AWS2PlayerPawn* RestartedPawn = Fixture.Mode->GetPlayerPawn();
 	TestTrue(TEXT("restart respawns a valid possessed pawn"),

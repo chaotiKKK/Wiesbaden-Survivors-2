@@ -56,6 +56,7 @@ DECLARE_DELEGATE_OneParam(FWS2GatherDamageNumbers, TArray<FWS2DamageNumberView>&
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 DECLARE_DELEGATE_TwoParams(FWS2FuseShop, int32, int32);
 DECLARE_DELEGATE_OneParam(FWS2ChooseWaveContract, int32);
+DECLARE_DELEGATE_OneParam(FWS2SaveRunReport, FString&);
 
 /** Pure shop-card labels and rank colors; shared by the HUD and its tests. */
 namespace WS2HudStyle
@@ -135,6 +136,7 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
 		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
 		SLATE_EVENT(FSimpleDelegate, OnLeaveRun)
+		SLATE_EVENT(FWS2SaveRunReport, OnSaveCopyRunReport)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -223,6 +225,10 @@ public:
 	float GetRunProgressFractionForTest() const;
 	FString GetResultProgressTextForTest() const;
 	FString GetResultSummaryTextForTest() const;
+	FString GetResultReportSummaryTextForTest() const;
+	FString GetResultReportSummaryDisplayTextForTest() const;
+	float GetResultReportSummaryDisplayHeightForTest() const;
+	FString GetResultReportActionLabelForTest() const;
 	/** Wrapped result strings exactly as the result panel renders them. */
 	FString GetResultProgressDisplayTextForTest() const;
 	FString GetResultSummaryDisplayTextForTest() const;
@@ -354,6 +360,7 @@ private:
 	TArray<TSharedPtr<SWidget>> ShopCardWidgets;
 	TSharedPtr<SButton> RestartRunButton;
 	TSharedPtr<SButton> LeaveRunButton;
+	TSharedPtr<SButton> SaveReportButton;
 	TSharedPtr<SEditableTextBox> DailyCodeBox;
 
 	struct FShopCard
@@ -409,6 +416,9 @@ private:
 	FString ResultGoalDisplayText() const;
 	FString ResultBestWeaponDisplayText() const;
 	float ResultSummaryDisplayHeight() const;
+	FText ResultReportSummaryText() const;
+	FString ResultReportSummaryDisplayText() const;
+	float ResultReportSummaryDisplayHeight() const;
 	FString DailyShareCode() const;
 	FText ResultBestWeaponText() const;
 	FText HeroText() const;
@@ -607,4 +617,5 @@ private:
 	FSimpleDelegate OnSkipShop;
 	FSimpleDelegate OnRestartRun;
 	FSimpleDelegate OnLeaveRun;
+	FWS2SaveRunReport OnSaveCopyRunReport;
 };

@@ -6,6 +6,7 @@
 #include "WS2CameraImpactTypes.h"
 #include "WS2CoopSignals.h"
 #include "WS2Data.h"
+#include "WS2RunReport.h"
 #include "WS2RunState.h"
 #include "WS2RunModes.h"
 #include "WS2StageOneFeel.h"
@@ -141,6 +142,12 @@ public:
 	};
 
 	const FWS2RunState& GetState() const { return State; }
+	/** Collects the finished run report, writes it under Saved/WS2 and exposes it read-only. */
+	const FWS2RunReportData& GetRunReport() const { return RunReportData; }
+	const FString& GetRunReportText() const { return RunReportText; }
+	const FString& GetRunReportPath() const { return RunReportFilePath; }
+	bool HasRunReport() const { return bRunReportAvailable; }
+	bool SaveRunReportFile(FString& OutPath, FString& OutText);
 	/** Replicated snapshot the HUD and proofs read on the server and on clients. */
 	AWS2GameState* GetNetState() const { return NetState; }
 	TSharedPtr<FWS2RunState> GetHudState() const { return HudState; }
@@ -227,6 +234,8 @@ private:
 	void ApplyAllItems();
 	bool HasStandingPlayers() const;
 	void FinishRun(EWS2RunOutcome Outcome);
+	void BuildRunReport();
+	bool WriteRunReportFile(FString& OutPath);
 	void LoadProfile();
 	void CommitProfile();
 	bool CanUseSoloCheckpoint() const;
@@ -451,6 +460,19 @@ private:
 	int32 RerollCount = 0;
 	int32 ItemsApplied = 0;
 	int32 WeaponTiersFired = 0;
+
+	// Run report collection (local only, never saved or replicated).
+	double RunStartedAt = 0.0;
+	int32 RunMaterialsEarned = 0;
+	int32 RunMaterialsSpent = 0;
+	int32 RunMaterialsRefunded = 0;
+	int32 RunReportRerolls = 0;
+	TArray<FWS2RunReportPurchase> RunReportPurchases;
+	TArray<FWS2RunReportFusion> RunReportFusions;
+	FWS2RunReportData RunReportData;
+	FString RunReportText;
+	FString RunReportFilePath;
+	bool bRunReportAvailable = false;
 
 	// Content proof switches.
 	int32 AllTypesRequest = 0;

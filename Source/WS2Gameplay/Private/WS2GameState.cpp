@@ -257,6 +257,9 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.NextArenaLevel = 0;
 	OutState.RunBestWeaponName.Reset();
 	OutState.RunBestWeaponDamage = 0.0;
+	OutState.RunReportSummary.Reset();
+	OutState.RunReportPath.Reset();
+	OutState.bRunReportAvailable = false;
 	OutState.Hp = 100.f;
 	OutState.MaxHp = 100.f;
 	OutState.HeroName.Reset();

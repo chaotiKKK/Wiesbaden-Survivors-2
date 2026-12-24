@@ -1,5 +1,6 @@
 #include "WS2PlayerController.h"
 #include "WS2ProofCompat.h"
+#include "WS2RunReport.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Brushes/SlateImageBrush.h"
@@ -3606,6 +3607,53 @@ void AWS2PlayerController::RefreshHudState()
 		}
 	}
 	const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+	if (NetState && GameMode)
+	{
+		const FWS2RunState& ModeState = GameMode->GetState();
+		HudState->RunReportSummary = ModeState.RunReportSummary;
+		HudState->RunReportPath = ModeState.RunReportPath;
+		HudState->bRunReportAvailable = ModeState.bRunReportAvailable;
+	}
+	else if (NetState && HasRunOutcome())
+	{
+		// Remote guest: no server GameMode here and no new network fields; build
+		// the compact report from the values the result panel already has.
+		FWS2RunReportData ClientReport;
+		ClientReport.RunMode = HudState->RunMode;
+		ClientReport.Outcome = HudState->Outcome;
+		ClientReport.ArenaName = HudState->ArenaName;
+		ClientReport.HeroName = HudState->HeroName;
+		ClientReport.DailyDateKey = HudState->DailyDateKey;
+		ClientReport.RunSeed = HudState->RunSeed;
+		ClientReport.Wave = HudState->Wave;
+		ClientReport.WaveTarget = HudState->WaveTarget;
+		ClientReport.WavesCleared = HudState->WavesCleared;
+		ClientReport.Kills = HudState->Kills;
+		ClientReport.Level = HudState->Level;
+		ClientReport.DeathCause = HudState->DeathCauseText;
+		ClientReport.DeathTip = HudState->DeathTipText;
+		ClientReport.MaterialsEnd = HudState->Materials;
+		if (HudState->RunBestWeaponDamage > 0.0)
+		{
+			FWS2RunReportWeapon Weapon;
+			Weapon.Name = HudState->RunBestWeaponName;
+			Weapon.Damage = HudState->RunBestWeaponDamage;
+			ClientReport.Weapons.Add(Weapon);
+		}
+		ClientReport.ProfileLevelBefore = HudState->ProfileLevelBefore;
+		ClientReport.ProfileLevelAfter = HudState->ProfileLevel;
+		ClientReport.BestWaveBefore = HudState->RunBestWaveBefore;
+		ClientReport.BestWaveAfter = HudState->BestWave;
+		ClientReport.MasteryXpGain = HudState->RunSummaryXpGain;
+		ClientReport.bNewBest = HudState->bRunSummaryNewBest;
+		ClientReport.Medal = HudState->RunSummaryMedal;
+		ClientReport.bProfileApplied = HudState->bRunSummaryProfileApplied;
+		ClientReport.UnlockedArenas = HudState->RunUnlockedArenas;
+		ClientReport.bBrandmauer = HudState->bRunIsBrandmauer;
+		HudState->RunReportSummary = WS2RunReport::BuildSummary(ClientReport);
+		HudState->RunReportPath.Reset();
+		HudState->bRunReportAvailable = !HudState->RunReportSummary.IsEmpty();
+	}
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
 	HudState->bThirdPersonCamera = IsLocalController() && WS2Settings::ThirdPersonCamera();
 	if (bMobileUiProofForceWaiting && HudState->bShopOpen)
@@ -3841,6 +3889,71 @@ void AWS2PlayerController::UpdateDamageNumberCapture()
 #endif
 }
 
+void AWS2PlayerController::SaveCopyRunReport(FString& OutFeedback)
+{
+	FString ReportText;
+	FString ReportPath;
+	bool bSaved = false;
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		if (!GameMode->HasRunReport())
+		{
+			OutFeedback = TEXT("Kein Rundenbericht vorhanden.");
+			return;
+		}
+		bSaved = GameMode->SaveRunReportFile(ReportPath, ReportText);
+	}
+	else if (HudState.IsValid() && HasRunOutcome())
+	{
+		FWS2RunReportData ClientReport;
+		ClientReport.RunMode = HudState->RunMode;
+		ClientReport.Outcome = HudState->Outcome;
+		ClientReport.ArenaName = HudState->ArenaName;
+		ClientReport.HeroName = HudState->HeroName;
+		ClientReport.DailyDateKey = HudState->DailyDateKey;
+		ClientReport.RunSeed = HudState->RunSeed;
+		ClientReport.Wave = HudState->Wave;
+		ClientReport.WaveTarget = HudState->WaveTarget;
+		ClientReport.WavesCleared = HudState->WavesCleared;
+		ClientReport.Kills = HudState->Kills;
+		ClientReport.Level = HudState->Level;
+		ClientReport.DeathCause = HudState->DeathCauseText;
+		ClientReport.DeathTip = HudState->DeathTipText;
+		ClientReport.MaterialsEnd = HudState->Materials;
+		if (HudState->RunBestWeaponDamage > 0.0)
+		{
+			FWS2RunReportWeapon Weapon;
+			Weapon.Name = HudState->RunBestWeaponName;
+			Weapon.Damage = HudState->RunBestWeaponDamage;
+			ClientReport.Weapons.Add(Weapon);
+		}
+		ClientReport.ProfileLevelBefore = HudState->ProfileLevelBefore;
+		ClientReport.ProfileLevelAfter = HudState->ProfileLevel;
+		ClientReport.BestWaveBefore = HudState->RunBestWaveBefore;
+		ClientReport.BestWaveAfter = HudState->BestWave;
+		ClientReport.MasteryXpGain = HudState->RunSummaryXpGain;
+		ClientReport.bNewBest = HudState->bRunSummaryNewBest;
+		ClientReport.Medal = HudState->RunSummaryMedal;
+		ClientReport.bProfileApplied = HudState->bRunSummaryProfileApplied;
+		ClientReport.UnlockedArenas = HudState->RunUnlockedArenas;
+		ClientReport.bBrandmauer = HudState->bRunIsBrandmauer;
+		ReportText = WS2RunReport::FormatText(ClientReport);
+		const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2"));
+		IFileManager::Get().MakeDirectory(*Directory, true);
+		ReportPath = FPaths::Combine(Directory, WS2RunReport::BuildFileName(ClientReport, FDateTime::UtcNow(), HudState->RunSerial));
+		bSaved = FFileHelper::SaveStringToFile(ReportText, *ReportPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+	if (ReportText.IsEmpty())
+	{
+		OutFeedback = TEXT("Kein Rundenbericht vorhanden.");
+		return;
+	}
+	FPlatformApplicationMisc::ClipboardCopy(*ReportText);
+	OutFeedback = bSaved
+		? FString::Printf(TEXT("Bericht gespeichert und kopiert: %s"), *ReportPath)
+		: FString(TEXT("Bericht kopiert (Datei konnte nicht gespeichert werden)."));
+}
+
 void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 {
 	if (InState.IsValid())
@@ -3890,6 +4003,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
 		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
+		.OnSaveCopyRunReport_UObject(this, &AWS2PlayerController::SaveCopyRunReport)
 		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths)
 		.GatherDamageNumbers_UObject(this, &AWS2PlayerController::GatherDamageNumbers);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);

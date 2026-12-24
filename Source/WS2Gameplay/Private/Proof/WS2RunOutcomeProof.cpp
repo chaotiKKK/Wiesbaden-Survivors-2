@@ -15,6 +15,7 @@
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
 #include "WS2RunProgress.h"
+#include "WS2RunReport.h"
 #include "WS2RunState.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
@@ -441,6 +442,35 @@ void AWS2GameMode::TickRunOutcomeProof()
 				WS2Mastery::TotalMedals(Profile->ArenaMedals), WS2Mastery::TotalMedals(SavedProfile->ArenaMedals)));
 			Finish(false, TEXT("victory_medal_not_awarded_or_persisted"));
 			return;
+		}
+		{
+			const FString ReportPath = GetRunReportPath();
+			FString ReportFile;
+			const FString ExpectedModeLine = FString(TEXT("Modus: ")) + WS2RunReport::ModeLabel(RunMode);
+			const FString ExpectedOutcomeLine = FString(TEXT("Ergebnis: ")) + WS2RunReport::OutcomeLabel(State.Outcome);
+			const bool bReportOk = HasRunReport() && !ReportPath.IsEmpty()
+				&& ReportPath.StartsWith(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2")))
+				&& FFileHelper::LoadFileToString(ReportFile, *ReportPath)
+				&& ReportFile.Contains(TEXT("WS2 · RUNDENBERICHT"))
+				&& ReportFile.Contains(ExpectedModeLine)
+				&& ReportFile.Contains(ExpectedOutcomeLine)
+				&& ReportFile.Contains(TEXT("Arena: "))
+				&& ReportFile.Contains(TEXT("Held: "))
+				&& ReportFile.Contains(TEXT("Dauer: "))
+				&& ReportFile.Contains(TEXT("Kills: "))
+				&& ReportFile.Contains(TEXT("Schaden je Waffe:"))
+				&& ReportFile.Contains(TEXT("Käufe ("))
+				&& ReportFile.Contains(TEXT("Fusionen ("))
+				&& ReportFile.Contains(TEXT("Materialbilanz:"))
+				&& ReportFile.Contains(TEXT("Profilzuwachs:"))
+				&& ReportFile.Contains(TEXT("Profil-Level: "));
+			WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF REPORT mode=%s result=%s path=%s bytes=%d summary=%d"),
+				*Mode, bReportOk ? TEXT("PASS") : TEXT("FAIL"), *ReportPath, ReportFile.Len(), GetState().bRunReportAvailable ? 1 : 0));
+			if (!bReportOk)
+			{
+				Finish(false, TEXT("run_report_missing_or_incomplete"));
+				return;
+			}
 		}
 		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d arena=%s threat=%d medal=%d expectedMedal=%d savedMedal=%d medals=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d dailyBestScore=%d expectedDailyScore=%d dailyBestKills=%d"),
 			*Mode, Held, OutcomeName(State.Outcome), ExpectedWave, Profile->Runs, Profile->bArenaCleared ? 1 : 0,

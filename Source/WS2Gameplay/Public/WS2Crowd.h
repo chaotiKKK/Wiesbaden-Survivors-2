@@ -274,6 +274,8 @@ public:
 	/** Server-only totals for the wave report; bKnown is false per player without reliable credit. */
 	void GetWaveReportStats(AWS2PlayerPawn* Pawn, double& OutWeaponDamage, bool& bOutKnown, int32& OutKills) const;
 	void GetWaveWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const;
+	/** Server-only run-wide weapon damage rows, sorted by confirmed damage; survives wave resets. */
+	void GetRunWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const;
 	/** Server-only run-wide best weapon by confirmed damage; survives wave resets. */
 	bool GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& OutRow) const;
 	double GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const;

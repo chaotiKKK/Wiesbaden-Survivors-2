@@ -1789,6 +1789,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnSkipShop = InArgs._OnSkipShop;
 	OnRestartRun = InArgs._OnRestartRun;
 	OnLeaveRun = InArgs._OnLeaveRun;
+	OnSaveCopyRunReport = InArgs._OnSaveCopyRunReport;
 	ShopPurchaseButtons.SetNum(ShopSlotCount);
 	ShopReservationButtons.SetNum(ShopSlotCount);
 	ShopInventoryButtons.SetNum(FWS2ShopWeaponSlot::Count);
@@ -2946,7 +2947,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										.Text_Lambda([this] { return WavePreviewDetailText(); })
 										.Justification(ETextJustify::Center)
 										.AutoWrapText(true)
-										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 13.f, false); })
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 13.f, false); })
 										.ColorAndOpacity(ValueColor)
 									]
 								]
@@ -3359,6 +3360,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 {
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const TSharedRef<FText> DailyFeedback = MakeShared<FText>();
+	const TSharedRef<FText> ReportFeedback = MakeShared<FText>();
 	const auto OwnDailyCard = [this]() -> WS2DailyShare::FCard
 	{
 		if (!State.IsValid())
@@ -3424,6 +3426,28 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 			.AccessibleText(FText::FromString(TEXT("Zum Hauptmenü")))
 			.OnClicked_Lambda([this] { OnLeaveRun.ExecuteIfBound(); return FReply::Handled(); })
 			[ RunButtonText(TEXT("Zum Hauptmenü"), TEXT("Esc / B"), ValueColor, bMobileLayout) ];
+	};
+	const auto BuildSaveReportButton = [this, ReportFeedback]() -> TSharedRef<SWidget>
+	{
+		return SAssignNew(SaveReportButton, SWS2FocusButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.ContentPadding(FMargin(12.f, 8.f))
+			.Visibility_Lambda([this] { return HasRunResult() && State.IsValid() && State->bRunReportAvailable
+				&& OnSaveCopyRunReport.IsBound() ? EVisibility::Visible : EVisibility::Collapsed; })
+			.AccessibleText(FText::FromString(TEXT("Bericht speichern/kopieren")))
+			.OnClicked_Lambda([this, ReportFeedback]()
+			{
+				FString Feedback;
+				OnSaveCopyRunReport.ExecuteIfBound(Feedback);
+				*ReportFeedback = FText::FromString(Feedback);
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("Bericht speichern/kopieren")))
+				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f); })
+				.ColorAndOpacity(AccentColor)
+			];
 	};
 	return SNew(SBorder)
 		.Visibility_Lambda([this] { return HasRunResult() ? EVisibility::Visible : EVisibility::Collapsed; })
@@ -3748,6 +3772,51 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 										.ColorAndOpacity(ValueColor)
 									]
 								]
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
+						[
+							SNew(SBorder)
+							.Visibility_Lambda([this] { return HasRunResult() && !ResultReportSummaryText().IsEmpty()
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							.BorderImage(White)
+							.BorderBackgroundColor(FLinearColor(0.025f, 0.07f, 0.095f, 0.94f))
+							.Padding(FMargin(10.f, 8.f))
+							[
+								SNew(SBox).WidthOverride(660.f)
+								.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+								{
+									return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+										? FOptionalSize(ResultReportSummaryDisplayHeight()) : FOptionalSize(0.f);
+								})
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this] { return FText::FromString(ResultReportSummaryDisplayText()); })
+									.Justification(ETextJustify::Center)
+									.AutoWrapText(false)
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 13.f, false); })
+									.ColorAndOpacity(ValueColor)
+								]
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+							[
+								BuildSaveReportButton()
+							]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([ReportFeedback] { return *ReportFeedback; })
+								.Visibility_Lambda([ReportFeedback] { return ReportFeedback->IsEmpty()
+									? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								.AutoWrapText(true)
+								.WrapTextAt(660.f)
+								.Justification(ETextJustify::Center)
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 13.f, false); })
+								.ColorAndOpacity(RewardColor)
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
@@ -4671,6 +4740,27 @@ float SWS2Hud::ResultSummaryDisplayHeight() const
 {
 	return MeasureWrappedHudTextHeight(ResultSummaryDisplayText(),
 		WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, false));
+}
+
+FText SWS2Hud::ResultReportSummaryText() const
+{
+	if (!State.IsValid() || !HasRunResult() || !State->bRunReportAvailable || State->RunReportSummary.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(State->RunReportSummary);
+}
+
+FString SWS2Hud::ResultReportSummaryDisplayText() const
+{
+	return WrapHudTextToWidth(ResultReportSummaryText().ToString(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 13.f, false), 640.f);
+}
+
+float SWS2Hud::ResultReportSummaryDisplayHeight() const
+{
+	return MeasureWrappedHudTextHeight(ResultReportSummaryDisplayText(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 13.f, false));
 }
 
 FString SWS2Hud::ResultProgressDisplayText() const
@@ -6758,6 +6848,26 @@ FString SWS2Hud::GetResultProgressTextForTest() const
 FString SWS2Hud::GetResultSummaryTextForTest() const
 {
 	return ResultSummaryText().ToString();
+}
+
+FString SWS2Hud::GetResultReportSummaryTextForTest() const
+{
+	return ResultReportSummaryText().ToString();
+}
+
+FString SWS2Hud::GetResultReportSummaryDisplayTextForTest() const
+{
+	return ResultReportSummaryDisplayText();
+}
+
+float SWS2Hud::GetResultReportSummaryDisplayHeightForTest() const
+{
+	return ResultReportSummaryDisplayHeight();
+}
+
+FString SWS2Hud::GetResultReportActionLabelForTest() const
+{
+	return FString(TEXT("Bericht speichern/kopieren"));
 }
 
 FString SWS2Hud::GetResultProgressDisplayTextForTest() const
