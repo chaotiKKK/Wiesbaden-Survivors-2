@@ -3669,6 +3669,10 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->RunReportSummary = ModeState.RunReportSummary;
 		HudState->RunReportPath = ModeState.RunReportPath;
 		HudState->bRunReportAvailable = ModeState.bRunReportAvailable;
+		// The guided first minutes are local to this machine's profile; remote
+		// guests keep the replicated value (inactive).
+		HudState->bGuidedFirstStepsActive = ModeState.bGuidedFirstStepsActive;
+		HudState->FirstStepsMask = ModeState.FirstStepsMask;
 	}
 	else if (NetState && HasRunOutcome())
 	{
@@ -4057,6 +4061,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.OnChooseWaveContract_UObject(this, &AWS2PlayerController::ChooseWaveContract)
 		.OnToggleShopReservation_UObject(this, &AWS2PlayerController::ToggleShopReservation)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
+		.OnSkipFirstSteps_UObject(this, &AWS2PlayerController::SkipFirstSteps)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
 		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
 		.OnSaveCopyRunReport_UObject(this, &AWS2PlayerController::SaveCopyRunReport)
@@ -11328,6 +11333,15 @@ void AWS2PlayerController::ServerRerollShop_Implementation(int32 ExpectedRevisio
 		{
 			GameMode->RerollShop(ExpectedRevision, Cast<AWS2PlayerPawn>(GetPawn()));
 		}
+	}
+}
+
+void AWS2PlayerController::SkipFirstSteps()
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->SkipGuidedFirstSteps();
+		RefreshHudState();
 	}
 }
 

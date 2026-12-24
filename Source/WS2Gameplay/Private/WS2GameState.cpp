@@ -260,6 +260,8 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.RunReportSummary.Reset();
 	OutState.RunReportPath.Reset();
 	OutState.bRunReportAvailable = false;
+	OutState.bGuidedFirstStepsActive = false;
+	OutState.FirstStepsMask = 0;
 	OutState.Hp = 100.f;
 	OutState.MaxHp = 100.f;
 	OutState.HeroName.Reset();

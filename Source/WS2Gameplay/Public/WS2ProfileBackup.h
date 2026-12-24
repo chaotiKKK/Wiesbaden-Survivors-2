@@ -22,6 +22,9 @@ struct FWS2ProfileSnapshot
 	TMap<FString, int32> HeroMasteryXp;
 	TMap<FString, int32> ArenaMedals;
 	int32 SelectedThreatTier = 0;
+	int32 FirstStepsMask = 0;
+	bool bFirstStepsDone = false;
+	int32 FirstStepsVersion = 0;
 
 	static FWS2ProfileSnapshot FromSaveGame(const UWS2SaveGame& Save);
 	void ApplyTo(UWS2SaveGame& Save) const;

@@ -6,6 +6,7 @@
 #include "WS2CameraImpactTypes.h"
 #include "WS2CoopSignals.h"
 #include "WS2Data.h"
+#include "WS2FirstSteps.h"
 #include "WS2RunReport.h"
 #include "WS2RunState.h"
 #include "WS2RunModes.h"
@@ -104,6 +105,10 @@ public:
 	void RestartFinishedRun();
 	bool IsRunStarted() const { return bRunStarted; }
 	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
+	/** Fresh-profile guided first minutes: active until finished, skipped or legacy profile. */
+	bool IsGuidedFirstStepsActive() const;
+	/** Ends the guided flow for this profile permanently (never shown again). */
+	void SkipGuidedFirstSteps();
 	bool IsFullRun() const { return !bProofMode || bForceFullRun; }
 	/** Re-reads the local profile after an export/import from the options menu. */
 	void ReloadProfileFromDisk();
@@ -168,6 +173,7 @@ private:
 	friend struct FWS2CoopSignalsTestAccess;
 	friend struct FWS2ArenaAtmosphereTestAccess;
 	friend struct FWS2RunProgressTestAccess;
+	friend struct FWS2FirstStepsTestAccess;
 	friend class FWS2CoopSignalsShopTest;
 	friend class FWS2CoopSignalsCombatTest;
 	friend class FWS2BrandmauerWeaponsTest;
@@ -238,6 +244,10 @@ private:
 	bool WriteRunReportFile(FString& OutPath);
 	void LoadProfile();
 	void CommitProfile();
+	void PersistFirstStepsProfile();
+	void RefreshFirstStepsState();
+	bool TryCompleteFirstStep(WS2FirstSteps::EStep Step, const AWS2PlayerPawn* Actor);
+	void UpdateGuidedFirstSteps();
 	bool CanUseSoloCheckpoint() const;
 	void SaveSoloCheckpoint();
 	void RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save);
@@ -557,6 +567,11 @@ private:
 	/** Automation seam: CommitProfile updates the in-memory profile without touching local save slots. */
 	bool bSkipProfileStorage = false;
 #endif
+	/** Guided movement tracker: real horizontal travel of the local player pawn. */
+	TWeakObjectPtr<AWS2PlayerPawn> FirstStepsMovePawn;
+	FVector FirstStepsLastPos = FVector::ZeroVector;
+	bool bFirstStepsHasLastPos = false;
+	float FirstStepsMoved = 0.f;
 
 	void WriteSliceResult();
 	void WriteArenaResult();

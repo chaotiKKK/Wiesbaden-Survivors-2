@@ -946,6 +946,10 @@ struct FWS2RunState
 	FString RunReportSummary;
 	FString RunReportPath;
 	bool bRunReportAvailable = false;
+
+	// Guided first minutes for a fresh profile (local controller only, never replicated).
+	bool bGuidedFirstStepsActive = false;
+	int32 FirstStepsMask = 0;
 };
 
 /**

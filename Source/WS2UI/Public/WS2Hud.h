@@ -134,6 +134,7 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
 		SLATE_EVENT(FWS2ChooseWaveContract, OnChooseWaveContract)
 		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
+		SLATE_EVENT(FSimpleDelegate, OnSkipFirstSteps)
 		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
 		SLATE_EVENT(FSimpleDelegate, OnLeaveRun)
 		SLATE_EVENT(FWS2SaveRunReport, OnSaveCopyRunReport)
@@ -160,6 +161,22 @@ public:
 	bool IsOnboardingRecallVisible() const;
 	/** Opens the tip card again and keeps it open until the player hides it. */
 	void ReopenOnboardingHint();
+	/** Guided first minutes: one-sentence card outside the shop and compact strip inside. */
+	bool IsGuidedFirstStepsCardVisible() const;
+	bool IsGuidedFirstStepsShopVisible() const;
+	FText GuidedFirstStepsHeaderText() const;
+	FText GuidedFirstStepsText() const;
+	FText GuidedFirstStepsShopText() const;
+	float GuidedFirstStepsProgressValue() const;
+#if !UE_BUILD_SHIPPING
+	bool IsGuidedFirstStepsCardVisibleForTest() const { return IsGuidedFirstStepsCardVisible(); }
+	bool IsGuidedFirstStepsShopVisibleForTest() const { return IsGuidedFirstStepsShopVisible(); }
+	FString GetGuidedFirstStepsHeaderForTest() const { return GuidedFirstStepsHeaderText().ToString(); }
+	FString GetGuidedFirstStepsTextForTest() const { return GuidedFirstStepsText().ToString(); }
+	FString GetGuidedFirstStepsShopTextForTest() const { return GuidedFirstStepsShopText().ToString(); }
+	float GetGuidedFirstStepsProgressForTest() const { return GuidedFirstStepsProgressValue(); }
+	bool IsGuidedFirstStepsSkipBoundForTest() const { return OnSkipFirstSteps.IsBound(); }
+#endif
 #if !UE_BUILD_SHIPPING
 	bool IsOnboardingCardVisibleForTest() const { return IsOnboardingCardVisible(); }
 	bool IsOnboardingRecallVisibleForTest() const { return IsOnboardingRecallVisible(); }
@@ -285,6 +302,7 @@ private:
 	void RebuildSynergyHintRows();
 	void RebuildWeaponRows();
 	void AdvanceOnboardingHint(float DeltaSeconds);
+	bool IsGuidedFirstStepsVisible() const;
 	void RequestTransientPaint();
 	float OnboardingVisibleSeconds = 0.f;
 	bool bOnboardingAutoDismissed = false;
@@ -615,6 +633,7 @@ private:
 	FSimpleDelegate OnRerollShop;
 	FWS2ChooseWaveContract OnChooseWaveContract;
 	FSimpleDelegate OnSkipShop;
+	FSimpleDelegate OnSkipFirstSteps;
 	FSimpleDelegate OnRestartRun;
 	FSimpleDelegate OnLeaveRun;
 	FWS2SaveRunReport OnSaveCopyRunReport;

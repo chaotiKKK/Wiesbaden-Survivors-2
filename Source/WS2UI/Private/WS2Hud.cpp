@@ -11,6 +11,7 @@
 #include "WS2Data.h"
 #include "WS2Dart.h"
 #include "WS2EvadeFeel.h"
+#include "WS2FirstSteps.h"
 #include "WS2FlowFeel.h"
 #include "WS2StageOneFeel.h"
 #include "WS2RunModes.h"
@@ -1787,6 +1788,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnChooseWaveContract = InArgs._OnChooseWaveContract;
 	OnToggleShopReservation = InArgs._OnToggleShopReservation;
 	OnSkipShop = InArgs._OnSkipShop;
+	OnSkipFirstSteps = InArgs._OnSkipFirstSteps;
 	OnRestartRun = InArgs._OnRestartRun;
 	OnLeaveRun = InArgs._OnLeaveRun;
 	OnSaveCopyRunReport = InArgs._OnSaveCopyRunReport;
@@ -2679,6 +2681,59 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						])
 				]
 			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
+				.Visibility_Lambda([this] { return IsGuidedFirstStepsCardVisible()
+					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return GuidedFirstStepsHeaderText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 13.f, true); })
+							.ColorAndOpacity(AccentColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 4.f)
+						[
+							SNew(SBox).HeightOverride(4.f)
+							[
+								SNew(SProgressBar)
+								.FillImage(WS2InterfaceStyle::ProgressFill())
+								.Percent_Lambda([this] { return GuidedFirstStepsProgressValue(); })
+								.FillColorAndOpacity(RewardColor)
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return GuidedFirstStepsText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 13.f, false); })
+							.ColorAndOpacity(ValueColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							SNew(SWS2FocusButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
+							.ContentPadding(bMobileLayout ? FMargin(16.f, 10.f) : FMargin(10.f, 5.f))
+							.AccessibleText(FText::FromString(WS2FirstSteps::SkipLabel()))
+							.OnClicked_Lambda([this]
+							{
+								OnSkipFirstSteps.ExecuteIfBound();
+								return FReply::Handled();
+							})
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(WS2FirstSteps::SkipLabel()))
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f); })
+								.ColorAndOpacity(AccentColor)
+							]
+						])
+				]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 10.f, 0.f, 0.f)
 			[
 				SAssignNew(LayoutBossPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
@@ -2967,6 +3022,39 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									.Justification(ETextJustify::Center)
 									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 13.f, true); })
 									.ColorAndOpacity(RewardColor)
+								]
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(SHorizontalBox)
+							.Visibility_Lambda([this] { return IsGuidedFirstStepsShopVisible()
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this] { return GuidedFirstStepsShopText(); })
+								.Justification(ETextJustify::Center)
+								.AutoWrapText(true)
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 15.f, true); })
+								.ColorAndOpacity(AccentColor)
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+							[
+								SNew(SWS2FocusButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bMobileLayout ? FMargin(14.f, 8.f) : FMargin(10.f, 5.f))
+								.AccessibleText(FText::FromString(WS2FirstSteps::SkipLabel()))
+								.OnClicked_Lambda([this]
+								{
+									OnSkipFirstSteps.ExecuteIfBound();
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(WS2FirstSteps::SkipLabel()))
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 12.f); })
+									.ColorAndOpacity(AccentColor)
 								]
 							]
 						]
@@ -4575,6 +4663,43 @@ FLinearColor SWS2Hud::ArenaIntroColor() const
 			WS2InterfaceStyle::ReduceFlashEnabled())
 		: 0.f;
 	return Color;
+}
+
+FText SWS2Hud::GuidedFirstStepsHeaderText() const
+{
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2FirstSteps::BuildHeader(State->FirstStepsMask));
+}
+
+FText SWS2Hud::GuidedFirstStepsText() const
+{
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	const FString Move = bMobileLayout ? FString(TEXT("Stick / Steuerkreuz"))
+		: MovementShortcut.Get(FText::FromString(TEXT("WASD / Pfeiltasten"))).ToString();
+	return FText::FromString(WS2FirstSteps::BuildStepText(
+		WS2FirstSteps::CurrentStep(State->FirstStepsMask), bMobileLayout, Move));
+}
+
+FText SWS2Hud::GuidedFirstStepsShopText() const
+{
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	const FString Move = bMobileLayout ? FString(TEXT("Stick / Steuerkreuz"))
+		: MovementShortcut.Get(FText::FromString(TEXT("WASD / Pfeiltasten"))).ToString();
+	return FText::FromString(WS2FirstSteps::BuildShopStepText(State->FirstStepsMask, bMobileLayout, Move));
+}
+
+float SWS2Hud::GuidedFirstStepsProgressValue() const
+{
+	return State.IsValid() ? WS2FirstSteps::Progress(State->FirstStepsMask) : 0.f;
 }
 
 FText SWS2Hud::OnboardingHintText() const
@@ -6661,9 +6786,28 @@ bool SWS2Hud::IsBuildBarVisible() const
 	return State.IsValid() && State->BuildBar.HasContent() && WS2InterfaceStyle::HudProfileShowsBuildBar();
 }
 
+bool SWS2Hud::IsGuidedFirstStepsVisible() const
+{
+	return State.IsValid() && State->bGuidedFirstStepsActive
+		&& !WS2FirstSteps::IsAllCompleted(State->FirstStepsMask)
+		&& State->Outcome == EWS2RunOutcome::InProgress
+		&& !WS2InterfaceStyle::OnboardingHidden() && WS2InterfaceStyle::HudProfileShowsTips();
+}
+
+bool SWS2Hud::IsGuidedFirstStepsCardVisible() const
+{
+	return IsGuidedFirstStepsVisible() && State.IsValid() && !State->bShopOpen;
+}
+
+bool SWS2Hud::IsGuidedFirstStepsShopVisible() const
+{
+	return IsGuidedFirstStepsVisible() && State.IsValid() && State->bShopOpen && !State->bLevelUp;
+}
+
 bool SWS2Hud::IsOnboardingHintVisible() const
 {
 	return !bMobileLayout && State.IsValid() && State->Wave <= 1 && !State->bShopOpen
+		&& !State->bGuidedFirstStepsActive
 		&& !State->bWavePreviewValid && !State->bThirdPersonCamera && !HasRunResult()
 		&& !WS2InterfaceStyle::OnboardingHidden() && WS2InterfaceStyle::HudProfileShowsTips();
 }

@@ -865,6 +865,10 @@ void AWS2GameMode::StartRun()
 	}
 	bProfileCommitted = false;
 	bVictoryReportWritten = false;
+	FirstStepsMoved = 0.f;
+	bFirstStepsHasLastPos = false;
+	FirstStepsMovePawn = nullptr;
+	RefreshFirstStepsState();
 	WaveEventXpMul = 1.f;
 	WaveEventMaterialMul = 1.f;
 	State.CombatReport = FWS2WaveCombatReport();
@@ -1596,6 +1600,7 @@ void AWS2GameMode::NetVerifyTick(float RealTime)
 
 void AWS2GameMode::UpdateState(float DeltaSeconds)
 {
+	UpdateGuidedFirstSteps();
 	if (Crowd)
 	{
 		TArray<AWS2Crowd::FBossAbilityAnnouncement> Announcements;
@@ -2372,6 +2377,10 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 	SetFrameTag(bLevelUp ? TEXT("levelup-shop") : TEXT("shop-open"));
 	bShopOpen = true;
 	bLevelUpShop = bLevelUp;
+	if (!bLevelUp)
+	{
+		TryCompleteFirstStep(WS2FirstSteps::EStep::Shop, PlayerPawn);
+	}
 	ShopOffers.Reset(3);
 	ShopRevisionCounter = FMath::Max(ShopRevisionCounter, State.ShopRevision);
 	if (!bPoolLogged)
@@ -2641,6 +2650,10 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 	FPersonalShop* Personal = PersonalShops.Find(Buyer);
 	if (!Personal || Personal->bDone || ExpectedRevision != Personal->Revision) return false;
 	if (!Buyer->FuseWeaponSlots(Target, Source)) return false;
+	if (Buyer == PlayerPawn)
+	{
+		TryCompleteFirstStep(WS2FirstSteps::EStep::Fuse, Buyer);
+	}
 	Personal->Revision = ++ShopRevisionCounter;
 	for (FWS2ShopOffer& Offer : Personal->Offers)
 	{
@@ -3553,6 +3566,135 @@ void AWS2GameMode::TryShopSlap(AWS2PlayerPawn* Sender)
 	}
 }
 
+void AWS2GameMode::PersistFirstStepsProfile()
+{
+	if (!Profile)
+	{
+		return;
+	}
+#if WITH_DEV_AUTOMATION_TESTS
+	if (bSkipProfileStorage)
+	{
+		return;
+	}
+#endif
+	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
+}
+
+void AWS2GameMode::RefreshFirstStepsState()
+{
+	State.bGuidedFirstStepsActive = IsGuidedFirstStepsActive();
+	State.FirstStepsMask = Profile ? Profile->FirstStepsMask : 0;
+}
+
+bool AWS2GameMode::IsGuidedFirstStepsActive() const
+{
+	if (bProofMode || !bRunStarted || HasFinishedRun() || !Profile)
+	{
+		return false;
+	}
+	return WS2FirstSteps::IsEligible(Profile->FirstStepsMask, Profile->bFirstStepsDone,
+		Profile->Runs, Profile->BestWave, Profile->FirstStepsVersion);
+}
+
+bool AWS2GameMode::TryCompleteFirstStep(WS2FirstSteps::EStep Step, const AWS2PlayerPawn* Actor)
+{
+	if (!IsGuidedFirstStepsActive())
+	{
+		return false;
+	}
+	if (Actor && Actor != PlayerPawn)
+	{
+		return false;
+	}
+	const int32 Before = Profile->FirstStepsMask;
+	if (WS2FirstSteps::CurrentStep(Before) != Step)
+	{
+		return false;
+	}
+	const int32 After = WS2FirstSteps::Advance(Before, Step);
+	if (After == Before)
+	{
+		return false;
+	}
+	Profile->FirstStepsMask = After;
+	Profile->FirstStepsVersion = 1;
+	if (WS2FirstSteps::IsAllCompleted(After))
+	{
+		Profile->bFirstStepsDone = true;
+	}
+	PersistFirstStepsProfile();
+	RefreshFirstStepsState();
+	const FString Marker = FString::Printf(TEXT("FIRST STEPS step=%s mask=%d done=%d"),
+		WS2FirstSteps::StepKey(Step), After, Profile->bFirstStepsDone ? 1 : 0);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+	WS2PackageTrace::Write(Marker);
+	if (Step == WS2FirstSteps::EStep::Move)
+	{
+		FirstStepsMoved = 0.f;
+		bFirstStepsHasLastPos = false;
+		FirstStepsMovePawn = nullptr;
+	}
+	return true;
+}
+
+void AWS2GameMode::SkipGuidedFirstSteps()
+{
+	if (!Profile || !IsGuidedFirstStepsActive())
+	{
+		return;
+	}
+	Profile->bFirstStepsDone = true;
+	Profile->FirstStepsVersion = 1;
+	PersistFirstStepsProfile();
+	FirstStepsMoved = 0.f;
+	bFirstStepsHasLastPos = false;
+	FirstStepsMovePawn = nullptr;
+	RefreshFirstStepsState();
+	const FString Marker = FString::Printf(TEXT("FIRST STEPS skipped mask=%d"), Profile->FirstStepsMask);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+	WS2PackageTrace::Write(Marker);
+}
+
+void AWS2GameMode::UpdateGuidedFirstSteps()
+{
+	if (!IsGuidedFirstStepsActive())
+	{
+		FirstStepsMoved = 0.f;
+		bFirstStepsHasLastPos = false;
+		FirstStepsMovePawn = nullptr;
+		RefreshFirstStepsState();
+		return;
+	}
+	if (WS2FirstSteps::CurrentStep(Profile->FirstStepsMask) != WS2FirstSteps::EStep::Move
+		|| !IsValid(PlayerPawn) || PlayerPawn->bDown || bShopOpen)
+	{
+		bFirstStepsHasLastPos = false;
+		RefreshFirstStepsState();
+		return;
+	}
+	if (bFirstStepsHasLastPos && FirstStepsMovePawn.Get() == PlayerPawn)
+	{
+		const FVector Pos = PlayerPawn->GetActorLocation();
+		const FVector Delta = Pos - FirstStepsLastPos;
+		FirstStepsMoved += FVector2D(Delta.X, Delta.Y).Size();
+		FirstStepsLastPos = Pos;
+		if (FirstStepsMoved >= WS2FirstSteps::MoveDistanceThreshold)
+		{
+			FirstStepsMoved = 0.f;
+			bFirstStepsHasLastPos = false;
+			TryCompleteFirstStep(WS2FirstSteps::EStep::Move, PlayerPawn);
+		}
+	}
+	else
+	{
+		FirstStepsMovePawn = PlayerPawn;
+		FirstStepsLastPos = PlayerPawn->GetActorLocation();
+		bFirstStepsHasLastPos = true;
+	}
+	RefreshFirstStepsState();
+}
+
 void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount, TOptional<FVector> WorldOrigin)
 {
 	if (Amount <= 0 || HasFinishedRun())
@@ -3578,6 +3720,10 @@ void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount, TOp
 	}
 	AWS2PlayerController* Controller = Collector ? Collector->GetController<AWS2PlayerController>() : nullptr;
 	const int32 CollectorTotal = Controller ? Controller->RecordMaterialPickup(Amount, WorldOrigin) : 0;
+	if (Collector && Collector == PlayerPawn)
+	{
+		TryCompleteFirstStep(WS2FirstSteps::EStep::Collect, Collector);
+	}
 	NotifyNetVerifyPickup(Collector, Amount, CollectorTotal);
 }
 
@@ -3702,6 +3848,11 @@ void AWS2GameMode::LoadProfile()
 	{
 		// Old saves only kept wave and kills of the daily best; derive the score once.
 		Profile->DailyBestScore = WS2RunModes::DailyScore(Profile->DailyBestWave, Profile->DailyBestKills);
+	}
+	if (Profile)
+	{
+		// Profiles from before the guided first minutes count as experienced.
+		WS2FirstSteps::NormalizeLegacy(Profile->FirstStepsVersion, Profile->Runs, Profile->BestWave, Profile->bFirstStepsDone);
 	}
 	UE_LOG(LogWS2, Display, TEXT("PROFILE loaded: bestWave=%d bestKills=%d runs=%d totalKills=%d endlessBestWave=%d dailyDate=%s dailyBestWave=%d dailyBestScore=%d dailyBestKills=%d"),
 		Profile ? Profile->BestWave : 0, Profile ? Profile->BestKills : 0,

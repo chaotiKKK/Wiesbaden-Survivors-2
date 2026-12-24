@@ -333,6 +333,7 @@ private:
 	friend struct FWS2CoopSignalsTestAccess;
 	friend struct FWS2ArenaAtmosphereTestAccess;
 	friend struct FWS2RunProgressTestAccess;
+	friend struct FWS2FirstStepsTestAccess;
 	friend struct FWS2FlowFeelTestAccess;
 	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2BrandmauerClientPresentationTest;

@@ -62,6 +62,16 @@ public:
 	/** Last threat tier picked in the options; unlocks come from arena medals. */
 	UPROPERTY()
 	int32 SelectedThreatTier = 0;
+
+	/** Guided first minutes: completed step mask, finished/skipped flag and data version. */
+	UPROPERTY()
+	int32 FirstStepsMask = 0;
+
+	UPROPERTY()
+	bool bFirstStepsDone = false;
+
+	UPROPERTY()
+	int32 FirstStepsVersion = 0;
 };
 
 USTRUCT()

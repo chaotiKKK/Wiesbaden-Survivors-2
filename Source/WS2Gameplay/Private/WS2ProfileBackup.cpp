@@ -100,6 +100,9 @@ FWS2ProfileSnapshot FWS2ProfileSnapshot::FromSaveGame(const UWS2SaveGame& Save)
 	Snapshot.HeroMasteryXp = Save.HeroMasteryXp;
 	Snapshot.ArenaMedals = Save.ArenaMedals;
 	Snapshot.SelectedThreatTier = Save.SelectedThreatTier;
+	Snapshot.FirstStepsMask = Save.FirstStepsMask;
+	Snapshot.bFirstStepsDone = Save.bFirstStepsDone;
+	Snapshot.FirstStepsVersion = Save.FirstStepsVersion;
 	return Snapshot;
 }
 
@@ -121,6 +124,9 @@ void FWS2ProfileSnapshot::ApplyTo(UWS2SaveGame& Save) const
 	Save.HeroMasteryXp = HeroMasteryXp;
 	Save.ArenaMedals = ArenaMedals;
 	Save.SelectedThreatTier = SelectedThreatTier;
+	Save.FirstStepsMask = FirstStepsMask;
+	Save.bFirstStepsDone = bFirstStepsDone;
+	Save.FirstStepsVersion = FirstStepsVersion;
 }
 
 const TCHAR* WS2ProfileBackup::FormatTag()
@@ -146,6 +152,9 @@ FString WS2ProfileBackup::Serialize(const FWS2ProfileSnapshot& Snapshot)
 	Text += FString::Printf(TEXT("heroMastery=%s\n"), *JoinIntMap(Snapshot.HeroMasteryXp));
 	Text += FString::Printf(TEXT("arenaMedals=%s\n"), *JoinIntMap(Snapshot.ArenaMedals));
 	Text += FString::Printf(TEXT("threatTier=%d\n"), Snapshot.SelectedThreatTier);
+	Text += FString::Printf(TEXT("firstStepsMask=%d\n"), Snapshot.FirstStepsMask);
+	Text += FString::Printf(TEXT("firstStepsDone=%d\n"), Snapshot.bFirstStepsDone ? 1 : 0);
+	Text += FString::Printf(TEXT("firstStepsVersion=%d\n"), Snapshot.FirstStepsVersion);
 	return Text;
 }
 
@@ -184,6 +193,9 @@ bool WS2ProfileBackup::Parse(const FString& Text, FWS2ProfileSnapshot& OutSnapsh
 	if (const FString* Mastery = Values.Find(TEXT("heroMastery"))) Snapshot.HeroMasteryXp = ParseIntMap(*Mastery);
 	if (const FString* Medals = Values.Find(TEXT("arenaMedals"))) Snapshot.ArenaMedals = ParseIntMap(*Medals);
 	ReadInt(Values, TEXT("threatTier"), Snapshot.SelectedThreatTier);
+	ReadInt(Values, TEXT("firstStepsMask"), Snapshot.FirstStepsMask);
+	if (const FString* Value = Values.Find(TEXT("firstStepsDone"))) Snapshot.bFirstStepsDone = FCString::Atoi(**Value) != 0;
+	ReadInt(Values, TEXT("firstStepsVersion"), Snapshot.FirstStepsVersion);
 	// Guard against a damaged export silently lowering a stored best.
 	Snapshot.BestWave = FMath::Max(0, Snapshot.BestWave);
 	Snapshot.BestKills = FMath::Max(0, Snapshot.BestKills);
@@ -200,6 +212,8 @@ bool WS2ProfileBackup::Parse(const FString& Text, FWS2ProfileSnapshot& OutSnapsh
 		Snapshot.DailyBestScore = WS2RunModes::DailyScore(Snapshot.DailyBestWave, Snapshot.DailyBestKills);
 	}
 	Snapshot.SelectedThreatTier = FMath::Clamp(Snapshot.SelectedThreatTier, 0, 3);
+	Snapshot.FirstStepsMask = FMath::Clamp(Snapshot.FirstStepsMask, 0, (1 << 4) - 1);
+	Snapshot.FirstStepsVersion = FMath::Max(0, Snapshot.FirstStepsVersion);
 	OutSnapshot = MoveTemp(Snapshot);
 	return true;
 }

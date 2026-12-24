@@ -109,6 +109,7 @@ public:
 	void ChooseWaveContract(int32 Contract);
 	void ToggleShopReservation(int32 Index);
 	void SkipShop();
+	void SkipFirstSteps();
 	void RequestShopSlap();
 
 	UFUNCTION(Server, Unreliable)
