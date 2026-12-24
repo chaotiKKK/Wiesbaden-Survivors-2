@@ -2161,6 +2161,29 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.ColorAndOpacity_Lambda([this] { return SecondaryUpgradeBadgeColor(); })
 							.AutoWrapText(true)
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(SBox)
+							.Visibility_Lambda([this] { return IsOnboardingRecallVisible()
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							[
+								SNew(SWS2FocusButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(FMargin(9.f, 4.f))
+								.AccessibleText(FText::FromString(TEXT("Tipp anzeigen")))
+								.OnClicked_Lambda([this]
+								{
+									ReopenOnboardingHint();
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("Tipp anzeigen")))
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(10.f); })
+									.ColorAndOpacity(AccentColor)
+								]
+							]
+						]
 					)
 			];
 	// The touch HUD keeps the top-left card above the twin-stick D-pad row.
@@ -2619,8 +2642,9 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
 				// Touch players get the essential controls without a dismissible card
-				// covering the middle of wave 1; desktop keeps the option-controlled tip.
-				.Visibility_Lambda([this] { return IsOnboardingHintVisible()
+				// covering the middle of wave 1; desktop keeps the option-controlled tip,
+				// and the card folds away after the first seconds of active play.
+				.Visibility_Lambda([this] { return IsOnboardingCardVisible()
 					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)
@@ -4486,8 +4510,7 @@ FLinearColor SWS2Hud::ArenaIntroColor() const
 
 FText SWS2Hud::OnboardingHintText() const
 {
-	if (!State.IsValid() || State->Wave > 1 || State->bShopOpen || HasRunResult()
-		|| WS2InterfaceStyle::OnboardingHidden())
+	if (!IsOnboardingCardVisible())
 	{
 		return FText::GetEmpty();
 	}
@@ -6555,6 +6578,42 @@ bool SWS2Hud::IsOnboardingHintVisible() const
 		&& !WS2InterfaceStyle::OnboardingHidden() && WS2InterfaceStyle::HudProfileShowsTips();
 }
 
+bool SWS2Hud::IsOnboardingCardVisible() const
+{
+	return IsOnboardingHintVisible() && !bOnboardingAutoDismissed;
+}
+
+bool SWS2Hud::IsOnboardingRecallVisible() const
+{
+	return IsOnboardingHintVisible() && bOnboardingAutoDismissed;
+}
+
+void SWS2Hud::ReopenOnboardingHint()
+{
+	OnboardingVisibleSeconds = 0.f;
+	bOnboardingAutoDismissed = false;
+	bOnboardingUserReopened = true;
+	Invalidate(EInvalidateWidgetReason::Visibility);
+}
+
+void SWS2Hud::AdvanceOnboardingHint(float DeltaSeconds)
+{
+	if (bOnboardingAutoDismissed || bOnboardingUserReopened || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	if (!IsOnboardingHintVisible() || !State.IsValid() || !State->bWaveActive)
+	{
+		return;
+	}
+	OnboardingVisibleSeconds += DeltaSeconds;
+	if (OnboardingVisibleSeconds >= WS2HudStyle::OnboardingAutoHideSeconds)
+	{
+		bOnboardingAutoDismissed = true;
+		Invalidate(EInvalidateWidgetReason::Visibility);
+	}
+}
+
 bool SWS2Hud::IsWavePreviewVisible() const
 {
 	return State.IsValid() && State->bWavePreviewValid && !State->bShopOpen && !HasRunResult()
@@ -6764,6 +6823,7 @@ void SWS2Hud::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime
 	}
 	RebuildSynergyHintRows();
 	RebuildWeaponRows();
+	AdvanceOnboardingHint(InDeltaTime);
 }
 
 void SWS2Hud::RebuildSynergyHintRows()

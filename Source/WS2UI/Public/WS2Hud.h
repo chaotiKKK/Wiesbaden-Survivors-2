@@ -77,6 +77,8 @@ namespace WS2HudStyle
 	WS2UI_API float SecondaryWeaponCharge(float CooldownLeft, float CooldownLength, bool bReady);
 	/** First-run hints: movement, shop, safe zone and secondary weapon. */
 	WS2UI_API FString OnboardingHint(bool bMobile, const FString& MovementShortcut, const FString& SecondaryWeaponName);
+	/** Seconds the first-run card stays open in active play before it folds away. */
+	inline constexpr float OnboardingAutoHideSeconds = 8.f;
 	/** Short reminder shown in the first shop. */
 	WS2UI_API FString FirstShopHint();
 	/** Goal and progress line on the result panel. */
@@ -150,7 +152,16 @@ public:
 	bool IsBuildBarVisible() const;
 	bool IsOnboardingHintVisible() const;
 	bool IsWavePreviewVisible() const;
+	/** True while the tip card itself is on screen (tips allowed and not auto-folded). */
+	bool IsOnboardingCardVisible() const;
+	/** True after the auto-fold when the tip can be opened again from the left card. */
+	bool IsOnboardingRecallVisible() const;
+	/** Opens the tip card again and keeps it open until the player hides it. */
+	void ReopenOnboardingHint();
 #if !UE_BUILD_SHIPPING
+	bool IsOnboardingCardVisibleForTest() const { return IsOnboardingCardVisible(); }
+	bool IsOnboardingRecallVisibleForTest() const { return IsOnboardingRecallVisible(); }
+	void AdvanceOnboardingForTest(float DeltaSeconds) { AdvanceOnboardingHint(DeltaSeconds); }
 	/** Dev-only handles for the real-pointer shop click test and preview bounds. */
 	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
 	TSharedPtr<SButton> GetShopReservationButton(int32 Index) const { return ShopReservationButtons.IsValidIndex(Index) ? ShopReservationButtons[Index] : nullptr; }
@@ -267,7 +278,11 @@ private:
 	void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	void RebuildSynergyHintRows();
 	void RebuildWeaponRows();
+	void AdvanceOnboardingHint(float DeltaSeconds);
 	void RequestTransientPaint();
+	float OnboardingVisibleSeconds = 0.f;
+	bool bOnboardingAutoDismissed = false;
+	bool bOnboardingUserReopened = false;
 	double ShopSlapFlashAt = -1.0;
 	FLinearColor HurtTint = FLinearColor(0.86f, 0.06f, 0.05f);
 	float HurtSeverity = 0.f;

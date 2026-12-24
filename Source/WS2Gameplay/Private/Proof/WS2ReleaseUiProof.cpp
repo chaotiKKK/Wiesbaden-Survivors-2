@@ -3327,6 +3327,178 @@ void AWS2PlayerController::TickReleaseProof()
 		}
 	}
 
+	if (Mode == TEXT("onboardingauto"))
+	{
+		// Live proof: the full-profile tip folds away by itself after the active-play
+		// deadline, stays reachable through "Tipp anzeigen" and hides again on click.
+		struct FOnboardingAutoProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			double FirstSeen = 0.0;
+			int32 Fails = 0;
+			FString HintText;
+		};
+		static FOnboardingAutoProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING AUTO PROOF QUIT fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (!IsLocalController() || !HudState.IsValid() || !HudWidget.IsValid() || HudState->bShopOpen || HasRunOutcome())
+		{
+			return;
+		}
+		const TSharedPtr<SWidget> Root = HudWidget;
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			if (Proof.FirstSeen == 0.0)
+			{
+				Proof.FirstSeen = Now;
+			}
+			const TSharedPtr<STextBlock> Hint = FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE"));
+			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
+			if (!Hint.IsValid() || !Close.IsValid())
+			{
+				if (Now - Proof.FirstSeen > 6.0)
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(TEXT("ONBOARDING AUTO PROOF FAIL reason=card_missing"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
+				return;
+			}
+			Proof.HintText = Hint->GetText().ToString();
+			LogReleaseTextBlock(TEXT("onboarding_auto_hint"), Hint);
+			RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_auto_before.png")), TEXT("onboarding_auto_before"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 1;
+			return;
+		}
+		case 1:
+		{
+			if (Now < Proof.At || (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0))
+			{
+				return;
+			}
+			const bool bHintGone = !FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE")).IsValid()
+				&& !FindReleaseButton(Root, TEXT("Tipp ausblenden")).IsValid();
+			const TSharedPtr<SButton> Recall = FindReleaseButton(Root, TEXT("Tipp anzeigen"));
+			if (bHintGone && Recall.IsValid())
+			{
+				LogReleaseButton(TEXT("onboarding_auto_recall"), Recall);
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING AUTO PROOF FOLDED result=PASS fails=%d hint=1 recall=1"), Proof.Fails));
+				RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_auto_folded.png")), TEXT("onboarding_auto_folded"));
+				Proof.At = Now + 0.8;
+				Proof.Stage = 2;
+				return;
+			}
+			if (Now - Proof.FirstSeen > 24.0)
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING AUTO PROOF FAIL reason=no_auto_fold hintGone=%d recall=%d"),
+					bHintGone ? 1 : 0, Recall.IsValid() ? 1 : 0));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+			}
+			return;
+		}
+		case 2:
+		{
+			if (Now < Proof.At || (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0))
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Recall = FindReleaseButton(Root, TEXT("Tipp anzeigen"));
+			if (!Recall.IsValid() || !ClickReleaseButton(Recall, TEXT("onboarding_recall")))
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(TEXT("ONBOARDING AUTO PROOF FAIL reason=recall_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 3;
+			return;
+		}
+		case 3:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<STextBlock> Hint = FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE"));
+			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
+			const TSharedPtr<SButton> Recall = FindReleaseButton(Root, TEXT("Tipp anzeigen"));
+			const bool bPass = Hint.IsValid() && Close.IsValid() && !Recall.IsValid();
+			if (!bPass)
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING AUTO PROOF FAIL reason=recall_did_not_open hint=%d close=%d recall=%d"),
+					Hint.IsValid() ? 1 : 0, Close.IsValid() ? 1 : 0, Recall.IsValid() ? 1 : 0));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			LogReleaseTextBlock(TEXT("onboarding_auto_reopened_hint"), Hint);
+			RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_auto_reopened.png")), TEXT("onboarding_auto_reopened"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 4;
+			return;
+		}
+		case 4:
+		{
+			if (Now < Proof.At || (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0))
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
+			if (!Close.IsValid() || !ClickReleaseButton(Close, TEXT("onboarding_auto_close")))
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(TEXT("ONBOARDING AUTO PROOF FAIL reason=close_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 5;
+			return;
+		}
+		case 5:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const bool bTipsHidden = WS2InterfaceStyle::OnboardingHidden();
+			const bool bHintGone = !FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE")).IsValid();
+			const bool bCloseGone = !FindReleaseButton(Root, TEXT("Tipp ausblenden")).IsValid();
+			const bool bRecallGone = !FindReleaseButton(Root, TEXT("Tipp anzeigen")).IsValid();
+			const bool bPass = bTipsHidden && bHintGone && bCloseGone && bRecallGone;
+			if (!bPass) { ++Proof.Fails; }
+			ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING AUTO PROOF DONE result=%s fails=%d hidden=%d hintGone=%d closeGone=%d recallGone=%d text=\"%s\""),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, bTipsHidden ? 1 : 0,
+				bHintGone ? 1 : 0, bCloseGone ? 1 : 0, bRecallGone ? 1 : 0, *Proof.HintText.ReplaceCharWithEscapedChar()));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+			return;
+		}
+		default:
+			return;
+		}
+	}
+
 	if (Mode == TEXT("spawn"))
 	{
 		struct FSpawnProof

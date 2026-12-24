@@ -34,7 +34,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2EvadeProof, Log, All);
 namespace
 {
 	enum class ECase : uint8 { Open, WallClip, Blocked, Cooldown, RunnerHold, RunnerEscape };
-	enum class EStage : uint8 { Setup, Traverse, RepeatPress, Recharge, Rearmed, RunnerCue, RunnerImpact };
+	enum class EEvadeStage : uint8 { Setup, Traverse, RepeatPress, Recharge, Rearmed, RunnerCue, RunnerImpact };
 
 	constexpr ECase EvadeProofCases[] = {ECase::Open, ECase::WallClip, ECase::Blocked,
 		ECase::Cooldown, ECase::RunnerHold, ECase::RunnerEscape};
@@ -61,7 +61,7 @@ namespace
 	struct FProgress
 	{
 		TWeakObjectPtr<AWS2PlayerPawn> Owner;
-		EStage Stage = EStage::Setup;
+		EEvadeStage Stage = EEvadeStage::Setup;
 		int32 CaseIndex = 0;
 		int32 WallIndex = INDEX_NONE;
 		AWS2Arena::FBlock Wall;
@@ -678,7 +678,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		Proof.RestingDodgeTop = Proof.RestingAdrenalineTop = Proof.RestingLevelTop = Proof.RestingWeaponTop = INDEX_NONE;
 		AdrenalineUntil = 0.f;
 		Proof.ReadyAt = Now + 0.08f;
-		Proof.Stage = EStage::Setup;
+		Proof.Stage = EEvadeStage::Setup;
 		Proof.bCaseShotPending = false;
 		Proof.bCaseShotTaken = false;
 		Proof.bCaseShotPass = false;
@@ -827,7 +827,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		}
 	}
 
-	if (Proof.Stage == EStage::Setup)
+	if (Proof.Stage == EEvadeStage::Setup)
 	{
 		if (Now < Proof.ReadyAt || bActive || Cooldown > KINDA_SMALL_NUMBER)
 		{
@@ -880,7 +880,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 				Finish(false, TEXT("runner_spawn_failed"));
 				return;
 			}
-			Proof.Stage = EStage::RunnerCue;
+			Proof.Stage = EEvadeStage::RunnerCue;
 			return;
 		}
 		if (IsEvadeHudCapture() && !Proof.bWarmupDashDone)
@@ -905,7 +905,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			return;
 		}
 		Press(Proof.First);
-		Proof.Stage = EStage::Traverse;
+		Proof.Stage = EEvadeStage::Traverse;
 		return;
 	}
 
@@ -916,7 +916,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		return;
 	}
 
-	if (Proof.Stage == EStage::RunnerCue)
+	if (Proof.Stage == EEvadeStage::RunnerCue)
 	{
 		for (const FWS2MeleeCue& Cue : Crowd->GetMeleeCues())
 		{
@@ -939,13 +939,13 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			{
 				Press(Proof.First);
 			}
-			Proof.Stage = EStage::RunnerImpact;
+			Proof.Stage = EEvadeStage::RunnerImpact;
 			break;
 		}
 		return;
 	}
 
-	if (Proof.Stage == EStage::RunnerImpact)
+	if (Proof.Stage == EEvadeStage::RunnerImpact)
 	{
 		ObserveTravel(Proof.First, At, Proof.Side, bActive, Cooldown, Now);
 		if (Now >= Proof.Cue.ResolveAt + 0.10f)
@@ -961,7 +961,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		return;
 	}
 
-	if (Proof.Stage == EStage::RepeatPress)
+	if (Proof.Stage == EEvadeStage::RepeatPress)
 	{
 		const bool bReady = !bActive && Cooldown > 1.f && Cooldown < Proof.RepeatCooldown
 			&& (At - Proof.RepeatAt).Size() <= 430.0 * (1.0 + SpeedPct / 100.0) * Dt + 0.5;
@@ -970,22 +970,22 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			Finish(false, TEXT("repeat_bypassed_cooldown"));
 			return;
 		}
-		Proof.Stage = EStage::Recharge;
+		Proof.Stage = EEvadeStage::Recharge;
 		return;
 	}
 
-	if (Proof.Stage == EStage::Recharge)
+	if (Proof.Stage == EEvadeStage::Recharge)
 	{
 		if (Cooldown <= KINDA_SMALL_NUMBER)
 		{
 			Proof.Rearmed.Start = At;
 			Press(Proof.Rearmed);
-			Proof.Stage = EStage::Rearmed;
+			Proof.Stage = EEvadeStage::Rearmed;
 		}
 		return;
 	}
 
-	const bool bRearmed = Proof.Stage == EStage::Rearmed;
+	const bool bRearmed = Proof.Stage == EEvadeStage::Rearmed;
 	FTravel& Travel = bRearmed ? Proof.Rearmed : Proof.First;
 	ObserveTravel(Travel, At, Proof.Side, bActive, Cooldown, Now);
 	const double ExpectedDistance = Case == ECase::WallClip ? ClipDistance
@@ -1337,7 +1337,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		Proof.RepeatAt = At;
 		Proof.RepeatCooldown = Cooldown;
 		PressEvadeAlongLane();
-		Proof.Stage = EStage::RepeatPress;
+		Proof.Stage = EEvadeStage::RepeatPress;
 		return;
 	}
 	if (IsEvadeHudCapture() && Case == ECase::Open && !Proof.bRestingLayoutVerified)

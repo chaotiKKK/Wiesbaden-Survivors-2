@@ -2,6 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "WS2Hud.h"
 #include "WS2ArenaProgression.h"
+#include "WS2InterfaceStyle.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OnboardingHintsTest, "WS2.UI.Onboarding.Hints",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -24,6 +25,65 @@ bool FWS2OnboardingHintsTest::RunTest(const FString& Parameters)
 	const FString FirstShop = FirstShopHint();
 	TestTrue(TEXT("first shop hint names the secondary weapon"),
 		FirstShop.Contains(TEXT("ERSTER LADEN")) && FirstShop.Contains(TEXT("Zweitwaffe")) && FirstShop.Contains(TEXT("Fertig")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OnboardingAutoDismissTest, "WS2.UI.Onboarding.AutoDismiss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OnboardingAutoDismissTest::RunTest(const FString& Parameters)
+{
+	using E = WS2InterfaceStyle::EWS2HudProfile;
+	const E OriginalProfile = WS2InterfaceStyle::HudProfile();
+	const bool bOriginalOnboardingHidden = WS2InterfaceStyle::OnboardingHidden();
+	struct FGuard
+	{
+		E Profile;
+		bool bOnboardingHidden;
+		~FGuard()
+		{
+			WS2InterfaceStyle::SetHudProfile(Profile);
+			WS2InterfaceStyle::SetOnboardingHidden(bOnboardingHidden);
+		}
+	} Guard{OriginalProfile, bOriginalOnboardingHidden};
+	WS2InterfaceStyle::SetHudProfile(E::Full);
+	WS2InterfaceStyle::SetOnboardingHidden(false);
+
+	TSharedPtr<FWS2RunState> Model = MakeShared<FWS2RunState>();
+	Model->Wave = 1;
+	Model->bWaveActive = true;
+	Model->bWavePreviewValid = false;
+	TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(false);
+
+	TestTrue(TEXT("full profile opens the onboarding card"), Hud->IsOnboardingCardVisibleForTest());
+	TestFalse(TEXT("recall button stays hidden while the card is open"), Hud->IsOnboardingRecallVisibleForTest());
+	Model->bWaveActive = false;
+	Hud->AdvanceOnboardingForTest(30.f);
+	TestTrue(TEXT("the card does not count down outside active play"), Hud->IsOnboardingCardVisibleForTest());
+	Model->bWaveActive = true;
+	Hud->AdvanceOnboardingForTest(WS2HudStyle::OnboardingAutoHideSeconds - 0.5f);
+	TestTrue(TEXT("the card stays readable until the deadline"), Hud->IsOnboardingCardVisibleForTest());
+	Hud->AdvanceOnboardingForTest(1.f);
+	TestFalse(TEXT("the card folds away after the active-play deadline"), Hud->IsOnboardingCardVisibleForTest());
+	TestTrue(TEXT("the profile still allows the tip"), Hud->IsOnboardingHintVisible());
+	TestTrue(TEXT("the left card offers to show the tip again"), Hud->IsOnboardingRecallVisibleForTest());
+
+	Hud->ReopenOnboardingHint();
+	TestTrue(TEXT("the recalled card is visible again"), Hud->IsOnboardingCardVisibleForTest());
+	TestFalse(TEXT("the recall button hides while the card is open"), Hud->IsOnboardingRecallVisibleForTest());
+	Hud->AdvanceOnboardingForTest(60.f);
+	TestTrue(TEXT("an explicitly recalled card stays open until hidden"), Hud->IsOnboardingCardVisibleForTest());
+
+	WS2InterfaceStyle::SetHudProfile(E::Compact);
+	TestFalse(TEXT("compact shows neither card nor recall button"),
+		Hud->IsOnboardingCardVisibleForTest() || Hud->IsOnboardingRecallVisibleForTest());
+	WS2InterfaceStyle::SetHudProfile(E::Minimal);
+	TestFalse(TEXT("minimal shows neither card nor recall button"),
+		Hud->IsOnboardingCardVisibleForTest() || Hud->IsOnboardingRecallVisibleForTest());
+	WS2InterfaceStyle::SetHudProfile(E::Full);
+	WS2InterfaceStyle::SetOnboardingHidden(true);
+	TestFalse(TEXT("the saved hide option suppresses card and recall button"),
+		Hud->IsOnboardingCardVisibleForTest() || Hud->IsOnboardingRecallVisibleForTest());
 	return true;
 }
 

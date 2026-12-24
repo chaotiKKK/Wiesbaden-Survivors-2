@@ -899,7 +899,7 @@ private:
 	bool GetBossVisualBox(int32 BossDefIndex, FTransform& OutTransform, FBox& OutLocalBounds) const;
 	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
 	/** Draws the role-specific floor sign under a special enemy. */
-	void DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex);
+	void DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex, bool bElite);
 	void DrawEliteAura(const FVector2D& World, float Radius);
 	void DrawBreschePressure(const FVector2D& World, float Radius, uint8 StatusFlags, float Fraction, float Pulse);
 	void DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life);

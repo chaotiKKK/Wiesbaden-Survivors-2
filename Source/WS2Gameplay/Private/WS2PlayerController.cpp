@@ -571,6 +571,13 @@ namespace
 			FVector2D LabelAnchor = FVector2D::ZeroVector;
 		};
 
+		struct FPlacedEdgeArrow
+		{
+			FVector2D Tip = FVector2D::ZeroVector;
+			FBox2D LabelBox = FBox2D(ForceInit);
+			bool bHasLabel = false;
+		};
+
 		// Fallback band below the top HUD stack (wave card, boss ability bar and
 		// boss warning card). Live play uses the measured HUD stack height; this
 		// value only bridges frames before the HUD has laid out.
@@ -598,8 +605,16 @@ namespace
 			}
 			const FVector2D Center = (View.Min + View.Max) * 0.5;
 			const FVector2D Half = (View.Max - View.Min) * 0.5;
-			const double Inset = FMath::Min(42.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.5);
-			const FVector2D SafeHalf(FMath::Max(1.0, Half.X - Inset), FMath::Max(1.0, Half.Y - Inset));
+			const double SideInset = FMath::Min(42.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.5);
+			// The bottom edge carries the status row and control hint; keep the
+			// arrowheads and their labels above that strip instead of on top of it.
+			const double BottomInset = FMath::Min(112.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.75);
+			const FVector2D SafeMin(View.Min.X + SideInset, View.Min.Y + SideInset);
+			const FVector2D SafeMax(View.Max.X - SideInset, View.Max.Y - BottomInset);
+			if (SafeMin.X >= SafeMax.X || SafeMin.Y >= SafeMax.Y)
+			{
+				return false;
+			}
 			FVector2D Dir = (Target - Center).GetSafeNormal();
 			if (Dir.IsNearlyZero())
 			{
@@ -608,13 +623,15 @@ namespace
 			double Scale = TNumericLimits<double>::Max();
 			if (FMath::Abs(Dir.X) > UE_SMALL_NUMBER)
 			{
-				Scale = FMath::Min(Scale, SafeHalf.X / FMath::Abs(Dir.X));
+				const double BoundX = Dir.X > 0.0 ? SafeMax.X : SafeMin.X;
+				Scale = FMath::Min(Scale, (BoundX - Center.X) / Dir.X);
 			}
 			if (FMath::Abs(Dir.Y) > UE_SMALL_NUMBER)
 			{
-				Scale = FMath::Min(Scale, SafeHalf.Y / FMath::Abs(Dir.Y));
+				const double BoundY = Dir.Y > 0.0 ? SafeMax.Y : SafeMin.Y;
+				Scale = FMath::Min(Scale, (BoundY - Center.Y) / Dir.Y);
 			}
-			if (Scale == TNumericLimits<double>::Max())
+			if (Scale == TNumericLimits<double>::Max() || Scale <= 0.0)
 			{
 				return false;
 			}
@@ -625,6 +642,147 @@ namespace
 			Out.Right = Base - Side * (9.0 * Unit);
 			Out.LabelAnchor = Center + Dir * FMath::Max(0.0, Scale - (34.0 * Unit));
 			return true;
+		}
+
+		/** Estimated label box used to keep edge-arrow labels apart before Slate paints them. */
+		FBox2D EdgeArrowLabelBox(const FEdgeArrow& Arrow, const FString& Label, double Unit)
+		{
+			if (Label.IsEmpty())
+			{
+				return FBox2D(ForceInit);
+			}
+			// Bold HUD caps run wider than a plain glyph grid; overestimate so the
+			// painted labels keep a visible gap instead of touching on the edge.
+			const double Height = 30.0 * Unit;
+			const double Width = FMath::Max(26.0 * Unit, Label.Len() * 18.5 * Unit + 12.0 * Unit);
+			const FVector2D Anchor = Arrow.LabelAnchor;
+			return FBox2D(FVector2D(Anchor.X - Width * 0.5, Anchor.Y - Height), FVector2D(Anchor.X + Width * 0.5, Anchor.Y));
+		}
+
+		/** Moves an already placed edge arrow along its edge without changing its direction. */
+		bool ShiftEdgeArrowOnEdge(const FEdgeArrow& Base, const FBox2D& View, double Unit, double Along, FEdgeArrow& Out)
+		{
+			const FVector2D Half = (View.Max - View.Min) * 0.5;
+			const double SideInset = FMath::Min(42.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.5);
+			const double BottomInset = FMath::Min(112.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.75);
+			const double Epsilon = 1.5;
+			int32 Edge = INDEX_NONE;
+			if (FMath::Abs(Base.Tip.Y - (View.Max.Y - BottomInset)) <= Epsilon) Edge = 1;
+			else if (FMath::Abs(Base.Tip.Y - (View.Min.Y + SideInset)) <= Epsilon) Edge = 0;
+			else if (FMath::Abs(Base.Tip.X - (View.Max.X - SideInset)) <= Epsilon) Edge = 3;
+			else if (FMath::Abs(Base.Tip.X - (View.Min.X + SideInset)) <= Epsilon) Edge = 2;
+			if (Edge == INDEX_NONE)
+			{
+				return false;
+			}
+			const FVector2D Delta = (Edge <= 1) ? FVector2D(Along, 0.0) : FVector2D(0.0, Along);
+			Out = Base;
+			Out.Tip += Delta;
+			Out.Left += Delta;
+			Out.Right += Delta;
+			Out.LabelAnchor += Delta;
+			const double EdgeMargin = 26.0 * Unit;
+			if (Edge <= 1)
+			{
+				return Out.Tip.X >= View.Min.X + EdgeMargin && Out.Tip.X <= View.Max.X - EdgeMargin;
+			}
+			return Out.Tip.Y >= View.Min.Y + EdgeMargin && Out.Tip.Y <= View.Max.Y - EdgeMargin;
+		}
+
+		/**
+		 * Keeps arrowheads and labels apart by sliding an arrow along its screen edge
+		 * until its label box no longer overlaps a neighbour. Returns false when no
+		 * free slot exists so a lower-priority arrow is dropped instead of stacked.
+		 */
+		bool ResolveEdgeArrowSlot(const FEdgeArrow& Base, const FBox2D& View, double Unit, const FString& Label,
+			TArray<FPlacedEdgeArrow>& Placed, FEdgeArrow& Out)
+		{
+			const double Step = 6.0 * Unit;
+			const int32 MaxSteps = 200;
+			const double Pad = 6.0 * Unit;
+			const double TipGap = 26.0 * Unit;
+			const double TipHalf = 12.0 * Unit;
+			const double ViewMargin = 5.0 * Unit;
+			const auto Overlap = [](const FBox2D& A, const FBox2D& B)
+			{
+				return A.Min.X <= B.Max.X && A.Max.X >= B.Min.X && A.Min.Y <= B.Max.Y && A.Max.Y >= B.Min.Y;
+			};
+			const auto Try = [&](double Along, FEdgeArrow& Candidate) -> bool
+			{
+				if (!ShiftEdgeArrowOnEdge(Base, View, Unit, Along, Candidate))
+				{
+					return false;
+				}
+				const FBox2D CandidateBox = EdgeArrowLabelBox(Candidate, Label, Unit);
+				if (Label.IsEmpty()
+					&& (Candidate.Tip.X < View.Min.X + TipHalf || Candidate.Tip.X > View.Max.X - TipHalf
+						|| Candidate.Tip.Y < View.Min.Y + TipHalf || Candidate.Tip.Y > View.Max.Y - TipHalf))
+				{
+					return false;
+				}
+				if (!Label.IsEmpty()
+					&& (CandidateBox.Min.X < View.Min.X + ViewMargin || CandidateBox.Max.X > View.Max.X - ViewMargin
+						|| CandidateBox.Min.Y < View.Min.Y + ViewMargin || CandidateBox.Max.Y > View.Max.Y - ViewMargin))
+				{
+					return false;
+				}
+				const FBox2D Inflated(CandidateBox.Min - FVector2D(Pad, Pad), CandidateBox.Max + FVector2D(Pad, Pad));
+				for (const FPlacedEdgeArrow& Other : Placed)
+				{
+					if ((Other.Tip - Candidate.Tip).SizeSquared() < TipGap * TipGap)
+					{
+						return false;
+					}
+					if (Other.bHasLabel && !Label.IsEmpty() && Overlap(Inflated, Other.LabelBox))
+					{
+						return false;
+					}
+					if (Other.bHasLabel && Label.IsEmpty()
+						&& Candidate.Tip.X >= Other.LabelBox.Min.X - TipHalf && Candidate.Tip.X <= Other.LabelBox.Max.X + TipHalf
+						&& Candidate.Tip.Y >= Other.LabelBox.Min.Y - TipHalf && Candidate.Tip.Y <= Other.LabelBox.Max.Y + TipHalf)
+					{
+						return false;
+					}
+					if (!Label.IsEmpty())
+					{
+						const FBox2D OtherTipBox(Other.Tip - FVector2D(TipHalf, TipHalf), Other.Tip + FVector2D(TipHalf, TipHalf));
+						if (Overlap(Inflated, OtherTipBox))
+						{
+							return false;
+						}
+					}
+				}
+				return true;
+			};
+			if (Try(0.0, Out))
+			{
+				FPlacedEdgeArrow& Record = Placed.AddDefaulted_GetRef();
+				Record.Tip = Out.Tip;
+				Record.bHasLabel = !Label.IsEmpty();
+				Record.LabelBox = EdgeArrowLabelBox(Out, Label, Unit);
+				return true;
+			}
+			for (int32 StepIndex = 1; StepIndex <= MaxSteps; ++StepIndex)
+			{
+				const double Distance = StepIndex * Step;
+				if (Try(Distance, Out))
+				{
+					FPlacedEdgeArrow& Record = Placed.AddDefaulted_GetRef();
+					Record.Tip = Out.Tip;
+					Record.bHasLabel = !Label.IsEmpty();
+					Record.LabelBox = EdgeArrowLabelBox(Out, Label, Unit);
+					return true;
+				}
+				if (Try(-Distance, Out))
+				{
+					FPlacedEdgeArrow& Record = Placed.AddDefaulted_GetRef();
+					Record.Tip = Out.Tip;
+					Record.bHasLabel = !Label.IsEmpty();
+					Record.LabelBox = EdgeArrowLabelBox(Out, Label, Unit);
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** Boss guide arrows follow the tall silhouette when it reaches into the HUD band. */
@@ -5137,6 +5295,9 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		};
 		constexpr int32 MaxArrows = 8;
 		TArray<FVector2D, TInlineAllocator<MaxArrows>> DrawnArrowTips;
+		TArray<FVector2D, TInlineAllocator<MaxArrows>> DrawnArrowBaseTips;
+		TArray<OffscreenIndicators::FPlacedEdgeArrow> PlacedArrows;
+		PlacedArrows.Reserve(MaxArrows + 6);
 		int32 ArrowsDrawn = 0;
 		// Downed teammates get a slot-coloured edge arrow with the revive countdown.
 		int32 CoopArrowsDrawn = 0;
@@ -5156,8 +5317,14 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
+			OffscreenIndicators::FEdgeArrow CoopBase;
+			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, CoopBase))
+			{
+				continue;
+			}
+			const FString CoopText = WS2CoopSignals::BuildDownMarkerLabel(Marker.ReviveSecondsLeft);
 			OffscreenIndicators::FEdgeArrow CoopArrow;
-			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, CoopArrow))
+			if (!OffscreenIndicators::ResolveEdgeArrowSlot(CoopBase, PixelView, Unit, CoopText, PlacedArrows, CoopArrow))
 			{
 				continue;
 			}
@@ -5167,11 +5334,12 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			CoopPath.Tint = CoopTint;
 			CoopPath.Points = { Normalize(CoopArrow.Left), Normalize(CoopArrow.Tip), Normalize(CoopArrow.Right) };
 			FWS2AbilityScreenPath& CoopLabel = Paths.AddDefaulted_GetRef();
-			CoopLabel.Label = WS2CoopSignals::BuildDownMarkerLabel(Marker.ReviveSecondsLeft);
+			CoopLabel.Label = CoopText;
 			CoopLabel.Tint = CoopTint;
 			CoopLabel.Points.Add(Normalize(CoopArrow.LabelAnchor));
 			++CoopArrowsDrawn;
 			DrawnArrowTips.Add(CoopArrow.Tip);
+			DrawnArrowBaseTips.Add(CoopBase.Tip);
 		}
 		for (const FWS2ThreatMarker& Marker : ThreatMarkers)
 		{
@@ -5218,19 +5386,27 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 					}
 				}
 			}
-			OffscreenIndicators::FEdgeArrow Arrow;
-			if (!OffscreenIndicators::PlaceEdgeArrow(ArrowTarget, ArrowView, Unit, Arrow))
+			OffscreenIndicators::FEdgeArrow BaseArrow;
+			if (!OffscreenIndicators::PlaceEdgeArrow(ArrowTarget, ArrowView, Unit, BaseArrow))
 			{
 				continue;
 			}
-			if (DrawnArrowTips.ContainsByPredicate([&](const FVector2D& Tip)
-				{ return (Tip - Arrow.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
+			if (DrawnArrowBaseTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - BaseArrow.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
 			{
 				continue;
 			}
 			const EWS2EnemyRoleMarker EnemyRole = Marker.RoleMarker > 0
 				&& Marker.RoleMarker < static_cast<uint8>(EWS2EnemyRoleMarker::Count)
 				? static_cast<EWS2EnemyRoleMarker>(Marker.RoleMarker) : EWS2EnemyRoleMarker::None;
+			const FString ThreatLabel = Marker.bBounty ? TEXT("KOPFGELD")
+				: (Marker.bBoss ? TEXT("BOSS") : (Marker.bElite ? TEXT("ELITE")
+					: (EnemyRole != EWS2EnemyRoleMarker::None ? WS2EnemyRoleMarker::Label(EnemyRole) : FString())));
+			OffscreenIndicators::FEdgeArrow Arrow;
+			if (!OffscreenIndicators::ResolveEdgeArrowSlot(BaseArrow, ArrowView, Unit, ThreatLabel, PlacedArrows, Arrow))
+			{
+				continue;
+			}
 			FLinearColor Tint;
 			if (Marker.bBounty)
 			{
@@ -5260,22 +5436,22 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			ArrowPath.Tint = Tint;
 			ArrowPath.bBossGuideArrow = Marker.bBoss;
 			ArrowPath.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
-			if (Marker.bBounty || Marker.bBoss || Marker.bElite || EnemyRole != EWS2EnemyRoleMarker::None)
+			if (!ThreatLabel.IsEmpty())
 			{
 				FWS2AbilityScreenPath& LabelPath = Paths.AddDefaulted_GetRef();
-				LabelPath.Label = Marker.bBounty ? TEXT("KOPFGELD")
-					: (Marker.bBoss ? TEXT("BOSS") : (Marker.bElite ? TEXT("ELITE") : WS2EnemyRoleMarker::Label(EnemyRole)));
+				LabelPath.Label = ThreatLabel;
 				LabelPath.Tint = Tint;
 				LabelPath.Points.Add(Normalize(Arrow.LabelAnchor));
 			}
 			++ArrowsDrawn;
 			DrawnArrowTips.Add(Arrow.Tip);
+			DrawnArrowBaseTips.Add(BaseArrow.Tip);
 		}
 		// Danger arrows: one labelled, patterned edge arrow for every attack
 		// wind-up whose attacker or impact area lies outside the visible area.
 		int32 DangerArrowsDrawn = 0;
 		constexpr int32 MaxDangerArrows = 6;
-		TArray<FVector2D, TInlineAllocator<MaxDangerArrows>> DrawnDangerTips;
+		TArray<FVector2D, TInlineAllocator<MaxDangerArrows>> DrawnDangerBaseTips;
 		for (const FWS2DangerMarker& Marker : DangerMarkers)
 		{
 			if (DangerArrowsDrawn >= MaxDangerArrows)
@@ -5297,21 +5473,26 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
-			OffscreenIndicators::FEdgeArrow DangerArrow;
-			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, DangerArrow))
+			OffscreenIndicators::FEdgeArrow DangerBase;
+			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, DangerBase))
 			{
 				continue;
 			}
 			const WS2Danger::FStyle& DangerStyle = WS2Danger::Style(DangerKind);
-			if (DrawnDangerTips.ContainsByPredicate([&](const FVector2D& Tip)
-				{ return (Tip - DangerArrow.Tip).SizeSquared() < FMath::Square(20.0 * Unit); }))
+			if (DrawnDangerBaseTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - DangerBase.Tip).SizeSquared() < FMath::Square(20.0 * Unit); }))
 			{
 				continue;
 			}
 			// A boss already has its magenta guide arrow at the same edge tip;
 			// keep one arrow there instead of stacking two labels.
-			if (DangerStyle.bBoss && DrawnArrowTips.ContainsByPredicate([&](const FVector2D& Tip)
-				{ return (Tip - DangerArrow.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
+			if (DangerStyle.bBoss && DrawnArrowBaseTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - DangerBase.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
+			{
+				continue;
+			}
+			OffscreenIndicators::FEdgeArrow DangerArrow;
+			if (!OffscreenIndicators::ResolveEdgeArrowSlot(DangerBase, PixelView, Unit, DangerStyle.Label, PlacedArrows, DangerArrow))
 			{
 				continue;
 			}
@@ -5329,7 +5510,8 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			DangerLabel.DangerPattern = DangerPath.DangerPattern;
 			DangerLabel.Points.Add(Normalize(DangerArrow.LabelAnchor));
 			++DangerArrowsDrawn;
-			DrawnDangerTips.Add(DangerArrow.Tip);
+			DrawnDangerBaseTips.Add(DangerBase.Tip);
+			DrawnArrowBaseTips.Add(DangerBase.Tip);
 		}
 		int32 TraceOffscreen = 0;
 		static const bool bTraceOffscreen = FParse::Value(FCommandLine::Get(), TEXT("ws2offscreentrace="), TraceOffscreen) && TraceOffscreen != 0;
@@ -5443,6 +5625,43 @@ bool FWS2OffscreenIndicatorTest::RunTest(const FString& Parameters)
 		Arrow.Tip.X < 640.0 && Arrow.Tip.Y < 360.0);
 	TestTrue(TEXT("A target below the view gets an arrow pointing down"),
 		PlaceEdgeArrow(FVector2D(640.0, 1400.0), View, 1.0, Arrow) && Arrow.Tip.Y > 360.0 && Arrow.Tip.Y < 720.0);
+	TestTrue(TEXT("The bottom arrow clears the status and control strip"),
+		Arrow.Tip.Y <= View.Max.Y - 60.0 && EdgeArrowLabelBox(Arrow, TEXT("HEILER"), 1.0).Max.Y < View.Max.Y - 50.0);
+	// Several special enemies in the same off-screen direction must not stack
+	// their labels or arrowheads on the edge.
+	{
+		TArray<FPlacedEdgeArrow> Placed;
+		FEdgeArrow First, Second, Third;
+		const auto PlaceClear = [&](const FVector2D& Target, const TCHAR* Label, FEdgeArrow& Out)
+		{
+			FEdgeArrow Base;
+			return PlaceEdgeArrow(Target, View, 1.0, Base)
+				&& ResolveEdgeArrowSlot(Base, View, 1.0, Label, Placed, Out);
+		};
+		TestTrue(TEXT("first special arrow gets the default slot"),
+			PlaceClear(FVector2D(640.0, 1400.0), TEXT("SCHÜTZE"), First));
+		TestTrue(TEXT("second special arrow slides to a free slot"),
+			PlaceClear(FVector2D(650.0, 1400.0), TEXT("HEILER"), Second));
+		TestTrue(TEXT("third special arrow slides to a free slot"),
+			PlaceClear(FVector2D(660.0, 1400.0), TEXT("BESCHWÖRER"), Third));
+		const FBox2D FirstBox = EdgeArrowLabelBox(First, TEXT("SCHÜTZE"), 1.0);
+		const FBox2D SecondBox = EdgeArrowLabelBox(Second, TEXT("HEILER"), 1.0);
+		const FBox2D ThirdBox = EdgeArrowLabelBox(Third, TEXT("BESCHWÖRER"), 1.0);
+		const auto Overlap = [](const FBox2D& A, const FBox2D& B)
+		{
+			return A.Min.X <= B.Max.X && A.Max.X >= B.Min.X && A.Min.Y <= B.Max.Y && A.Max.Y >= B.Min.Y;
+		};
+		TestFalse(TEXT("special arrow labels do not overlap"),
+			Overlap(FirstBox, SecondBox) || Overlap(FirstBox, ThirdBox) || Overlap(SecondBox, ThirdBox));
+		TestTrue(TEXT("special arrow tips stay apart"),
+			FVector2D::Distance(First.Tip, Second.Tip) >= 24.0
+			&& FVector2D::Distance(First.Tip, Third.Tip) >= 24.0
+			&& FVector2D::Distance(Second.Tip, Third.Tip) >= 24.0);
+		TestTrue(TEXT("shifted labels stay inside the view"),
+			FirstBox.Min.X >= View.Min.X && FirstBox.Max.X <= View.Max.X
+			&& SecondBox.Min.X >= View.Min.X && SecondBox.Max.X <= View.Max.X
+			&& ThirdBox.Min.X >= View.Min.X && ThirdBox.Max.X <= View.Max.X);
+	}
 	// A boss hidden under the top HUD stack still needs a guide arrow below it.
 	const double SafeTop = View.Min.Y + (View.Max.Y - View.Min.Y) * BossTopSafeFraction;
 	const FBox2D BossVisibleView(FVector2D(View.Min.X, SafeTop), View.Max);

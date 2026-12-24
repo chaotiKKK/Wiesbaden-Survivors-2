@@ -6802,7 +6802,7 @@ void AWS2Crowd::DrawEliteAura(const FVector2D& World, float Radius)
 	}
 }
 
-void AWS2Crowd::DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex)
+void AWS2Crowd::DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 DefIndex, bool bElite)
 {
 	const EWS2EnemyRoleMarker EnemyRole = WS2EnemyRoleMarker::ForDefIndex(DefIndex);
 	const int32 RoleIndex = static_cast<int32>(EnemyRole);
@@ -6811,13 +6811,17 @@ void AWS2Crowd::DrawEnemyRoleMarker(const FVector2D& World, float Radius, int32 
 	{
 		return;
 	}
+	const double EliteClear = bElite
+		? FMath::Max(36.0, static_cast<double>(Radius) * 2.15 + 14.0) + 5.0 : 0.0;
 	TArray<WS2EnemyRoleMarker::FBar> Bars;
-	WS2EnemyRoleMarker::BuildBars(EnemyRole, Radius, GetWorld()->GetTimeSeconds() * 0.35, Bars);
+	WS2EnemyRoleMarker::BuildBars(EnemyRole, Radius, GetWorld()->GetTimeSeconds() * 0.35, Bars,
+		static_cast<float>(EliteClear));
 	TArray<FTransform>& Transforms = EnemyInstanceLayers.FindOrAdd(EnemyRoleMarkerLayers[RoleIndex]);
 	for (const WS2EnemyRoleMarker::FBar& Bar : Bars)
 	{
+		// Above the status ring (3.5) and glyph plane (4.6), below every body.
 		Transforms.Add(FTransform(FRotator(0.0, Bar.Yaw, 0.0),
-			FVector(World.X + Bar.Offset.X, World.Y + Bar.Offset.Y, 3.2),
+			FVector(World.X + Bar.Offset.X, World.Y + Bar.Offset.Y, 5.0),
 			FVector(Bar.Length / 100.0, Bar.Width / 100.0, 0.035)));
 	}
 }
@@ -7439,7 +7443,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	}
 	if (!bBoss)
 	{
-		DrawEnemyRoleMarker(World, Radius, DefIndex);
+		DrawEnemyRoleMarker(World, Radius, DefIndex, bElite);
 	}
 	DrawEnemyStatus(World, Radius, StatusFlags);
 	DrawBreschePressure(World, Radius, StatusFlags, BreschePressure, BreschePulse);

@@ -5,7 +5,8 @@
 /**
  * Readable floor sign for the special enemy roles. Each role has its own shape
  * and colour so the marker still works for players who cannot tell the colours
- * apart. The marker sits outside the status ring and stays under the body.
+ * apart. The marker sits outside the rendered body and the status ring so both
+ * stay readable next to each other.
  */
 enum class EWS2EnemyRoleMarker : uint8
 {
@@ -41,5 +42,8 @@ namespace WS2EnemyRoleMarker
 	/** Higher value draws the off-screen arrow earlier. 0 for no role. */
 	WS2GAMEPLAY_API int32 Priority(EWS2EnemyRoleMarker Role);
 	/** Builds the full floor shape; Spin rotates the complete sign. */
-	WS2GAMEPLAY_API void BuildBars(EWS2EnemyRoleMarker Role, float Radius, double Spin, TArray<FBar>& OutBars);
+	/** Builds the floor sign around the body. MinClearRadius is an optional outer
+	 *  clearance (for example an elite aura) that the sign must stay outside of. */
+	WS2GAMEPLAY_API void BuildBars(EWS2EnemyRoleMarker Role, float Radius, double Spin, TArray<FBar>& OutBars,
+		float MinClearRadius = 0.f);
 }
