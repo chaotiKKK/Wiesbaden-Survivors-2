@@ -16,7 +16,7 @@
 
 namespace
 {
-	constexpr int32 HordeSize = 300;
+	constexpr int32 CoverHordeSize = 300;
 	constexpr int32 ProofComplete = MAX_int32;
 	constexpr float ShotRadius = WS2ProjectileCover::FriendlyRadius(0.f);
 	constexpr float ProofDamage = 8.f;
@@ -244,12 +244,12 @@ bool AWS2Crowd::StepProjectileCoverProof()
 		for (const FVector2D& Position : Positions)
 		{
 			SpawnEnemy(*Walker, Position, false, true);
-			if (AliveCount == HordeSize)
+			if (AliveCount == CoverHordeSize)
 			{
 				break;
 			}
 		}
-		if (AliveCount != HordeSize)
+		if (AliveCount != CoverHordeSize)
 		{
 			return Finish(false, TEXT("fixture_incomplete_horde"));
 		}
@@ -323,7 +323,7 @@ bool AWS2Crowd::StepProjectileCoverProof()
 	const float SecondGain = TargetHp - Enemies[1].Hp;
 	const float BackGain = TargetHp - Enemies[2].Hp;
 	const int32 Remaining = Projectiles.Num();
-	const bool bPassed = AliveCount == HordeSize && Remaining == 0
+	const bool bPassed = AliveCount == CoverHordeSize && Remaining == 0
 		&& FMath::IsNearlyEqual(FrontGain, bFrontTargets || bClear ? ProofDamage : 0.f)
 		&& FMath::IsNearlyEqual(SecondGain, bPierce ? ProofDamage : 0.f)
 		&& FMath::IsNearlyZero(BackGain) && NewCoverEffects == (bExpectedCover ? 1 : 0)

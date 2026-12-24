@@ -147,7 +147,7 @@ namespace
 		return false;
 	}
 
-	void MoveProofPawn(const AWS2Arena& Arena, AWS2PlayerPawn& Pawn, const FVector2D& Position)
+	void MoveMeleeProofPawn(const AWS2Arena& Arena, AWS2PlayerPawn& Pawn, const FVector2D& Position)
 	{
 		const FVector2D World = Arena.ArenaToWorld(Position);
 		Pawn.SetActorLocation(FVector(World, Pawn.GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
@@ -321,7 +321,7 @@ void AWS2Crowd::StepEnemyMeleeProof(float Dt)
 			return;
 		}
 		Target->Hp = StartingHealth;
-		MoveProofPawn(*Arena, *Target, Fixture.PawnAt);
+		MoveMeleeProofPawn(*Arena, *Target, Fixture.PawnAt);
 		Fixture.EnemySlot = SpawnEnemy(*Def, EnemyAt, false, true);
 		if (!Enemies.IsValidIndex(Fixture.EnemySlot))
 		{
@@ -456,7 +456,7 @@ void AWS2Crowd::StepEnemyMeleeProof(float Dt)
 				FinishCase(false, TEXT("no_clear_evade_position"));
 				return;
 			}
-			MoveProofPawn(*Arena, *Target, Escape);
+			MoveMeleeProofPawn(*Arena, *Target, Escape);
 			Fixture.PawnAt = Escape;
 		}
 		else
