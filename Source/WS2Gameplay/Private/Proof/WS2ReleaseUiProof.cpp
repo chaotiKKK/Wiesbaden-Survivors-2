@@ -32,10 +32,12 @@
 #include "WS2Hud.h"
 #include "WS2HudLayout.h"
 #include "WS2InterfaceStyle.h"
+#include "WS2NetRelay.h"
 #include "Layout/Clipping.h"
 #include "Misc/FileHelper.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2ProofCompat.h"
 #include "WS2RunState.h"
 #include "WS2Settings.h"
 #include "WS2StageOneFeel.h"
@@ -1013,6 +1015,137 @@ void AWS2PlayerController::TickReleaseProof()
 				}
 			}
 		}
+	}
+
+	// Reproducible clean-profile check of the multiplayer lobby default state:
+	// fresh -UserDir (no RelayServer keys) must show the standard relay, its
+	// endpoint and the reset button without any override.
+	if (WS2_PROOF_FLAG("ws2relaylobbyproof"))
+	{
+		struct FRelayLobbyProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double StartedAt = 0.0;
+			bool bPassed = false;
+			FString Detail;
+		};
+		static FRelayLobbyProof LobbyProof;
+		if (LobbyProof.Stage == 0)
+		{
+			LobbyProof.StartedAt = Now;
+			ShowMultiplayerMenu();
+			LobbyProof.At = Now + 1.0;
+			LobbyProof.Stage = 1;
+			return;
+		}
+		if (LobbyProof.Stage == 1)
+		{
+			if (Now < LobbyProof.At || !MenuWidget.IsValid())
+			{
+				if (Now - LobbyProof.StartedAt > 20.0)
+				{
+					ReleaseUiTrace(TEXT("RELAY LOBBY PROOF FAIL reason=menu_missing"));
+					LobbyProof.Stage = 6;
+					LobbyProof.At = Now + 0.3;
+				}
+				return;
+			}
+			// The multiplayer relay block is shown in the confirmed-hero state,
+			// exactly like a player opening the internet lobby.
+			LobbyProof.At = Now + 0.8;
+			LobbyProof.Stage = 2;
+			return;
+		}
+		if (LobbyProof.Stage == 2)
+		{
+			if (Now < LobbyProof.At || !MenuWidget.IsValid())
+			{
+				if (Now - LobbyProof.StartedAt > 20.0)
+				{
+					ReleaseUiTrace(TEXT("RELAY LOBBY PROOF FAIL reason=relay_section_missing"));
+					LobbyProof.Stage = 6;
+					LobbyProof.At = Now + 0.3;
+				}
+				return;
+			}
+			// The relay block sits below the hero picker in the lobby scroll box.
+			if (const TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(MenuWidget.ToSharedRef()))
+			{
+				Scroll->ScrollToEnd();
+			}
+			LobbyProof.At = Now + 0.8;
+			LobbyProof.Stage = 3;
+			return;
+		}
+		if (LobbyProof.Stage == 3)
+		{
+			if (Now < LobbyProof.At || !MenuWidget.IsValid())
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> Root = MenuWidget;
+			const TSharedPtr<STextBlock> Title = FindReleaseTextBlock(Root, TEXT("PARTIE EINRICHTEN"));
+			const TSharedPtr<SButton> StandardButton = FindReleaseButton(Root, TEXT("STANDARD-RELAY VERWENDEN"));
+			const TSharedPtr<STextBlock> RelayStatus = FindReleaseTextBlock(Root, TEXT("Relay: Standard"));
+			const FString StatusText = RelayStatus.IsValid() ? RelayStatus->GetText().ToString() : FString();
+			const FString ExpectedEndpoint = WS2NetRelay::StandardRelayEndpoint();
+			const bool bHasEndpoint = StatusText.Contains(ExpectedEndpoint);
+			const bool bHasDefaultState = StatusText.Contains(TEXT("Standard-Relay voreingestellt"));
+			const bool bButtonFound = StandardButton.IsValid() && StandardButton->IsEnabled();
+			LogReleaseButton(TEXT("relay_lobby_standard"), StandardButton);
+			if (RelayStatus.IsValid())
+			{
+				if (const TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(MenuWidget.ToSharedRef()))
+				{
+					Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(RelayStatus).ToSharedRef(), false,
+						EDescendantScrollDestination::Center);
+				}
+			}
+			LobbyProof.bPassed = Title.IsValid() && bButtonFound && bHasEndpoint && bHasDefaultState;
+			LobbyProof.Detail = FString::Printf(
+				TEXT("result=%s title=%d button=%d endpoint=\"%s\" endpointShown=%d defaultState=%d status=\"%s\""),
+				LobbyProof.bPassed ? TEXT("PASS") : TEXT("FAIL"), Title.IsValid() ? 1 : 0, bButtonFound ? 1 : 0,
+				*ExpectedEndpoint, bHasEndpoint ? 1 : 0, bHasDefaultState ? 1 : 0,
+				*StatusText.ReplaceCharWithEscapedChar());
+			ReleaseUiTrace(FString::Printf(TEXT("RELAY LOBBY PROOF STATE %s"), *LobbyProof.Detail));
+			LobbyProof.At = Now + 0.6;
+			LobbyProof.Stage = 4;
+			return;
+		}
+		if (LobbyProof.Stage == 4)
+		{
+			if (Now < LobbyProof.At)
+			{
+				return;
+			}
+			FString ShotName;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2lobbyproofshot="), ShotName) && !ShotName.IsEmpty())
+			{
+				RequestReleaseShot(ReleaseShotPath(ShotName), TEXT("relay_lobby"));
+			}
+			LobbyProof.At = Now + 1.0;
+			LobbyProof.Stage = 5;
+			return;
+		}
+		if (LobbyProof.Stage == 5)
+		{
+			if (Now < LobbyProof.At || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("RELAY LOBBY PROOF DONE %s"), *LobbyProof.Detail));
+			LobbyProof.Stage = 6;
+			LobbyProof.At = Now + 0.3;
+			return;
+		}
+		if (LobbyProof.Stage == 6 && Now >= LobbyProof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			LobbyProof.Stage = 6;
+			LobbyProof.At = Now + 1e18;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+		return;
 	}
 
 	if (Mode == TEXT("shot"))

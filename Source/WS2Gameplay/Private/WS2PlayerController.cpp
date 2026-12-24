@@ -3106,6 +3106,7 @@ void AWS2PlayerController::BeginPlay()
 		|| bNetworkLobbyArrival
 		|| WS2_PROOF_FLAG("ws2lobbyproof")
 		|| WS2_PROOF_FLAG("ws2lanshotproof")
+		|| WS2_PROOF_FLAG("ws2relaylobbyproof")
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
@@ -6223,6 +6224,13 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 
 	TSharedPtr<FWS2LobbyModel> Lobby = MakeShared<FWS2LobbyModel>();
 	Lobby->Mode = Mode == WS2PlayMode::EMode::Multiplayer ? 1 : 0;
+#if !UE_BUILD_SHIPPING
+	// Reproducible clean-profile check of the multiplayer relay block.
+	if (WS2_PROOF_FLAG("ws2relaylobbyproof"))
+	{
+		Lobby->bHeroConfirmed = true;
+	}
+#endif
 	GCurrentLobby = Lobby;
 	const FString& DirectJoin = DirectLanJoinAddress();
 	const FString FailedJoin = MoveTemp(GPendingManualLanTarget);
