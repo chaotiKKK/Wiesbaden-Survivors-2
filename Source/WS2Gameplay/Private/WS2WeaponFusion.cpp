@@ -1,4 +1,4 @@
-#include "WS2WeaponFusion.h"
+﻿#include "WS2WeaponFusion.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -302,7 +302,7 @@ FString WS2WeaponFusion::DescribeGains(const WS2::FWeaponTier& Base, const WS2::
 	}
 	if (Fused.Element != Base.Element && !Fused.Element.IsEmpty())
 	{
-		Parts.Add(FString::Printf(TEXT("+Element: %s"), *ElementLabel(Fused.Element)));
+		Parts.Add(FString::Printf(TEXT("+%s-Effekt"), *ElementLabel(Fused.Element)));
 	}
 	if (Fused.Burn > Base.Burn + KINDA_SMALL_NUMBER)
 	{

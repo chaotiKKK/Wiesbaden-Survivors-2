@@ -1,4 +1,4 @@
-# Wiesbaden Survivors 2 · 1.1.67 (Windows und Android)
+﻿# Wiesbaden Survivors 2 · 1.1.67 (Windows und Android)
 
 Stand 24. Dezember 2026. 1.1.67 räumt HUD und Kamera auf, macht Fusionen und
 Bosskampf lesbarer und benennt Ö in Denise McKay um. Version 1.1.67,
@@ -12,20 +12,24 @@ Android-Versionscode 84.
   Elite-Aura, keine KOPFGELD/ELITE-Markierungen und keine Kopfgeldjagd mehr.
   Der Wellenauftrag „Ohne Treffer" bleibt.
 - Die Wellenzeit läuft doppelt so groß und in Rot, sobald die Welle läuft.
-- Über dem Spieler steht eine Lebensleiste wie in World of Warcraft mit Name
-  und aktuellem Prozentwert; im Kampf und im Koop sichtbar.
+- Über dem Kopf des Spielers steht eine Lebensleiste wie in World of Warcraft
+  mit Name darüber und Prozentwert im Balken; im Kampf und im Koop sichtbar.
 - Bei der Waffe oben links stehen die Gewinne einer Fusion (Schaden,
-  Feuerrate, Reichweite, Radius, Tempo und weitere Werte) als eigene Zeilen;
-  derselbe Text erscheint im Fusionstext und in der Shop-Waffenbeschreibung.
+  Schaden, Element-Effekt, Brand, Verlangsamung, Betäubung und
+  Rüstungsdurchschlag) als eigene Zeile mit Umbruch; derselbe Text erscheint
+  im Fusionstext.
 - Der gelbe Flowkreis um den Spieler ist entfernt; Flow-Anzeige und Mechanik
   bleiben.
+- Der leere zweite Auftragsknopf ist entfernt; es gibt nur noch „Ohne
+  Treffer".
 
 ### Kamera und Gegner
 
 - Die Kamera folgt fest im Brotato-Stil: feste Höhe, fester Abstand, fester
   Winkel, ohne Zoom, Boss-Rahmung, Schub oder Wackeln.
-- Nichtbosse markieren ihre Angriffe nicht mehr auf dem Boden. Bossangriffe
-  und Spawn-Warnungen bleiben.
+- Nichtbosse markieren ihre Angriffe nicht mehr auf dem Boden: Melee-, Schützen-
+  und Mörser-Bodenmarkierungen werden weder erzeugt noch gezeichnet.
+  Bossangriffe und Spawn-Warnungen bleiben.
 - Der Proof-Orbit `-ws2sebboorbit` mit optionalem `-ws2orbitangle=<Grad>`
   dient nur den README-Aufnahmen und ist im normalen Spiel nie aktiv.
 
@@ -63,3 +67,19 @@ Android-Versionscode 84.
   Sebbos Rogue-KI) und `-ws2shopproof=1` (Shop) in `Docs/screenshots/`.
 - Offen: ARM64-Gerätecheck auf dem Poco F7 Pro (kein ADB-Gerät verbunden),
   Veröffentlichung/Tag v1.1.67.
+
+### Nachprüfung (Nachbesserungen aus dem Audit)
+
+- Nichtboss-Bodenmarkierungen (Nahkampf, Schütze, Mörser) werden weder
+  erzeugt noch gezeichnet; Bossangriffe, Heil- und Spawn-Warnungen bleiben.
+- Der leere zweite Auftragsknopf ist entfernt; nur „Ohne Treffer“ bleibt.
+- Die Lebensleiste hängt an der projizierten Kopfposition des Helden (mit
+  Name darüber, Prozentwert im Balken); die Sprechblase sitzt darüber.
+- Der Fusionstext schreibt „+Element-Effekt“ statt „+Element: …“ und bricht um.
+- Editor-Build Succeeded (`Build/editor_build_1167_postaudit2.log`),
+  Shipping-Build Succeeded (`Build/shipping_test_1167_postaudit.log`),
+  Automation 224/224 ohne Fehler (`Build/automation_1.1.67_postaudit.log`),
+  Python-Tests 443 OK / 2 übersprungen (`Build/unittest_1.1.67_postaudit.log`),
+  Docs-Check `DOC_ARTIFACTS_OK`.
+- `shop.jpg` und `sebbo_orbit_00..09.jpg` neu aufgenommen: Shop ohne leeren
+  Knopf, Bossbilder mit Namens- und Lebensleiste über dem Heldenkopf.

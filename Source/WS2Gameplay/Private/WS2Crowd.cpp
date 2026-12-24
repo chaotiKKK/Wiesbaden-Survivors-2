@@ -1,4 +1,4 @@
-#include "WS2Crowd.h"
+﻿#include "WS2Crowd.h"
 #include "WS2ProofCompat.h"
 
 #include "WS2CombatFeel.h"
@@ -572,9 +572,6 @@ void AWS2Crowd::BeginPlay()
 	EnsureEnemyShotMeshes();
 	EnsurePickupMesh();
 	InitHitFeedbackMeshes();
-	InitMeleeCueMeshes();
-	InitShooterCueMeshes();
-	InitMortarCueMeshes();
 	InitDangerMeshes();
 	if (EnemyShadowMode() > 0)
 	{
@@ -3029,12 +3026,9 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	AliveCount = 0;
 	MeleeCadences.Reset();
 	MeleeCues.Reset();
-	RenderMeleeCues(MeleeCues);
 	ShooterCadences.Reset();
 	ShooterCues.Reset();
-	RenderShooterCues(ShooterCues);
 	MortarCues.Reset();
-	RenderMortarCues(MortarCues);
 	DangerCues.Reset();
 	RenderDangerLanguage();
 	BossSignatureCues.Reset();
@@ -3139,10 +3133,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 			RenderNetGroundObjects();
 		}
 		RenderClientProjectiles(DeltaSeconds);
-		RenderMeleeCues(MeleeCues);
-		RenderShooterCues(ShooterCues);
-		RenderMortarCues(MortarCues);
-		RenderDangerLanguage();
+					RenderDangerLanguage();
 		{
 			const double SignatureNow = BossSignatureNow();
 			BossSignatureCues.RemoveAll([SignatureNow](const FWS2BossSignatureCue& Cue) { return SignatureNow >= Cue.EndsAt; });
@@ -3216,7 +3207,6 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		RenderHealCues(HealCues);
 		RenderWeaponEffects({});
 		RenderEnemyDefeats({});
-		RenderMortarCues({});
 		DangerCues.Reset();
 		RenderDangerLanguage();
 		BossSignatureCues.Reset();
@@ -3329,9 +3319,6 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	UpdateRender();
 	const bool bBossDefeatShot = UpdateBossDefeat();
 	UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
-	RenderMeleeCues(MeleeCues);
-	RenderShooterCues(ShooterCues);
-	RenderMortarCues(MortarCues);
 	const float DangerNow = GetWorld()->GetTimeSeconds();
 	if (DangerCues.RemoveAll([DangerNow](const FWS2DangerCue& Cue) { return DangerNow >= Cue.EndsAt; }) > 0)
 	{

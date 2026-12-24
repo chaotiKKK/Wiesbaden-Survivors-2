@@ -32,9 +32,9 @@ Die folgende Aufnahme entstand mit dem Proof-Orbit `-ws2sebboorbit`: Die Kamera 
 
 | | | |
 | --- | --- | --- |
-| ![Sebbo Orbit 0 Grad](Docs/screenshots/sebbo_orbit_00.jpg) | ![Sebbo Orbit 45 Grad](Docs/screenshots/sebbo_orbit_01.jpg) | ![Sebbo Orbit 90 Grad](Docs/screenshots/sebbo_orbit_02.jpg) |
-| ![Sebbo Orbit 135 Grad](Docs/screenshots/sebbo_orbit_03.jpg) | ![Sebbo Orbit 180 Grad](Docs/screenshots/sebbo_orbit_04.jpg) | ![Sebbo Orbit 225 Grad](Docs/screenshots/sebbo_orbit_05.jpg) |
-| ![Sebbo Orbit 270 Grad](Docs/screenshots/sebbo_orbit_06.jpg) | ![Sebbo Orbit 315 Grad](Docs/screenshots/sebbo_orbit_07.jpg) | ![Sebbo Orbit 340 Grad](Docs/screenshots/sebbo_orbit_08.jpg) |
+| ![Sebbo Orbit Aufnahme 01](Docs/screenshots/sebbo_orbit_00.jpg) | ![Sebbo Orbit Aufnahme 02](Docs/screenshots/sebbo_orbit_01.jpg) | ![Sebbo Orbit Aufnahme 03](Docs/screenshots/sebbo_orbit_02.jpg) |
+| ![Sebbo Orbit Aufnahme 04](Docs/screenshots/sebbo_orbit_03.jpg) | ![Sebbo Orbit Aufnahme 05](Docs/screenshots/sebbo_orbit_04.jpg) | ![Sebbo Orbit Aufnahme 06](Docs/screenshots/sebbo_orbit_05.jpg) |
+| ![Sebbo Orbit Aufnahme 07](Docs/screenshots/sebbo_orbit_06.jpg) | ![Sebbo Orbit Aufnahme 08](Docs/screenshots/sebbo_orbit_07.jpg) | ![Sebbo Orbit Aufnahme 09](Docs/screenshots/sebbo_orbit_08.jpg) |
 
 Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Alle Aufnahmen stammen aus dem Quellstand 1.1.67 (1280×720 für Entwickler, Titel und Charakterauswahl; 1920×1080 für Shop und Bosskampf).
 
@@ -43,7 +43,7 @@ Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Alle Aufn
 - **Kopfgeld und Elite-Badges entfernt:** kein Kopfgeld-Panel, keine Elite-Aura, keine KOPFGELD/ELITE-Markierungen und keine Kopfgeldjagd. Der Wellenauftrag „Ohne Treffer" bleibt.
 - **Wellenzeit doppelt so groß in Rot**, sobald die Welle läuft.
 - **Lebensleiste über dem Spieler** wie in World of Warcraft mit Name, Balken und Prozentwert.
-- **Fusiongewinne sichtbar:** Bei der Waffe oben links stehen die Gewinne einer Fusion als eigene Zeilen; derselbe Text erscheint im Fusionstext und in der Shop-Waffenbeschreibung.
+- **Fusiongewinne sichtbar:** Bei der Waffe oben links stehen die Gewinne einer Fusion (Schaden, Element-Effekt, Brand, Verlangsamung, Betäubung, Rüstungsdurchschlag) als eigene Zeile mit Umbruch; derselbe Text erscheint im Fusionstext.
 - **Kamera fest im Brotato-Stil:** feste Höhe, fester Abstand, fester Winkel; kein Zoom, keine Boss-Rahmung, kein Schub und kein Wackeln.
 - **Kein gelber Flowkreis** um den Spieler; Flow-Anzeige und Mechanik bleiben.
 - **Nichtbosse markieren ihre Angriffe nicht mehr auf dem Boden.** Bossangriffe und Spawn-Warnungen bleiben.
@@ -53,15 +53,15 @@ Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Alle Aufn
 
 ## Wertvollste nächste Verbesserungen (nach Nutzen sortiert)
 
-Alle Punkte unten wurden in 1.1.67 umgesetzt; die kurze Begründung nennt den Nutzen.
+Die Rangfolge mischt eigene Vorschläge und Auftragspunkte; alle Punkte wurden in 1.1.67 umgesetzt, die kurze Begründung nennt den Nutzen.
 
 | Rang | Verbesserung | Begründung | Status |
 | --- | --- | --- | --- |
-| 1 | Fusiongewinne direkt bei der Waffe, im Fusionstext und im Shop anzeigen | Fusion ist die zentrale Build-Entscheidung; vorher war unklar, was eine Fusion konkret bringt. | umgesetzt |
+| 1 | Fusiongewinne direkt bei der Waffe und im Fusionstext anzeigen | Fusion ist die zentrale Build-Entscheidung; vorher war unklar, was eine Fusion konkret bringt. | umgesetzt |
 | 2 | Kamera fest im Brotato-Stil führen (kein Zoom, keine Boss-Rahmung, kein Schub/Wackeln) | Konstanter Abstand und Winkel machen Gegner, Angriffe und Reichweiten in jeder Arena gleich lesbar. | umgesetzt |
 | 3 | HUD von Kopfgeld und Elite-Badges befreien | Weniger Anzeigen und Sonderfälle; der Blick bleibt auf Welle, Leben und Waffe. | umgesetzt |
 | 4 | Wellenzeit doppelt so groß und rot | Die Restzeit ist die wichtigste Taktentscheidung und war bisher leicht zu übersehen. | umgesetzt |
-| 5 | Lebensleiste über dem Spieler (WoW-Stil) | Eigene und Koop-Lebenswerte sind im Getümmel sofort zu sehen, ohne auf die Ecke zu schauen. | umgesetzt |
+| 5 | Lebensleiste über dem Spieler (WoW-Stil, mit Name und Prozent) | Eigene und Koop-Lebenswerte sind im Getümmel sofort zu sehen, ohne auf die Ecke zu schauen. | umgesetzt |
 | 6 | Bodenmarkierungen nur noch für Bosse | Das Feld bleibt frei von Linien; Bossangriffe heben sich dadurch deutlich ab. | umgesetzt |
 | 7 | Gelben Flowkreis entfernen | Der Kreis verdeckte Figuren und Boden; Flow bleibt als Anzeige und Mechanik erhalten. | umgesetzt |
 | 8 | Prozedurale Lauf- und Idle-Bewegung für statische Helden | David rutschte vorher ohne Animation; jetzt bewegen sich Arena und Vorschau glaubhaft. | umgesetzt |

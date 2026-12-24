@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/NetSerialization.h"
@@ -313,6 +313,7 @@ private:
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
+	TOptional<FVector2D> GetLocalPlayerHeadPosition() const;
 	void AppendLocalBladePath(const AWS2PlayerPawn& LocalPawn, TArray<FWS2AbilityScreenPath>& Paths) const;
 	TOptional<FVector2D> ProjectHudPosition(const FVector& WorldPosition) const;
 	void GatherDamageNumbers(TArray<FWS2DamageNumberView>& Out) const;

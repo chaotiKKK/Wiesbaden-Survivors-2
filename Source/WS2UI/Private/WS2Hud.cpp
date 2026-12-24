@@ -1,4 +1,4 @@
-#include "WS2Hud.h"
+﻿#include "WS2Hud.h"
 #include "WS2AbilityTuning.h"
 #include "WS2ArenaAtmosphere.h"
 #include "WS2BossAbilities.h"
@@ -490,17 +490,21 @@ namespace
 	public:
 		SLATE_BEGIN_ARGS(SWS2PlayerMarker) {}
 			SLATE_ATTRIBUTE(TOptional<FVector2D>, ViewportPosition)
+			SLATE_ATTRIBUTE(TOptional<FVector2D>, HeadPosition)
 			SLATE_ATTRIBUTE(FString, SpeechText)
 			SLATE_ATTRIBUTE(float, HealthPercent)
 			SLATE_ATTRIBUTE(bool, PlayerDown)
+			SLATE_ATTRIBUTE(FString, PlayerName)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			ViewportPosition = InArgs._ViewportPosition;
+			HeadPosition = InArgs._HeadPosition;
 			SpeechText = InArgs._SpeechText;
 			HealthPercent = InArgs._HealthPercent;
 			PlayerDown = InArgs._PlayerDown;
+			PlayerName = InArgs._PlayerName;
 			PreloadCurseIcons();
 			ForceVolatile(true);
 		}
@@ -554,6 +558,11 @@ namespace
 			const float DpiScale = Geometry.GetAccumulatedLayoutTransform().GetScale();
 			const float Unit = FMath::Clamp(Size.Y * DpiScale / 900.f, 0.85f, 1.5f) / DpiScale;
 			const FVector2f Anchor(PlayerMarkerAnchor(Position.GetValue(), FVector2D(Size), Unit));
+			FVector2f HeadAnchor = Anchor;
+			if (const TOptional<FVector2D> Head = HeadPosition.Get(TOptional<FVector2D>()); Head.IsSet())
+			{
+				HeadAnchor = FVector2f(PlayerMarkerAnchor(Head.GetValue(), FVector2D(Size), Unit));
+			}
 			const FPaintGeometry PaintGeometry = Geometry.ToPaintGeometry();
 			auto DrawKeylined = [&](TArray<FVector2f> Points, const FLinearColor& Color, float Thickness)
 			{
@@ -574,7 +583,7 @@ namespace
 				const float BarW = 92.f * Unit;
 				const float BarH = 12.f * Unit;
 				const float Border = 2.f * Unit;
-				const FVector2D BarTopLeft(Anchor.X - BarW * 0.5f, Anchor.Y - 47.f * Unit);
+				const FVector2D BarTopLeft(HeadAnchor.X - BarW * 0.5f, HeadAnchor.Y - 30.f * Unit);
 				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 				FLinearColor Fill(0.22f, 0.78f, 0.24f, 1.f);
 				if (Pct < 0.55f) Fill = FLinearColor(0.92f, 0.76f, 0.16f, 1.f);
@@ -604,6 +613,27 @@ namespace
 							FSlateLayoutTransform(FVector2f(BarTopLeft.X + Border, BarTopLeft.Y + Border))),
 						White, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 1.f, 1.f, 0.20f));
 				}
+				// Percent inside the bar and the hero name above it.
+				const FSlateFontInfo PctFont = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::Max(7, FMath::RoundToInt(9.f * Unit)));
+				const FString PctText = FString::Printf(TEXT("%d %%"), FMath::RoundToInt(Pct * 100.f));
+				const FVector2D PctSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(PctText, PctFont);
+				FSlateDrawElement::MakeText(DrawElements, Layer + 4,
+					Geometry.ToPaintGeometry(PctSize, FSlateLayoutTransform(FVector2D(BarTopLeft.X + (BarW - static_cast<float>(PctSize.X)) * 0.5f,
+						BarTopLeft.Y + (BarH - static_cast<float>(PctSize.Y)) * 0.5f))),
+					PctText, PctFont, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 1.f, 1.f, 0.98f));
+				const FString NameText = PlayerName.Get(FString());
+				if (!NameText.IsEmpty())
+				{
+					const FSlateFontInfo NameFont = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::Max(8, FMath::RoundToInt(11.f * Unit)));
+					const FVector2D NameSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(NameText, NameFont);
+					const FVector2D NameAt(BarTopLeft.X + (BarW - static_cast<float>(NameSize.X)) * 0.5f, BarTopLeft.Y - static_cast<float>(NameSize.Y) - 2.f * Unit);
+					FSlateDrawElement::MakeText(DrawElements, Layer + 5,
+						Geometry.ToPaintGeometry(NameSize, FSlateLayoutTransform(NameAt + FVector2D(1.0, 1.0))),
+						NameText, NameFont, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.f, 0.f, 0.f, 0.85f));
+					FSlateDrawElement::MakeText(DrawElements, Layer + 6,
+						Geometry.ToPaintGeometry(NameSize, FSlateLayoutTransform(NameAt)),
+						NameText, NameFont, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.97f, 0.87f, 1.f));
+				}
 			}
 
 			// The open contour leaves the hero's silhouette and the nearby hit effects unobscured.
@@ -617,7 +647,7 @@ namespace
 			if (!Speech.IsEmpty())
 			{
 				const FVector2D ViewSize(Size.X, Size.Y);
-				const FVector2D Player(Anchor.X, Anchor.Y);
+				const FVector2D Player(HeadAnchor.X, HeadAnchor.Y);
 				const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(15.f * Unit));
 				const FVector2D TextSize = FSlateApplication::Get().GetRenderer()
 					->GetFontMeasureService()->Measure(Speech, Font);
@@ -633,7 +663,7 @@ namespace
 				const FVector2D BubbleSize = bCurse
 					? FVector2D(PadX + IconSize + Gap + TextSize.X + PadX, BubbleHeight)
 					: FVector2D(TextSize.X + PadX * 2.f, BubbleHeight);
-				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 52.f * Unit - BubbleSize.Y);
+				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 64.f * Unit - BubbleSize.Y);
 				const bool bBelow = TopLeft.Y < 4.f * Unit;
 				if (bBelow)
 				{
@@ -693,9 +723,11 @@ namespace
 		}
 
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
+		TAttribute<TOptional<FVector2D>> HeadPosition;
 		TAttribute<FString> SpeechText;
 		TAttribute<float> HealthPercent;
 		TAttribute<bool> PlayerDown;
+		TAttribute<FString> PlayerName;
 		TStrongObjectPtr<UTexture2D> CurseTextures[WS2Curses::Count];
 		TUniquePtr<FSlateBrush> CurseBrushes[WS2Curses::Count];
 	};
@@ -2697,13 +2729,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							SAssignNew(LayoutPreviewButtons, SBox)
 							.Visibility_Lambda([this] { return CanChooseContract() && State->SelectedWaveContract == 0 ? EVisibility::Visible : EVisibility::Collapsed; })
 							[
-								bMobileLayout
-									? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
-										+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)[ ContractChoiceButton(1) ]
-										+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)[ ContractChoiceButton(2) ])
-									: StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
-										+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)[ ContractChoiceButton(1) ]
-										+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)[ ContractChoiceButton(2) ])
+								StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().FillWidth(1.f)[ ContractChoiceButton(1) ])
 							]
 						]
 					)
@@ -3093,7 +3120,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 											SNew(SHorizontalBox)
 											.Visibility_Lambda([this] { return CanChooseContract() && State->SelectedWaveContract == 0 ? EVisibility::Visible : EVisibility::Collapsed; })
 									+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)[ ContractChoiceButton(1) ]
-									+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)[ ContractChoiceButton(2) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
 								[
@@ -3494,10 +3520,12 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		[
 			SNew(SWS2PlayerMarker)
 			.ViewportPosition(InArgs._LocalPlayerMarker)
+			.HeadPosition(InArgs._LocalPlayerHead)
 			.SpeechText_Lambda([this] { return State.IsValid() ? State->Ability.SpeechText : FString(); })
 			.HealthPercent_Lambda([this] { return State.IsValid() && State->MaxHp > 0.f
 				? FMath::Clamp(State->Hp / State->MaxHp, 0.f, 1.f) : 1.f; })
 			.PlayerDown_Lambda([this] { return State.IsValid() && State->bPlayerDown; })
+			.PlayerName_Lambda([this] { return State.IsValid() ? State->HeroName : FString(); })
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 		+ SOverlay::Slot(2)
@@ -7234,6 +7262,7 @@ void SWS2Hud::RebuildWeaponRows()
 		[
 			SNew(STextBlock)
 			.Text(FText::FromString(Gains))
+			.AutoWrapText(true)
 			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 12.f, true); })
 			.ColorAndOpacity(FLinearColor(0.98f, 0.80f, 0.30f, 1.f))
 		];

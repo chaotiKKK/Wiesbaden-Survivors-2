@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Brushes/SlateImageBrush.h"
 #include "CoreMinimal.h"
@@ -121,6 +121,7 @@ public:
 		SLATE_ARGUMENT(bool, MobileLayout)
 		SLATE_ARGUMENT(TSharedPtr<FWS2RunState>, State)
 		SLATE_ATTRIBUTE(TOptional<FVector2D>, LocalPlayerMarker)
+		SLATE_ATTRIBUTE(TOptional<FVector2D>, LocalPlayerHead)
 		SLATE_ATTRIBUTE(FText, MaterialPickup)
 		SLATE_ATTRIBUTE(FText, AbilityShortcut)
 		SLATE_ATTRIBUTE(FText, EvadeShortcut)

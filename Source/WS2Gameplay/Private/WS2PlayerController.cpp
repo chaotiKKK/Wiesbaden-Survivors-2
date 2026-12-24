@@ -1,4 +1,4 @@
-#include "WS2PlayerController.h"
+﻿#include "WS2PlayerController.h"
 #include "WS2ProofCompat.h"
 #include "WS2RunReport.h"
 
@@ -4036,6 +4036,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.MobileLayout(bMobileHud)
 		.State(HudState)
 		.LocalPlayerMarker_UObject(this, &AWS2PlayerController::GetLocalPlayerMarkerPosition)
+		.LocalPlayerHead_UObject(this, &AWS2PlayerController::GetLocalPlayerHeadPosition)
 		.MaterialPickup_UObject(this, &AWS2PlayerController::GetMaterialPickupText)
 		.AbilityShortcut_Lambda([]
 		{
@@ -4916,6 +4917,21 @@ TOptional<FVector2D> AWS2PlayerController::GetLocalPlayerMarkerPosition() const
 	}
 
 	return ProjectHudPosition(LocalPawn->GetActorLocation());
+}
+
+TOptional<FVector2D> AWS2PlayerController::GetLocalPlayerHeadPosition() const
+{
+	const APawn* LocalPawn = GetPawn();
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	if (!IsValid(LocalPawn) || !NetState || !NetState->bRunStarted || NetState->bShopOpen || HasRunOutcome() || PauseWidget.IsValid())
+	{
+		return {};
+	}
+
+	FVector Origin, Extent;
+	LocalPawn->GetActorBounds(false, Origin, Extent);
+	const FVector Location = LocalPawn->GetActorLocation();
+	return ProjectHudPosition(FVector(Location.X, Location.Y, Origin.Z + Extent.Z + 16.0));
 }
 
 TOptional<FVector2D> AWS2PlayerController::ProjectHudPosition(const FVector& WorldPosition) const
