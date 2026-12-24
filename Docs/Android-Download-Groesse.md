@@ -1,5 +1,19 @@
 # Android-Download: Groesse, Messung und Budget (Stand Rang 5, 20. Dezember 2026)
 
+## Nachtrag 24. Dezember 2026: Release 1.1.66 (lokal gebaut)
+
+Die 1.1.66-APK aus dem lokalen Release-Lauf (`C:/WS2-Android-1.1.66`) misst
+232.591.059 Bytes (232,6 MB) und liegt damit 52.408.941 Bytes unter dem Budget
+von 285.000.000 Bytes. Gegenüber 1.1.65 (232.587.499 Bytes) sind das +3.560
+Bytes; die neue Frame-/Haptik-Aufzeichnung ist im Shipping-Build enthalten,
+aber standardmäßig aus. Die eingebetteten Spieldaten messen 151.302.100
+Bytes. Die 1.1.66-APK hat Versionscode 83; die Veröffentlichung und der
+ARM64-Gerätecheck mit dieser finalen APK stehen aus, weil das Poco F7 Pro die
+Verbindung verlor. Der Praxislauf mit dem Shipping-Kandidaten (232.591.535
+Bytes, mit sechs Screenshots während des Gefechts und Touch-Tippserien) ist in
+`Docs/evidence/android-perf-20261224/INDEX.md` belegt; ein screenshotfreier
+Messlauf und die finale Geräteabnahme stehen aus.
+
 ## Nachtrag 24. Dezember 2026: Release 1.1.65
 
 Die finale 1.1.65-APK aus dem Release-Lauf (`C:/WS2-Android-1.1.65`) misst

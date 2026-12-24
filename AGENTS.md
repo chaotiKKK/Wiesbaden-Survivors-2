@@ -52,36 +52,52 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.65** (`StoreVersion=82`, Android version code 82). It
-remodels GROXS with Meshy (rigged 11,800-triangle PBR model, three LODs,
-`RunFast` animation; save/proof id stays `bollwerk`) and gives the four Russian
-curses Meshy emblem images in a yellow-black HUD speech bubble (no voice
-output). On Android, haptic pulses queue to a dedicated Java `HandlerThread`
-(latest-wins coalescing, cached Vibrator/VibrationAttributes, 300 ms Bresche
-gap, 12 ms/80 ms touch taps) and `RequestHitStop` is skipped so dense hit
-bursts no longer drop the whole simulation to 15 % speed; camera kick and sound
-stay. A 20-wave phone campaign as GROXS (Development APK) ended with victory at
-wave 20 and 379 haptic calls at 59-615 µs `callUs`. It was built, packaged and rehearsed
-locally on 24 December 2026 with `Tools/release_all.py --version 1.1.65 ...
---stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
-Android, Windows package, delta 1.1.64 -> 1.1.65 and update simulation all
-PASS; 224/224 automation tests, 443 Python tests OK, 2 environment skips;
-APK 232,587,499 bytes). The Poco F7 Pro (`f030379a`) device check ended with
-`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.65 (82). Tag `v1.1.65` points at
-`28f3412590fdf719586d1a602274d2d3752225f9`; the release was published on
-24 December 2026 (16:03:56 CET, `publishedAt=2026-12-24T15:03:56Z`) as public
-`latest` with nine assets (`RELEASE_ALL_OK  v1.1.65 verified and public
-(9 assets)`, `--verify-only`: `RELEASE_ALL_OK  verified published release
-v1.1.65`). Local `Dist` holds the 1.1.65 packages, so the `DIST_ARTIFACTS`
-blocks describe 1.1.65. See
-`Docs/Release/v1.1.65/NOTIZEN.md`, `Docs/Release-1.1.65.md`,
-`Build/release_all_1.1.65_local.log`, `Build/automation_1.1.65.log`,
-`Build/unittest_1.1.65.log`, `Build/meshy_grox/` and
-`Build/android_1.1.65_device/check.log` for changes, sizes and SHA-256 values.
-The Android preflight gate checks the 1.1.65 package in local `Dist`. Runner
+Current build: **1.1.66** (`StoreVersion=83`, Android version code 83), built
+locally on 24 December 2026 and **not yet published**. It removes hot-path
+work without new gameplay: `SWS2PlayerMarker::Construct` preloads the four
+curse emblems once (`PreloadCurseIcons`, `TStrongObjectPtr<UTexture2D>` +
+`TUniquePtr<FSlateBrush>`; no PNG decode, texture creation or permanent
+`AddToRoot` in `OnPaint`), `WS2Curses::Line`/`EmblemIndex` share the curse
+lines between `WS2HeroAbility.cpp` and `WS2Hud.cpp`, `SendToAndroidWorker`
+measures/formats its `HAPTIC ... callUs` trace line only while a trace or the
+recorder is active (`WS2PackageTrace::IsEnabled()`), and the opt-in
+`WS2PerfRecorder` writes `perf_frames.csv`/`perf_haptics.csv` only with
+`[WS2.Performance] FrameTrace=True` in the internal Android
+`GameUserSettings.ini` or `-ws2perftrace`. Local release run
+(`Tools/release_all.py --version 1.1.66 ... --stop-after-sim`):
+`RELEASE_ALL_LOCAL_OK`, Shipping/Editor/BuildCookRun PASS, APK 232,591,059
+bytes, delta 1.1.65 -> 1.1.66 101,157,259 bytes (6 changed, 0 removed), update
+simulation PASS (530,691,489 bytes, 30 entries), download budget PASS
+(headroom 52,408,941 bytes). Automation `WS2.` 224/224 Success, 443 Python
+tests OK (2 environment skips). A Shipping candidate (identical code and
+version, 232,591,535 bytes) ran on the Poco F7 Pro (`f030379a`): combat
+practice run over 81.03 s / waves 1-3 (4083 active frames, 128 pulses; six
+in-combat screenshots and touch bursts, so not a screenshot-free measurement)
+shows post-warmup pulse frames (112 frames, 116 pulses) avg 16.573 ms /
+p95 18.787 ms / max 22.977 ms (1 over 20 ms, 0 over 33 ms) versus other
+frames avg 16.639 ms / p95 18.239 ms / max 52.397 ms; dense 1-s windows max
+22.977 ms vs quiet windows max 22.831 ms. The warm-up frame of 244.8 ms at
+8.2 s contains a touch pulse at its end, so a clean screenshot-free run is
+still missing; all four curse emblems were photographed in combat. Evidence:
+`Docs/evidence/android-perf-20261224/INDEX.md`.
+Before the final APK could be installed, the phone dropped off USB and Wi-Fi;
+the final-APK device run, the 1.1.66 ARM64 acceptance check, the tag and the
+publication remain open. Local `Dist` holds the 1.1.66 packages, so the
+`DIST_ARTIFACTS` blocks describe 1.1.66. See `Docs/Release/v1.1.66/NOTIZEN.md`,
+`Docs/Release-1.1.66.md`, `Build/release_all_1.1.66_local.log`,
+`Build/automation_1.1.66.log`, `Build/unittest_1.1.66.log` and
+`Docs/evidence/android-perf-20261224/` for changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.66 package in local `Dist`. Runner
 `WS2-HP-UE59` is offline.
 
-Previous release: **1.1.64** (`StoreVersion=81`, Android version code 81,
+Previous release: **1.1.65** (`StoreVersion=82`, Android version code 82,
+tag `v1.1.65` = `28f3412590fdf719586d1a602274d2d3752225f9`, published on
+24 December 2026 at 16:03:56 CET as public `latest` with nine assets). It
+remodels GROXS with Meshy and gives the four Russian curses Meshy emblem
+images; on Android haptics queue to a Java `HandlerThread` and
+`RequestHitStop` is skipped. See `Docs/Release/v1.1.65/NOTIZEN.md`.
+
+Older release: **1.1.64** (`StoreVersion=81`, Android version code 81,
 tag `v1.1.64` = `8e8e091bab994a15d48cc42056b3eda638517efa`). It turned
 T.Boehmer into GROXS (RAM T-shirt, glasses, Russian curse speech bubbles on
 the unchanged Rave team buff) and added the Christmas title image, the fixed
@@ -90,7 +106,7 @@ and clearer weapon/fusion effects; published on 24 December 2026 (14:37:41 CET,
 `publishedAt=2026-12-24T13:37:41Z`) as public `latest` with nine assets. See
 `Docs/Release/v1.1.64/NOTIZEN.md`.
 
-Older release: **1.1.63** (`StoreVersion=80`, Android version code 80,
+Earlier release: **1.1.63** (`StoreVersion=80`, Android version code 80,
 tag `v1.1.63` = `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`). It added the HUD
 profiles VOLL/KOMPAKT/MINIMAL, enemy role markers, buffered ability input,
 incremental instance buffers, proof-only development code and the Android
@@ -498,10 +514,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1E1BA333C120CE779B60C4453081302C32979D44EF4953CFB8A92148735ED6B8  427225764  WiesbadenSurvivors2-1.1.65.zip
-16F494A585AAC7C0E1A9CB086FA4C5B74C6370526375AE989959FF6F5F69ADC2   76597403  WiesbadenSurvivors2-1.1.65-debug-symbols.zip
-C5BCA39F845B133E758EFDF8253E6631E785619944041AA0452BA1C7BD395C45   21828121  WiesbadenSurvivors2-1.1.65-engine-extras.zip
-F0FB116C732C8D2F4866E3B8C233915D148592F0A67A9450AA477192554B50A1        319  WiesbadenSurvivors2-1.1.65.sha256
+4E48A255CD021BE27D51EC7E7B7425A5DCF764CC0194B201758BDF646D30353C  427231754  WiesbadenSurvivors2-1.1.66.zip
+FB46AC0A0A08C083B1B3E3FFB1E74EC312D557D1593B546D52D3CA9F2EC91F50   76544323  WiesbadenSurvivors2-1.1.66-debug-symbols.zip
+91A4B00ED29F56BCBC2752C3F9E0F174E846DA2F46341577DDC68B1A22FDB798   21828121  WiesbadenSurvivors2-1.1.66-engine-extras.zip
+F7139BC866FC11368E38F1A64E002592503C6DF286A8AF9BBA2A5082019D2F72        319  WiesbadenSurvivors2-1.1.66.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

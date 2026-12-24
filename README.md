@@ -4,6 +4,8 @@ Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.65 für Windows und Android (
 
 **Aktuelle Downloads 1.1.65:** **[Windows x64 1.1.65 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.65/WiesbadenSurvivors2-1.1.65-Windows-x64.zip)** · **[Android ARM64 1.1.65 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.65/WiesbadenSurvivors2-1.1.65-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.65](Docs/Release/v1.1.65/NOTIZEN.md)
 
+**Release 1.1.66 (24. Dezember 2026, lokal gebaut, Veröffentlichung ausstehend):** Leistungs-Feinschliff ohne neue Spielinhalte: Die vier Fluch-Symbole werden einmalig beim HUD-Aufbau vorgeladen (kein PNG-Dekodieren oder Texturerzeugen im Paint-Pfad, kein dauerhaftes `AddToRoot`), und die Android-Haptik formatiert Trace-Text nur noch bei aktiver Diagnose. Eine standardmäßig abgeschaltete Frame-/Haptik-Aufzeichnung ist im Shipping-Build enthalten. Ein Praxislauf der Shipping-APK auf dem Poco F7 Pro (mit sechs Screenshots während des Gefechts und Touch-Tippserien, also kein screenshotfreier Messlauf) zeigt in 3508 Kern-Frames nach 10 s Aufwärmzeit: 112 Pulse-Frames (116 Pulse) avg 16,573 ms / p95 18,787 ms / Max 22,977 ms (1 über 20 ms, 0 über 33 ms) gegenüber 3396 Frames ohne Haptikaufruf avg 16,639 ms / p95 18,239 ms / Max 52,397 ms; dichte 1-s-Fenster mit ≥3 Pulsen Max 22,977 ms gegenüber ruhigen Fenstern Max 22,831 ms. Der Aufwärmframe mit 244,8 ms bei 8,2 s enthält einen Touch-Puls an seinem Ende; ein sauberer, screenshotfreier Nachweis ohne Zusatzlast steht ebenso aus wie Messung und ARM64-Akzeptanzcheck mit der finalen 1.1.66-Release-APK (232.591.059 Bytes, Versionscode 83) und die Veröffentlichung, weil das Poco F7 Pro die Verbindung verlor. Belege: [Docs/evidence/android-perf-20261224/INDEX.md](Docs/evidence/android-perf-20261224/INDEX.md).
+
 **Release 1.1.65 (24. Dezember 2026):** **GROXS** hat ein neues, mit Meshy erstelltes 3D-Modell mit PBR-Texturen, und seine vier russischen Flüche zeigen eigene Meshy-Bildsymbole in einer gelb-schwarzen HUD-Sprechblase (keine Sprachausgabe). Auf Android laufen Vibrationspulse jetzt asynchron auf einem eigenen Java-Arbeitsthread und werden gebündelt; der kurze globale Treffer-Zeitstopp entfällt dort (Kamera-Kick und Klang bleiben). Die Android-APK misst 232.587.499 Bytes (Versionscode 82); Automation 224/224 Success, Python 443 Tests OK (2 Umgebungs-Skips), der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit `ANDROID_ARM64_ACCEPTANCE_OK`. [Release-Notizen 1.1.65](Docs/Release/v1.1.65/NOTIZEN.md) · [Docs/Release-1.1.65.md](Docs/Release-1.1.65.md) · [GitHub-Release 1.1.65](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.65).
 
 **Release 1.1.64 (24. Dezember 2026):** Aus T.Boehmer wird **GROXS**: ein 2,20-m-Riese mit gelbem RAM-T-Shirt, dicker schwarzer Brille und russischen Flüchen als Text-Sprechblase bei seiner Fähigkeit (Mechanik unverändert). Dazu kommen der Winter-Titlescreen, die feste 2,5D-Isometrie in allen Modi, weich auf 20 cm absinkende Okkluder in den Arenen, intelligente Wellenrollen (Schwarm/Kessel/Belagerung ab Welle 4 mit Schwarmverhalten) und klarere Waffen- und Fusionseffekte. Die Android-APK misst 230.021.319 Bytes (Versionscode 81); Automation 224/224 Success, Python 443 Tests OK (2 Umgebungs-Skips), der ARM64-Gerätecheck auf dem Poco F7 Pro endete mit `ANDROID_ARM64_ACCEPTANCE_OK`. [Release-Notizen 1.1.64](Docs/Release/v1.1.64/NOTIZEN.md) · [Docs/Release-1.1.64.md](Docs/Release-1.1.64.md) · [GitHub-Release 1.1.64](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64).
@@ -40,7 +42,9 @@ weitere Performance-Arbeit sowie aus 1.1.64 der Umbau von T.Boehmer zu GROXS
 feste 2,5D-Isometrie, die Okkluder-Absenkung, die intelligenten Wellenrollen mit
 Schwarmverhalten und die klareren Waffen- und Fusionseffekte sowie aus 1.1.65
 das Meshy-Modell für GROXS, die Fluch-Bildsymbole und die asynchrone
-Android-Vibration ohne Treffer-Zeitstopp.
+Android-Vibration ohne Treffer-Zeitstopp sowie aus 1.1.66 die vorgeladenen
+Fluch-Symbole, die Haptik-Hotline ohne Trace-Arbeit und die opt-in
+Frame-/Haptik-Aufzeichnung für die Geräteabnahme.
 Geräteabhängige Punkte (LAN mit zwei echten Geräten, Leistung/Thermik,
 In-App-Update am Telefon, hörbare Abnahme und Sichtprüfung am Gerät) bleiben
 ausdrücklich offen. Details und Prüfsummen stehen in den
@@ -64,7 +68,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 - Das Projekt läuft mit **Unreal Engine 5.9.0** (`WiesbadenSurvivors2.uproject` → `EngineAssociation 5.9`). Windows benötigt die C++-Werkzeuge von Visual Studio 2022. Für Android braucht der Paketbau ein von Unreal unterstütztes SDK, NDK und JDK.
 - Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die Wiederherstellung der UE-5.9-Umgebung und die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md); `python Tools/check_ue59_build_env.py` prüft die Voraussetzungen read-only.
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK mit QR-Alias, Update-Simulation, Upload mit Wiederholung bei Netzfehlern. Alle Assets landen zuerst in einem Draft-Release; erst nach bestandener Prüfung von Vorhandensein, Größe, SHA-256, Prüfsummendateien, APK-v2-Signatur und `releases/latest` wird veröffentlicht. Bei einer Abweichung bleibt das Release Draft. Der Tag-Workflow `.github/workflows/windows-release.yml` nutzt denselben Pfad mit `--skip-build --skip-sim`; `--verify-only` prüft ein veröffentlichtes Release ohne Änderung.
-- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.65` (82), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.66` (83), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
 - Der lokale Paketbau verwendet `python Tools/package_lan_pair.py --out <neuer Zielordner>`. Das Skript erstellt und überprüft das Windows-ZIP und die signierte Android-APK aus demselben Quellstand.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
@@ -72,6 +76,54 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.66 (Windows und Android, lokal gebaut, Veröffentlichung ausstehend)
+
+1.1.66 ist ein Leistungs- und Nachweis-Release ohne neue Spielinhalte. Die
+vier Fluch-Symbole lädt `SWS2PlayerMarker::Construct` jetzt einmalig in
+`PreloadCurseIcons()` (`TStrongObjectPtr<UTexture2D>`, `TUniquePtr<FSlateBrush>`);
+im `OnPaint` werden nur noch Kopien der vorgeladenen Brushes gezeichnet.
+`WS2Curses::Line`/`EmblemIndex` in `Source/WS2Core/Public/WS2CurseLines.h`
+teilen sich Fähigkeit und HUD. `SendToAndroidWorker` in `WS2Haptics.cpp` misst
+und formatiert `HAPTIC ... callUs` nur noch bei aktivem Trace oder aktiver
+Aufzeichnung; `WS2PackageTrace` cacht seinen Pfad. Der neue opt-in
+`WS2PerfRecorder` schreibt `perf_frames.csv` und `perf_haptics.csv` nur mit
+`[WS2.Performance] FrameTrace=True` in der internen
+`GameUserSettings.ini` (Shipping) oder `-ws2perftrace` (Development).
+Der lokale Lauf
+`python Tools/release_all.py --version 1.1.66 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.66 --sim-work D:/WS2-Update-Sim-1.1.66
+--zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK`; Shipping, Editor und BuildCookRun sind bestanden
+(`RELEASE_BUILD_OK steps=3`), die Android-APK misst 232.591.059 Bytes
+(Budget 285.000.000 Bytes, eingebettete Spieldaten 151.302.100 Bytes), das
+Delta 1.1.65 → 1.1.66 ist 101.157.259 Bytes groß (6 geändert, 0 entfernt,
+96,5 MiB), und die Update-Simulation 1.1.65 → 1.1.66 bestand mit 30 entpackten
+Einträgen (Download 530.691.489 Bytes) ohne neue Anfrage nach dem Neustart.
+Automation `WS2.` 224/224 Success, Python 443 Tests OK (2 Umgebungs-Skips),
+`git diff --check` sauber. Der Praxislauf mit der Shipping-APK (Kandidat mit
+identischem Code, 232.591.535 Bytes) auf dem Poco F7 Pro ist in
+[Docs/evidence/android-perf-20261224/INDEX.md](Docs/evidence/android-perf-20261224/INDEX.md)
+belegt; er enthält sechs Fluch-Screenshots während des Gefechts und ist kein
+screenshotfreier Messlauf. Alle vier Fluch-Symbole wurden in diesem Build im
+Gefecht fotografiert. Die finale Release-APK konnte nach dem lokalen Build
+nicht mehr installiert werden, weil das Gerät während des Builds die
+USB-Verbindung und WLAN verlor; sauberer Messlauf, ARM64-Akzeptanzcheck und
+Veröffentlichung von 1.1.66 bleiben bis zum erneuten Anschließen offen.
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.66-Windows-x64.zip` | 427.231.754 | `4E48A255CD021BE27D51EC7E7B7425A5DCF764CC0194B201758BDF646D30353C` |
+| `WiesbadenSurvivors2-1.1.66-Android-arm64.apk` | 232.591.059 | `D4E84B5CEB83AD866B36DE80B7E95A707CE6BF37390646E9AF528D052FFA2500` |
+| `WiesbadenSurvivors2-1.1.66-debug-symbols.zip` | 76.544.323 | `FB46AC0A0A08C083B1B3E3FFB1E74EC312D557D1593B546D52D3CA9F2EC91F50` |
+| `WiesbadenSurvivors2-1.1.66-engine-extras.zip` | 21.828.121 | `91A4B00ED29F56BCBC2752C3F9E0F174E846DA2F46341577DDC68B1A22FDB798` |
+| `WiesbadenSurvivors2-1.1.65-to-1.1.66-Windows-x64-delta.zip` | 101.157.259 | `E765B906F29FE5F00D81556BA8D98379833EB8C9B9750A64888CED8B7349BD9A` |
+
+Die 1.1.66-APK hat Versionscode 83, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur mit dem
+gepinnten Zertifikat. Details stehen in
+[Docs/Release-1.1.66.md](Docs/Release-1.1.66.md) und
+[Docs/Release/v1.1.66/NOTIZEN.md](Docs/Release/v1.1.66/NOTIZEN.md).
 
 ### Release 1.1.65 (Windows und Android, veröffentlicht)
 
@@ -619,10 +671,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1E1BA333C120CE779B60C4453081302C32979D44EF4953CFB8A92148735ED6B8  427225764  WiesbadenSurvivors2-1.1.65.zip
-16F494A585AAC7C0E1A9CB086FA4C5B74C6370526375AE989959FF6F5F69ADC2   76597403  WiesbadenSurvivors2-1.1.65-debug-symbols.zip
-C5BCA39F845B133E758EFDF8253E6631E785619944041AA0452BA1C7BD395C45   21828121  WiesbadenSurvivors2-1.1.65-engine-extras.zip
-F0FB116C732C8D2F4866E3B8C233915D148592F0A67A9450AA477192554B50A1        319  WiesbadenSurvivors2-1.1.65.sha256
+4E48A255CD021BE27D51EC7E7B7425A5DCF764CC0194B201758BDF646D30353C  427231754  WiesbadenSurvivors2-1.1.66.zip
+FB46AC0A0A08C083B1B3E3FFB1E74EC312D557D1593B546D52D3CA9F2EC91F50   76544323  WiesbadenSurvivors2-1.1.66-debug-symbols.zip
+91A4B00ED29F56BCBC2752C3F9E0F174E846DA2F46341577DDC68B1A22FDB798   21828121  WiesbadenSurvivors2-1.1.66-engine-extras.zip
+F7139BC866FC11368E38F1A64E002592503C6DF286A8AF9BBA2A5082019D2F72        319  WiesbadenSurvivors2-1.1.66.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

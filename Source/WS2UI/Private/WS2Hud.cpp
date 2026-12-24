@@ -7,6 +7,7 @@
 
 #include "WS2CombatFeel.h"
 #include "WS2CoopSignals.h"
+#include "WS2CurseLines.h"
 #include "WS2DailyShare.h"
 #include "WS2Data.h"
 #include "WS2Dart.h"
@@ -34,6 +35,7 @@
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
 #include "Slate/SGameLayerManager.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Accessibility/SlateWidgetAccessibleTypes.h"
 #include "Widgets/Images/SImage.h"
@@ -61,35 +63,6 @@ namespace
 	{
 		const FString Filename = FPaths::ProjectContentDir() / TEXT("Data/Icons") / Folder / (Id.ToLower() + TEXT(".png"));
 		return FPaths::FileExists(Filename) ? FImageUtils::ImportFileAsTexture2D(Filename) : nullptr;
-	}
-
-	// The four Raver curses from WS2HeroAbility.cpp, in the same order. Each
-	// line shows its own Meshy emblem (fly, matryoshka, imp, fir branch).
-	int32 CurseIconIndex(const FString& Speech)
-	{
-		static const TMap<FString, int32> Curses = {
-			{ FString(TEXT("Бляха-муха!")), 1 },
-			{ FString(TEXT("Твою мать!")), 2 },
-			{ FString(TEXT("Чёрт побери!")), 3 },
-			{ FString(TEXT("Да ёлки-палки!")), 4 } };
-		const int32* Found = Curses.Find(Speech);
-		return Found ? *Found : 0;
-	}
-
-	UTexture2D* CurseIcon(int32 Index)
-	{
-		static TMap<int32, UTexture2D*> Cache;
-		if (UTexture2D** Found = Cache.Find(Index))
-		{
-			return *Found;
-		}
-		UTexture2D* Texture = LoadCatalogIcon(TEXT("Curses"), FString::Printf(TEXT("curse_%02d"), Index));
-		if (Texture)
-		{
-			Texture->AddToRoot();
-		}
-		Cache.Add(Index, Texture);
-		return Texture;
 	}
 
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
@@ -524,10 +497,44 @@ namespace
 		{
 			ViewportPosition = InArgs._ViewportPosition;
 			SpeechText = InArgs._SpeechText;
+			PreloadCurseIcons();
 			ForceVolatile(true);
 		}
 
-	private:
+		private:
+		// The four Meshy emblems are decoded and uploaded once when the HUD is
+		// constructed, never inside OnPaint. The widget owns the UTextures through
+		// TStrongObjectPtr, so there is no AddToRoot lifetime leak.
+		void PreloadCurseIcons()
+		{
+			for (int32 Index = 1; Index <= WS2Curses::Count; ++Index)
+			{
+				const FString Filename = FPaths::ProjectContentDir() / TEXT("Data/Icons/Curses")
+					/ FString::Printf(TEXT("curse_%02d.png"), Index);
+				if (!FPaths::FileExists(Filename))
+				{
+					continue;
+				}
+				UTexture2D* Texture = FImageUtils::ImportFileAsTexture2D(Filename);
+				if (!Texture)
+				{
+					continue;
+				}
+				CurseTextures[Index - 1].Reset(Texture);
+				TUniquePtr<FSlateBrush> Brush = MakeUnique<FSlateBrush>();
+				Brush->SetResourceObject(Texture);
+				Brush->DrawAs = ESlateBrushDrawType::Image;
+				Brush->Tiling = ESlateBrushTileType::NoTile;
+				Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				CurseBrushes[Index - 1] = MoveTemp(Brush);
+			}
+		}
+
+		const FSlateBrush* CurseBrush(int32 Index) const
+		{
+			return Index >= 1 && Index <= WS2Curses::Count ? CurseBrushes[Index - 1].Get() : nullptr;
+		}
+
 		FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
 
 		int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
@@ -571,9 +578,9 @@ namespace
 				const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(15.f * Unit));
 				const FVector2D TextSize = FSlateApplication::Get().GetRenderer()
 					->GetFontMeasureService()->Measure(Speech, Font);
-				const int32 Curse = CurseIconIndex(Speech);
-				UTexture2D* CurseTexture = Curse > 0 ? CurseIcon(Curse) : nullptr;
-				const bool bCurse = CurseTexture != nullptr;
+				const int32 Curse = WS2Curses::EmblemIndex(Speech);
+				const FSlateBrush* CurseEmblem = CurseBrush(Curse);
+				const bool bCurse = CurseEmblem != nullptr;
 				const float PadX = 12.f * Unit;
 				const float PadY = 7.f * Unit;
 				const float Gap = 7.f * Unit;
@@ -622,10 +629,7 @@ namespace
 				int32 NextLayer = BubbleLayer + 5;
 				if (bCurse)
 				{
-					FSlateBrush IconBrush;
-					IconBrush.SetResourceObject(CurseTexture);
-					IconBrush.DrawAs = ESlateBrushDrawType::Image;
-					IconBrush.Tiling = ESlateBrushTileType::NoTile;
+					FSlateBrush IconBrush = *CurseEmblem;
 					IconBrush.ImageSize = FVector2D(IconSize, IconSize);
 					FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 4,
 						Geometry.ToPaintGeometry(FVector2D(IconSize, IconSize),
@@ -647,6 +651,8 @@ namespace
 
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
 		TAttribute<FString> SpeechText;
+		TStrongObjectPtr<UTexture2D> CurseTextures[WS2Curses::Count];
+		TUniquePtr<FSlateBrush> CurseBrushes[WS2Curses::Count];
 	};
 
 	TSharedRef<SWidget> StatRow(bool bMobile, const FString& Label, TAttribute<FText> Value,

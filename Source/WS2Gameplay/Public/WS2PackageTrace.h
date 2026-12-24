@@ -14,6 +14,24 @@ namespace WS2PackageTrace
 	/** Test hook: when set, every trace line is copied here before the file write. */
 	inline TArray<FString>* GCaptureLines = nullptr;
 
+	/** Cached -ws2trace=<file> path; parsed once instead of on every trace call. */
+	inline const FString& TracePath()
+	{
+		static const FString Cached = []()
+		{
+			FString Value;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2trace="), Value);
+			return Value;
+		}();
+		return Cached;
+	}
+
+	/** True when file tracing or the test capture hook is active. */
+	inline bool IsEnabled()
+	{
+		return GCaptureLines != nullptr || !TracePath().IsEmpty();
+	}
+
 	/** Appends one acceptance line to the path passed with -ws2trace=<file>. */
 	inline void Write(const FString& Line)
 	{
@@ -21,8 +39,8 @@ namespace WS2PackageTrace
 		{
 			GCaptureLines->Add(Line);
 		}
-		FString Path;
-		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2trace="), Path) || Path.IsEmpty())
+		const FString& Path = TracePath();
+		if (Path.IsEmpty())
 		{
 			return;
 		}

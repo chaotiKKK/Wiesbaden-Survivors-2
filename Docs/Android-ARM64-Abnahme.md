@@ -24,7 +24,7 @@ physische ARM64-Abnahmecheck. Für 1.1.48 erwartete er standardmäßig
 `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` mit `versionName=1.1.48`,
 `versionCode=65`, `native=arm64-v8a` und SHA-256
 `861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6`.
-Seit 1.1.65 ist der Default 1.1.65 (82); für ältere APKs die passende
+Seit 1.1.66 ist der Default 1.1.66 (83); für ältere APKs die passende
 Version mit `--expected-version` und `--expected-version-code` mitgeben.
 Der Lauf zur 1.1.64-APK am 24. Dezember 2026 auf dem Poco F7 Pro (`f030379a`)
 endete mit `ANDROID_ARM64_ACCEPTANCE_OK` (Belege in `HANDOFF.md` und
@@ -32,6 +32,38 @@ endete mit `ANDROID_ARM64_ACCEPTANCE_OK` (Belege in `HANDOFF.md` und
 Der Lauf zur 1.1.65-APK am 24. Dezember 2026 auf demselben Gerät endete
 ebenfalls mit `ANDROID_ARM64_ACCEPTANCE_OK` (Version 1.1.65/82, APK-Hash
 `c1fb9ae7…ba204e31`, Belege in `Build/android_1.1.65_device/`).
+Für 1.1.66 (83) ist die finale APK lokal gebaut
+(`C:/WS2-Android-1.1.66/WiesbadenSurvivors2-Android-arm64.apk`, 232.591.059
+Bytes), der Abnahmecheck mit dieser APK steht aber aus, weil das Poco F7 Pro
+während des Release-Builds USB- und WLAN-Verbindung verlor (`adb devices`
+leer, kein PnP-Gerät). `check_android_arm64_device.py` mit der finalen APK
+endete mit `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (`FAIL target: requested serial
+f030379a is not attached`; APK-Identität 1.1.66/83 PASS,
+`Build/android_1.1.66_device/check.log`). Die Frame-/Haptik-Aufzeichnung der
+Shipping-APK im Gefecht ist für den Kandidaten mit identischem Code als
+Praxislauf dokumentiert: `Docs/evidence/android-perf-20261224/INDEX.md` (u. a.
+112 Pulse-Frames nach 10 s Aufwärmzeit avg 16,573 ms, Max 22,977 ms, 0 über
+33 ms; dichte 1-s-Fenster Max 22,977 ms gegenüber ruhigen Fenstern Max
+22,831 ms). Der Praxislauf enthält sechs Screenshots während des Gefechts und
+Touch-Tippserien; der Aufwärmframe mit 244,8 ms bei 8,2 s enthält einen
+Touch-Puls an seinem Ende. Ein screenshotfreier Messlauf auf der finalen
+Release-APK steht aus.
+
+### Messaufzeichnung auf dem Gerät (opt-in)
+
+Die Shipping-APK enthält `WS2PerfRecorder` standardmäßig abgeschaltet. Für
+einen Messlauf `[WS2.Performance]` mit `FrameTrace=True` in die **interne**
+`Saved/Config/Android/GameUserSettings.ini` schreiben (Shipping ignoriert
+externe `Saved`-Pfade; Zugriff über `adb shell run-as
+de.wiesbadensurvivors.ws2`, Datei unter
+`files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/`).
+Entwicklung-Builds können stattdessen `-ws2perftrace` übergeben. Der Lauf
+schreibt `Saved/WS2/perf_frames.csv` (`time_sec,frame_ms,wave,alive,shop,
+levelup,run,finished`) und `perf_haptics.csv` (`time_sec,event,duration_ms,
+usage,call_us`). Auswertung: `Docs/evidence/android-perf-20261224/analyze_perf.py`;
+Treiber für Navigation, Kiting, Fähigkeit und Touch-Serien:
+`Docs/evidence/android-perf-20261224/ws2_drive.py`. Nach der Messung den
+Schlüssel wieder entfernen und die CSV-Dateien löschen.
 
 Ein Lauf endet nur dann mit `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0), wenn alle
 Nachweise real vorliegen:

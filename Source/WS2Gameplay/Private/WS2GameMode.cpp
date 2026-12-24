@@ -19,6 +19,7 @@
 #include "WS2CoopSignals.h"
 #include "WS2UpgradeFeel.h"
 #include "WS2Haptics.h"
+#include "WS2PerfRecorder.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -1231,6 +1232,8 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		Sample.Ms = static_cast<float>((Now - LastFrameClock) * 1000.0);
 		Sample.Tag = CurrentFrameTag;
 		FrameSamples.Add(Sample);
+		WS2PerfRecorder::RecordFrame(Now, Sample.Ms, State.Wave, Crowd ? Crowd->GetAliveCount() : 0,
+			bShopOpen, bLevelUpShop, bRunStarted, HasFinishedRun());
 #if !UE_BUILD_SHIPPING
 		if (WS2FrameProbe::IsEnabled())
 		{
@@ -3815,6 +3818,7 @@ void AWS2GameMode::CompleteWaveClear()
 
 void AWS2GameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	WS2PerfRecorder::FlushBlocking();
 	WS2Diagnostics::MarkCleanExit();
 	Super::EndPlay(EndPlayReason);
 }

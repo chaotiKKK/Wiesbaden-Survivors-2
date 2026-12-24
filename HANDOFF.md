@@ -7730,3 +7730,132 @@ unverändert nur für `-r2`/`-r4`.
   <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.65>.
   Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
   `WS2-HP-UE59` in `queued`, weil der Runner offline ist.
+
+## Arbeitsstand 24. Dezember 2026 – Release 1.1.66 (lokal gebaut, Veröffentlichung ausstehend)
+
+### Änderungen (ohne neue Features)
+
+- **Fluch-Symbole vorgeladen:** `Source/WS2Core/Public/WS2CurseLines.h` (neu)
+  enthält `WS2Curses::Line`/`EmblemIndex`; `WS2HeroAbility.cpp` und
+  `WS2Hud.cpp` nutzen sie gemeinsam. `SWS2PlayerMarker::Construct` ruft
+  `PreloadCurseIcons()` einmalig auf und hält die vier Texturen in
+  `TStrongObjectPtr<UTexture2D>` sowie die Brushes in
+  `TUniquePtr<FSlateBrush>`. Im `OnPaint` werden nur noch Kopien der
+  vorgeladenen Brushes gezeichnet; kein `ImportFileAsTexture2D`, keine
+  Texturerzeugung und kein `AddToRoot` mehr im Paint-Pfad.
+- **Haptik-Hotline:** `WS2PackageTrace` cacht den Trace-Pfad und bietet
+  `IsEnabled()`; `SendToAndroidWorker` in `WS2Haptics.cpp` nimmt den
+  Trigger-Zeitpunkt entgegen und misst/formatiert `HAPTIC ... callUs` nur bei
+  aktivem Trace oder Aufzeichnung. JNI-Aufruf und Haptik-Gates unverändert;
+  Windows-Verhalten unverändert.
+- **Messaufzeichnung:** `WS2PerfRecorder.h/.cpp` (neu) ist standardmäßig aus
+  und schreibt nur mit `[WS2.Performance] FrameTrace=True` in der internen
+  Android-`GameUserSettings.ini` (Shipping) oder `-ws2perftrace`
+  (Development) `Saved/WS2/perf_frames.csv` (`time_sec,frame_ms,wave,alive,
+  shop,levelup,run,finished`) und `perf_haptics.csv` (`time_sec,event,
+  duration_ms,usage,call_us`). `WS2GameMode::Tick` ruft `RecordFrame`,
+  `EndPlay` ruft `FlushBlocking`.
+- **Version:** `Config/DefaultGame.ini` 1.1.66/`Tag=v1.1.66`,
+  `Config/Android/AndroidEngine.ini` 1.1.66/`StoreVersion=83`,
+  `WS2WhatsNew.cpp` Eintrag 1.1.66,
+  `Tools/check_android_arm64_device.py` und Tests auf 1.1.66 (83).
+
+### Gerätemessung (Shipping-APK, Poco F7 Pro `f030379a`, Android 17/API 37)
+
+- **Gemessener Build:** Shipping-Kandidat 1.1.66/83
+  (`C:/WS2-Android-1.1.66-cand2/WiesbadenSurvivors2-Android-arm64.apk`,
+  232.591.535 Bytes, SHA-256
+  `BAC3891AEF97AECE4FC398C30CE114B57DB17AC3E779DB5A669A8B018C65A6FF`),
+  Code und Versionsnummer identisch mit der finalen Release-APK; danach nur
+  „Was ist neu“-Text und Update-Notiz umformuliert.
+- **Ablauf:** Echter Kaltstart, ADB-Touch-Navigation zu GROXS/Neroberg,
+  Kiting per D-Pad-Halten, Fähigkeit per X-Tipp, dichte Touch-Tippfolgen auf
+  „A Feuern“, Shop mit „Fertig“. Die Rohdaten stammen aus dem Übungslauf
+  `ws2_drive.py practice` (`Build/practice2`) mit sechs Fluch-Screenshots
+  während des Gefechts und Touch-Tippserien; es ist kein screenshotfreier
+  Messlauf. Interne `GameUserSettings.ini` mit `FrameTrace=True`.
+- **Ergebnis:** 81,03 s aktiver Kampf (Wellen 1–3), 4083 Frames, 128
+  Haptikpulse im Kampf (`bresche_break` 55, `touch` 48, `ability` 4,
+  `damage` 20, `flow_ready` 1). Nach 10 s Aufwärmzeit: 112 Pulse-Frames
+  (116 Pulse im Frame-Intervall) avg 16,573 ms / p95 18,787 ms / Max
+  22,977 ms (1 über 20 ms, 0 über 33 ms) gegenüber 3396 Frames ohne
+  Haptikaufruf avg 16,639 ms / p95 18,239 ms / Max 52,397 ms; 1-s-Fenster
+  mit ≥3 Pulsen (16 Fenster) avg 16,633 ms / p95 18,161 ms / Max 22,977 ms
+  gegen ruhige 1-s-Fenster (10) avg 16,690 ms / p95 18,151 ms / Max
+  22,831 ms. Der Aufwärmframe mit 244,837 ms bei 8,216 s enthält den
+  Touch-Puls (0,774 ms vor dem Sample) und ist der einzige Pulse-Frame über
+  33 ms; die Spitzen mit 258,0 ms (1,25 s), 73,1 ms (0,07 s), 41,6 ms
+  (0,0 s) sowie die Wellen-3-Spitzen 52,397/43,015 ms (69,23/69,27 s)
+  enthalten keinen Haptikaufruf. `call_us` max 1.245,8 µs (erster
+  Bresche-Aufruf), sonst unter 300 µs; `ability` 12,2–42,9 µs, `touch`
+  36,8–278,8 µs.
+- **Fluch-Symbole:** Vier volle 3200×1440-Screenshots aus demselben Build:
+  `Docs/evidence/android-perf-20261224/curse_01_fliege.png` bis
+  `curse_04_tannenzweig.png` (Fliege, Matrjoschka, Teufel, Tannenzweig);
+  Roh-CSVs, `analysis.json`, `INDEX.md`, `ws2_drive.py`, `analyze_perf.py` im
+  selben Ordner.
+
+### Prüfungen und Builds
+
+- **Editor-/Shipping-Build + lokaler Release-Lauf:** `python Tools/release_all.py
+  --version 1.1.66 --ue-root D:/Epic-Unreal/UE_5.9 --android-out
+  C:/WS2-Android-1.1.66 --sim-work D:/WS2-Update-Sim-1.1.66 --zen-cache
+  C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
+  `RELEASE_ALL_LOCAL_OK` (`Build/release_all_1.1.66_local.log`); Shipping,
+  Editor, BuildCookRun `PASS` (`RELEASE_BUILD_OK steps=3`); Android-APK
+  232.591.059 Bytes (Versionscode 83), eingebettete Spieldaten 151.302.100
+  Bytes, Budget `headroom_bytes=52408941`; Delta 1.1.65 → 1.1.66 101.157.259
+  Bytes (6 geändert, 0 entfernt, 96,5 MiB); Update-Simulation 1.1.65 → 1.1.66
+  `PASS` (530.691.489 Bytes, 30 Einträge, Neustart ohne neue Anfrage).
+- **UE-Automation:** 224/224 Success, 0 Fehlschläge, Exit 0
+  (`Build/automation_1.1.66.log`).
+- **Python:** 443 Tests OK, 2 übersprungen, Exit 0
+  (`Build/unittest_1.1.66.log`); `git diff --check` sauber.
+- **Artefakte:** Windows-ZIP 427.231.754 Bytes
+  `4E48A255CD021BE27D51EC7E7B7425A5DCF764CC0194B201758BDF646D30353C`;
+  APK 232.591.059 Bytes
+  `D4E84B5CEB83AD866B36DE80B7E95A707CE6BF37390646E9AF528D052FFA2500`;
+  Debug-Symbole 76.544.323 Bytes
+  `FB46AC0A0A08C083B1B3E3FFB1E74EC312D557D1593B546D52D3CA9F2EC91F50`;
+  Engine-Extras 21.828.121 Bytes
+  `91A4B00ED29F56BCBC2752C3F9E0F174E846DA2F46341577DDC68B1A22FDB798`;
+  Delta 1.1.65 → 1.1.66 101.157.259 Bytes
+  `E765B906F29FE5F00D81556BA8D98379833EB8C9B9750A64888CED8B7349BD9A`.
+- **Dokumentation:** `Docs/Release/v1.1.66/NOTIZEN.md`, `Docs/Release-1.1.66.md`,
+  README, AGENTS, `Docs/LAN_VALIDATION_RUNBOOK.md`,
+  `Docs/Android-Download-Groesse.md`, `Docs/Android-ARM64-Abnahme.md` und
+  `Docs/evidence/android-perf-20261224/` beschreiben 1.1.66; die
+  `DIST_ARTIFACTS`-Blöcke führen die 1.1.66-Pakete. 1.1.65 bleibt das
+  veröffentlichte `latest`. `package_windows_release.py --check-docs` endete
+  mit `PASS`/`DOC_ARTIFACTS_OK`; `release_all.py --verify-only --version
+  1.1.65 --android-out C:/WS2-Android-1.1.65` endete mit `RELEASE_ALL_OK
+  verified published release v1.1.65`.
+
+### Blockiert / offen
+
+- **Poco F7 Pro nicht mehr verbunden:** Während des lokalen Release-Builds
+  verlor das Gerät USB- und WLAN-Verbindung (`adb devices` leer, kein
+  PnP-Gerät mit `VID_2717`/`VID_18D1`, Ping auf 192.168.1.157 100 % Verlust;
+  `adb kill-server/start-server`, `adb reconnect`, `pnputil /scan-devices`
+  ohne Erfolg). Deshalb konnte die finale 1.1.66-APK nicht mehr installiert,
+  nicht auf dem Gerät gemessen und nicht mit `check_android_arm64_device.py`
+  abgenommen werden. `check_android_arm64_device.py` mit der finalen APK
+  endete mit `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (`FAIL target: requested
+  serial f030379a is not attached`; APK-Identität 1.1.66/83 PASS;
+  `Build/android_1.1.66_device/check.log`, Gerätezustand in
+  `Build/android_1.1.66_device/device_offline.txt`). Der finale Gerätelauf,
+  `ANDROID_ARM64_ACCEPTANCE_OK` für 1.1.66/83, ein screenshotfreier Messlauf,
+  Tag/Publish und `--verify-only --version 1.1.66` stehen bis zum erneuten
+  Anschließen aus. Der Quellstand wird auf dem Branch
+  `ws2/gamefeel-1.1.25-20261214` als Commit gesichert.
+- **1.1.65-Veröffentlichung:** unverändert öffentlich (Tag `v1.1.65` =
+  `28f3412590fdf719586d1a602274d2d3752225f9`, neun Assets); GitHub-Body und
+  `Docs/Release/v1.1.65/NOTIZEN.md` deckungsgleich; `--verify-only --version
+  1.1.65 --android-out C:/WS2-Android-1.1.65` endete mit
+  `RELEASE_ALL_OK  verified published release v1.1.65`
+  (`Build/release_all_1.1.65_verify.log`).
+- **Allgemein:** Keine menschliche Spielprüfung mit 1.1.66, kein Soak-/
+  Thermik-Lauf, kein In-App-Update-Weg 1.1.65 → 1.1.66 auf dem Telefon;
+  Haptik nur auf Poco F7 Pro (Android 17) geprüft. Öffentlicher Relay-Server,
+  LAN-Prüfung mit zwei echten Geräten und hörbare Abnahme bleiben offen;
+  Runner `WS2-HP-UE59` ist offline.

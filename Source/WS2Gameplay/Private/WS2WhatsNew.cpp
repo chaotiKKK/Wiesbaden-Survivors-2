@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.66"),
+			{
+				TEXT("Leistung: Die vier Fluch-Symbole werden einmalig beim HUD-Aufbau geladen statt beim Zeichnen; Vibrationspulse bauen nur bei aktiver Diagnose Trace-Text."),
+				TEXT("Android: Die Frame- und Haptik-Aufzeichnung für die Geräteabnahme ist standardmäßig aus; das Verhalten auf Windows bleibt unverändert."),
+				TEXT("Android: Versionscode 83; das Update von 1.1.65 ist auf Windows als Delta verfügbar."),
+				TEXT("Balance, Klänge, Fluchtexte und Spielinhalte bleiben gegenüber 1.1.65 unverändert."),
+			}
+		},
+		{
 			TEXT("1.1.65"),
 			{
 				TEXT("GROXS: Neues Meshy-Modell mit gelbem RAM-T-Shirt, Brille und PBR-Texturen; die vier russischen Flüche erscheinen als eigene Bildsymbole in einer gelb-schwarzen Sprechblase."),

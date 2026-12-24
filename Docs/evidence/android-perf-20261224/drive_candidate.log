@@ -1,0 +1,33 @@
+[16:57:22] start panel ready
+[16:57:26] run started: {'t': 397005.182857, 'ms': 17.122, 'wave': 1, 'alive': 6, 'shop': 0, 'levelup': 0, 'run': 1, 'finished': 0}
+[16:57:28] cast ability tap #1 at 1.9s
+[16:57:31] screenshot cast_1.png
+[16:57:32] cast 1 confirmed (tap at 1.9s, checked +4.2s)
+[16:57:34] touch burst (10 taps) at 7.8s
+[16:57:42] cast ability tap #2 at 15.4s
+[16:57:44] screenshot cast_2.png
+[16:57:46] SHOP open at 19.5s state={'t': 397023.306132, 'ms': 13.964, 'wave': 1, 'alive': 0, 'shop': 1, 'levelup': 0, 'run': 1, 'finished': 0}
+[16:57:47] tap Fertig at t=21.2s
+[16:57:49] tap Fertig at t=22.9s
+[16:57:50] cast 2 confirmed (tap at 15.4s, checked +8.6s)
+[16:57:50] touch burst (10 taps) at 24.0s
+[16:57:56] cast ability tap #3 at 30.0s
+[16:57:59] screenshot cast_3.png
+[16:58:00] cast 3 confirmed (tap at 30.0s, checked +4.2s)
+[16:58:02] touch burst (10 taps) at 35.9s
+[16:58:10] cast ability tap #4 at 43.4s
+[16:58:12] screenshot cast_4.png
+[16:58:14] touch burst (10 taps) at 47.6s
+[16:58:15] cast 4 NOT confirmed; retry
+[16:58:17] cast ability tap #5 at 50.2s
+[16:58:18] screenshot cast_5.png
+[16:58:20] SHOP open at 53.6s state={'t': 397056.100401, 'ms': 16.842, 'wave': 2, 'alive': 0, 'shop': 1, 'levelup': 0, 'run': 1, 'finished': 0}
+[16:58:21] tap Fertig at t=55.1s
+[16:58:23] cast 5 NOT confirmed; retry
+[16:58:25] cast ability tap #6 at 58.8s
+[16:58:28] screenshot cast_6.png
+[16:58:28] touch burst (10 taps) at 61.3s
+[16:58:28] cast 6 confirmed (tap at 58.8s, checked +3.2s)
+[16:58:37] time limit reached
+[16:58:42] haptic counts so far: {'bresche_break': 55, 'touch': 48, 'ability': 4, 'damage': 13, 'weapon_upgrade': 2, 'level_up': 1}
+[16:58:42] casts=[1.9269003868103027, 15.37527346611023, 29.956698656082153, 58.78735637664795] bursts=[(7.83, 10), (24.05, 10), (35.86, 10), (47.65, 10), (61.34, 10)]

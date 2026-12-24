@@ -3,6 +3,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
 #include "WS2PackageTrace.h"
+#include "WS2PerfRecorder.h"
 
 #if PLATFORM_ANDROID
 #include "Android/AndroidApplication.h"
@@ -58,7 +59,7 @@ namespace
 	}
 
 #if PLATFORM_ANDROID
-	void SendToAndroidWorker(int32 DurationMs, const TCHAR* Name, const TCHAR* Usage)
+	void SendToAndroidWorker(int32 DurationMs, const TCHAR* Name, const TCHAR* Usage, double TriggerSeconds)
 	{
 		JNIEnv* Env = FAndroidApplication::GetJavaEnv();
 		if (!Env)
@@ -74,12 +75,31 @@ namespace
 		{
 			return;
 		}
-		const double Start = FPlatformTime::Seconds();
+		// Formatting a trace line and taking extra clock samples only while a
+		// trace or the acceptance recorder is active keeps the normal pulse path
+		// free of string work.
+		const bool bTrace = WS2PackageTrace::IsEnabled();
+		const bool bRecord = WS2PerfRecorder::IsEnabled();
+		double Start = 0.0;
+		if (bTrace || bRecord)
+		{
+			Start = FPlatformTime::Seconds();
+		}
 		FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Vibrate,
 			static_cast<jint>(DurationMs));
-		const double CallUs = (FPlatformTime::Seconds() - Start) * 1e6;
-		WS2PackageTrace::Write(FString::Printf(TEXT("HAPTIC event=%s duration=%d usage=%s callUs=%.0f"),
-			Name, DurationMs, Usage, CallUs));
+		if (bTrace || bRecord)
+		{
+			const double CallUs = (FPlatformTime::Seconds() - Start) * 1e6;
+			if (bTrace)
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("HAPTIC event=%s duration=%d usage=%s callUs=%.0f"),
+					Name, DurationMs, Usage, CallUs));
+			}
+			if (bRecord)
+			{
+				WS2PerfRecorder::RecordHaptic(TriggerSeconds, Name, DurationMs, Usage, CallUs);
+			}
+		}
 	}
 #endif
 }
@@ -211,7 +231,7 @@ void WS2Haptics::Trigger(EEvent Event)
 	}
 	LastFireStorage() = Now;
 #if PLATFORM_ANDROID
-	SendToAndroidWorker(DurationMs(Event), EventName(Event), TEXT("game"));
+	SendToAndroidWorker(DurationMs(Event), EventName(Event), TEXT("game"), Now);
 #endif
 }
 
@@ -228,7 +248,7 @@ void WS2Haptics::TriggerTouch(bool bEnabledByLayout)
 	}
 	LastTouchFireStorage() = Now;
 #if PLATFORM_ANDROID
-	SendToAndroidWorker(DurationMs(EEvent::Touch), EventName(EEvent::Touch), TEXT("touch"));
+	SendToAndroidWorker(DurationMs(EEvent::Touch), EventName(EEvent::Touch), TEXT("touch"), Now);
 #endif
 }
 

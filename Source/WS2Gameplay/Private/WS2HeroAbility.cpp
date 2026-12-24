@@ -1,3 +1,4 @@
+#include "WS2CurseLines.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProofCompat.h"
 #include "WS2AbilityTuning.h"
@@ -450,9 +451,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		Ring(EWS2AbilityCueShape::Field, At, 360.f, Magenta, 2.1f);
 		// GROXS curses in Russian while the beat buffs the team. The cue text
 		// becomes the comic bubble drawn by the HUD near him.
-		static const TCHAR* const Curses[] = {
-			TEXT("Бляха-муха!"), TEXT("Твою мать!"), TEXT("Чёрт побери!"), TEXT("Да ёлки-палки!") };
-		HeroAbilityCue.Text = Curses[HeroAbilitySequence % UE_ARRAY_COUNT(Curses)];
+		HeroAbilityCue.Text = WS2Curses::Line(HeroAbilitySequence);
 		break;
 	}
 	case EHeroPower::Overdrive:
