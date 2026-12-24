@@ -1,5 +1,16 @@
 # Android-Download: Groesse, Messung und Budget (Stand Rang 5, 20. Dezember 2026)
 
+## Nachtrag 24. Dezember 2026: Release 1.1.65
+
+Die finale 1.1.65-APK aus dem Release-Lauf (`C:/WS2-Android-1.1.65`) misst
+232.587.499 Bytes (232,6 MB) und liegt damit 52.412.501 Bytes unter dem Budget
+von 285.000.000 Bytes. Gegenüber 1.1.64 (230.021.319 Bytes) sind das
++2.566.180 Bytes durch das neue Meshy-Modell mit PBR-Texturen und die vier
+Fluch-Symbole; die 1024er-Texturgrenze bleibt aktiv. Die eingebetteten
+Spieldaten messen 151.302.083 Bytes. Die 1.1.65-APK hat Versionscode 82 und
+bestand den ARM64-Gerätecheck auf dem Poco F7 Pro (`ANDROID_ARM64_ACCEPTANCE_OK`,
+`Build/android_1.1.65_device/`).
+
 ## Nachtrag 24. Dezember 2026: Release 1.1.64
 
 Die finale 1.1.64-APK aus dem Release-Lauf (`C:/WS2-Android-1.1.64`) misst

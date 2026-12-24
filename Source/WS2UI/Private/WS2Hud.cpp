@@ -63,6 +63,35 @@ namespace
 		return FPaths::FileExists(Filename) ? FImageUtils::ImportFileAsTexture2D(Filename) : nullptr;
 	}
 
+	// The four Raver curses from WS2HeroAbility.cpp, in the same order. Each
+	// line shows its own Meshy emblem (fly, matryoshka, imp, fir branch).
+	int32 CurseIconIndex(const FString& Speech)
+	{
+		static const TMap<FString, int32> Curses = {
+			{ FString(TEXT("Бляха-муха!")), 1 },
+			{ FString(TEXT("Твою мать!")), 2 },
+			{ FString(TEXT("Чёрт побери!")), 3 },
+			{ FString(TEXT("Да ёлки-палки!")), 4 } };
+		const int32* Found = Curses.Find(Speech);
+		return Found ? *Found : 0;
+	}
+
+	UTexture2D* CurseIcon(int32 Index)
+	{
+		static TMap<int32, UTexture2D*> Cache;
+		if (UTexture2D** Found = Cache.Find(Index))
+		{
+			return *Found;
+		}
+		UTexture2D* Texture = LoadCatalogIcon(TEXT("Curses"), FString::Printf(TEXT("curse_%02d"), Index));
+		if (Texture)
+		{
+			Texture->AddToRoot();
+		}
+		Cache.Add(Index, Texture);
+		return Texture;
+	}
+
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
 	const FLinearColor ValueColor(0.94f, 0.97f, 1.f, 1.f);
 	const FLinearColor AccentColor = WS2InterfaceStyle::Accent;
@@ -542,9 +571,18 @@ namespace
 				const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(15.f * Unit));
 				const FVector2D TextSize = FSlateApplication::Get().GetRenderer()
 					->GetFontMeasureService()->Measure(Speech, Font);
+				const int32 Curse = CurseIconIndex(Speech);
+				UTexture2D* CurseTexture = Curse > 0 ? CurseIcon(Curse) : nullptr;
+				const bool bCurse = CurseTexture != nullptr;
 				const float PadX = 12.f * Unit;
 				const float PadY = 7.f * Unit;
-				const FVector2D BubbleSize(TextSize.X + PadX * 2.f, TextSize.Y + PadY * 2.f);
+				const float Gap = 7.f * Unit;
+				const float IconSize = FMath::Max(40.f * Unit, static_cast<float>(TextSize.Y) + PadY * 2.f - 4.f * Unit);
+				const float TextHeight = static_cast<float>(TextSize.Y) + PadY * 2.f;
+				const float BubbleHeight = bCurse ? FMath::Max(TextHeight, IconSize + 6.f * Unit) : TextHeight;
+				const FVector2D BubbleSize = bCurse
+					? FVector2D(PadX + IconSize + Gap + TextSize.X + PadX, BubbleHeight)
+					: FVector2D(TextSize.X + PadX * 2.f, BubbleHeight);
 				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 34.f * Unit - BubbleSize.Y);
 				const bool bBelow = TopLeft.Y < 4.f * Unit;
 				if (bBelow)
@@ -563,7 +601,10 @@ namespace
 					FVector2f(static_cast<float>(TailBase.X + TailHalf), static_cast<float>(TailBase.Y)) };
 				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 				const FLinearColor Border(0.02f, 0.02f, 0.03f, 0.96f);
-				const FLinearColor Fill(1.f, 0.97f, 0.87f, 0.98f);
+				// GROXS curses carry his RAM shirt colours; Jasmin's phrases stay cream.
+				const FLinearColor Fill = bCurse
+					? FLinearColor(1.f, 0.8235f, 0.1216f, 0.99f)
+					: FLinearColor(1.f, 0.97f, 0.87f, 0.98f);
 				const int32 BubbleLayer = Layer + 2;
 				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer, Geometry.ToPaintGeometry(), Tail,
 					ESlateDrawEffect::NoPixelSnapping, Border, true, 4.f * Unit);
@@ -571,15 +612,35 @@ namespace
 					ESlateDrawEffect::NoPixelSnapping, Fill, true, 2.f * Unit);
 				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 2,
 					Geometry.ToPaintGeometry(BubbleSize, FSlateLayoutTransform(TopLeft)), White,
-					ESlateDrawEffect::None, Border);
+					ESlateDrawEffect::NoPixelSnapping, Border);
 				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 3,
 					Geometry.ToPaintGeometry(BubbleSize - FVector2D(4.f * Unit),
 						FSlateLayoutTransform(TopLeft + FVector2D(2.f * Unit))), White,
-					ESlateDrawEffect::None, Fill);
-				FSlateDrawElement::MakeText(DrawElements, BubbleLayer + 4,
-					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft + FVector2D(PadX, PadY))),
+					ESlateDrawEffect::NoPixelSnapping, Fill);
+				FVector2D TextAt(TopLeft.X + PadX, TopLeft.Y + PadY);
+				int32 TextLayer = BubbleLayer + 4;
+				int32 NextLayer = BubbleLayer + 5;
+				if (bCurse)
+				{
+					FSlateBrush IconBrush;
+					IconBrush.SetResourceObject(CurseTexture);
+					IconBrush.DrawAs = ESlateBrushDrawType::Image;
+					IconBrush.Tiling = ESlateBrushTileType::NoTile;
+					IconBrush.ImageSize = FVector2D(IconSize, IconSize);
+					FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 4,
+						Geometry.ToPaintGeometry(FVector2D(IconSize, IconSize),
+							FSlateLayoutTransform(FVector2D(TopLeft.X + PadX,
+								TopLeft.Y + (BubbleHeight - IconSize) * 0.5f))),
+						&IconBrush, ESlateDrawEffect::NoPixelSnapping, FLinearColor::White);
+					TextAt = FVector2D(TopLeft.X + PadX + IconSize + Gap,
+						TopLeft.Y + (BubbleHeight - static_cast<float>(TextSize.Y)) * 0.5f);
+					TextLayer = BubbleLayer + 5;
+					NextLayer = BubbleLayer + 6;
+				}
+				FSlateDrawElement::MakeText(DrawElements, TextLayer,
+					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TextAt)),
 					Speech, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.03f, 0.02f, 0.03f));
-				return BubbleLayer + 5;
+				return NextLayer;
 			}
 			return Layer + 1;
 		}

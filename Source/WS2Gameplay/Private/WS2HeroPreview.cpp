@@ -411,7 +411,8 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	// Mod figures carry a rig alias so the preview and the arena use the same body.
 	const FString Name = !Hero->Rig.IsEmpty() ? Hero->Rig : bAkanusak ? TEXT("Akanusak")
 		: Id == TEXT("leonidas") ? TEXT("Leonidas") : Id == TEXT("sebbo") ? TEXT("Sebastian") :
-		Id == TEXT("sylvia") ? TEXT("Sylvia") : Id == TEXT("jasmin") ? TEXT("Jasmin") : Id == TEXT("ulrike") ? TEXT("Ulrike") : Id;
+		Id == TEXT("sylvia") ? TEXT("Sylvia") : Id == TEXT("jasmin") ? TEXT("Jasmin") : Id == TEXT("ulrike") ? TEXT("Ulrike") :
+		Id == TEXT("bollwerk") ? TEXT("GROXS") : Id;
 	const FString Package = FString::Printf(TEXT("SK_%s"), *Name);
 	const FString LegacyRoot = TEXT("/Game/Art/Invasion");
 	FString Folder = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, *Name);
@@ -433,7 +434,7 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	}
 	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
 	const double Height = bAkanusak || Name == TEXT("Leonidas") ? 109.0 : Name == TEXT("Sebastian") ? 133.0
-		: Name == TEXT("Ulrike") ? 120.0 : 126.0;
+		: Name == TEXT("Ulrike") ? 120.0 : Name == TEXT("GROXS") ? 148.0 : 126.0;
 	const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
 	Model->SetAnimInstanceClass(nullptr);
 	Model->SetSkeletalMeshAsset(Mesh);

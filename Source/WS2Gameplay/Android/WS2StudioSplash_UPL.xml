@@ -52,33 +52,84 @@
 	}
 
 	// Short gameplay pulse. The C++ side already enforces the switch, pause and
-	// the shared minimum gap; this method only talks to the system vibrator.
+	// the input gap; this method only queues the pulse for one private worker.
+	// Vibrator calls are binder IPC and must never run on the game/render
+	// thread, otherwise every pulse drops frames. The worker caches the
+	// vibrator and attributes, and a burst collapses into the latest pulse.
+	private android.os.Handler ws2HapticHandler;
+	private android.os.Vibrator ws2HapticVibrator;
+	private android.os.VibrationAttributes ws2HapticAttributes;
+	private final java.util.concurrent.atomic.AtomicInteger ws2HapticPendingMs =
+		new java.util.concurrent.atomic.AtomicInteger(0);
+	private final Runnable ws2HapticPulse = new Runnable()
+	{
+		@Override public void run()
+		{
+			final int durationMs = ws2HapticPendingMs.getAndSet(0);
+			if (durationMs <= 0) return;
+			try
+			{
+				android.os.Vibrator vibrator = ws2HapticVibrator;
+				if (vibrator == null)
+				{
+					if (android.os.Build.VERSION.SDK_INT >= 31)
+					{
+						final android.os.VibratorManager manager = (android.os.VibratorManager)getSystemService(
+							android.content.Context.VIBRATOR_MANAGER_SERVICE);
+						vibrator = manager != null ? manager.getDefaultVibrator() : null;
+					}
+					if (vibrator == null)
+					{
+						vibrator = (android.os.Vibrator)getSystemService(android.content.Context.VIBRATOR_SERVICE);
+					}
+					ws2HapticVibrator = vibrator;
+					if (vibrator != null && android.os.Build.VERSION.SDK_INT >= 31)
+					{
+						// 14 = VibrationAttributes.USAGE_GAME (constant is not public in every compile SDK)
+						ws2HapticAttributes = new android.os.VibrationAttributes.Builder()
+							.setUsage(14)
+							.build();
+					}
+				}
+				if (vibrator == null || !vibrator.hasVibrator()) return;
+				final android.os.VibrationEffect effect = android.os.VibrationEffect.createOneShot(durationMs,
+					android.os.VibrationEffect.DEFAULT_AMPLITUDE);
+				if (ws2HapticAttributes != null)
+				{
+					vibrator.vibrate(effect, ws2HapticAttributes);
+				}
+				else
+				{
+					vibrator.vibrate(effect);
+				}
+			}
+			catch (RuntimeException ignored)
+			{
+			}
+		}
+	};
+
 	public void AndroidThunkJava_WS2Vibrate(final int durationMs)
 	{
 		if (durationMs <= 0) return;
-		try
+		android.os.Handler handler = ws2HapticHandler;
+		if (handler == null)
 		{
-			final android.os.Vibrator vibrator = (android.os.Vibrator)getSystemService(
-				android.content.Context.VIBRATOR_SERVICE);
-			if (vibrator == null || !vibrator.hasVibrator()) return;
-			final android.os.VibrationEffect effect = android.os.VibrationEffect.createOneShot(durationMs,
-				android.os.VibrationEffect.DEFAULT_AMPLITUDE);
-			if (android.os.Build.VERSION.SDK_INT >= 31)
+			synchronized (this)
 			{
-				// 14 = VibrationAttributes.USAGE_GAME (constant is not public in every compile SDK)
-				final android.os.VibrationAttributes attributes = new android.os.VibrationAttributes.Builder()
-					.setUsage(14)
-					.build();
-				vibrator.vibrate(effect, attributes);
-			}
-			else
-			{
-				vibrator.vibrate(effect);
+				handler = ws2HapticHandler;
+				if (handler == null)
+				{
+					final android.os.HandlerThread thread = new android.os.HandlerThread("WS2Haptics");
+					thread.start();
+					handler = new android.os.Handler(thread.getLooper());
+					ws2HapticHandler = handler;
+				}
 			}
 		}
-		catch (RuntimeException ignored)
-		{
-		}
+		ws2HapticPendingMs.set(durationMs);
+		handler.removeCallbacks(ws2HapticPulse);
+		handler.post(ws2HapticPulse);
 	}
 
 	private static final int WS2_UPDATE_EXPORT_REQUEST = 0x5753;

@@ -52,42 +52,45 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.64** (`StoreVersion=81`, Android version code 81). It turns
-T.Boehmer into GROXS (yellow RAM T-shirt, thick black glasses, Russian curse
-speech bubbles on the unchanged Rave team buff) and bundles the Christmas title
-image, the fixed 2.5D isometric camera, soft-lowering arena occluders,
-intelligent wave roles (Schwarm/Kessel/Belagerung from wave 4 with swarm
-steering) and clearer weapon and fusion effects. It was built, packaged and
-rehearsed locally on 24 December 2026 with `Tools/release_all.py --version 1.1.64
-... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
-Android, Windows package, delta 1.1.63 -> 1.1.64 and update simulation all
+Current release: **1.1.65** (`StoreVersion=82`, Android version code 82). It
+remodels GROXS with Meshy (rigged 11,800-triangle PBR model, three LODs,
+`RunFast` animation; save/proof id stays `bollwerk`) and gives the four Russian
+curses Meshy emblem images in a yellow-black HUD speech bubble (no voice
+output). On Android, haptic pulses queue to a dedicated Java `HandlerThread`
+(latest-wins coalescing, cached Vibrator/VibrationAttributes, 300 ms Bresche
+gap, 12 ms/80 ms touch taps) and `RequestHitStop` is skipped so dense hit
+bursts no longer drop the whole simulation to 15 % speed; camera kick and sound
+stay. A 20-wave phone campaign as GROXS ended with victory at wave 20 and 379
+haptic calls at 59-615 µs `callUs`. It was built, packaged and rehearsed
+locally on 24 December 2026 with `Tools/release_all.py --version 1.1.65 ...
+--stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
+Android, Windows package, delta 1.1.64 -> 1.1.65 and update simulation all
 PASS; 224/224 automation tests, 443 Python tests OK, 2 environment skips;
-APK 230,021,319 bytes). The Poco F7 Pro (`f030379a`) device check ended with
-`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.64 (81). Tag `v1.1.64` points at
-`8e8e091bab994a15d48cc42056b3eda638517efa`; the release was published on 24 December 2026
-(14:37:41 CET, `publishedAt=2026-12-24T13:37:41Z`) as public `latest` with nine
-assets (`RELEASE_ALL_OK  v1.1.64 verified and public (9 assets)`,
-`--verify-only`: `RELEASE_ALL_OK  verified published release v1.1.64`).
-Local `Dist` holds the 1.1.64 packages, so the `DIST_ARTIFACTS` blocks
-describe 1.1.64. See
-`Docs/Release/v1.1.64/NOTIZEN.md`, `Docs/Release-1.1.64.md`,
-`Build/release_all_1.1.64_local.log`, `Build/automation_groxs.log`,
-`Build/unittest_groxs.log` and `Build/android_1.1.64_device/check.log` for
-changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.64
-package in local `Dist`. Runner `WS2-HP-UE59` is offline.
+APK 232,587,499 bytes). The Poco F7 Pro (`f030379a`) device check ended with
+`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.65 (82). Local `Dist` holds the 1.1.65
+packages, so the `DIST_ARTIFACTS` blocks describe 1.1.65. See
+`Docs/Release/v1.1.65/NOTIZEN.md`, `Docs/Release-1.1.65.md`,
+`Build/release_all_1.1.65_local.log`, `Build/automation_1.1.65.log`,
+`Build/unittest_1.1.65.log`, `Build/meshy_grox/` and
+`Build/android_1.1.65_device/check.log` for changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.65 package in local `Dist`. Runner
+`WS2-HP-UE59` is offline.
 
-Previous release: **1.1.63** (`StoreVersion=80`, Android version code 80,
+Previous release: **1.1.64** (`StoreVersion=81`, Android version code 81,
+tag `v1.1.64` = `8e8e091bab994a15d48cc42056b3eda638517efa`). It turned
+T.Boehmer into GROXS (RAM T-shirt, glasses, Russian curse speech bubbles on
+the unchanged Rave team buff) and added the Christmas title image, the fixed
+2.5D isometric camera, soft-lowering arena occluders, intelligent wave roles
+and clearer weapon/fusion effects; published on 24 December 2026 (14:37:41 CET,
+`publishedAt=2026-12-24T13:37:41Z`) as public `latest` with nine assets. See
+`Docs/Release/v1.1.64/NOTIZEN.md`.
+
+Older release: **1.1.63** (`StoreVersion=80`, Android version code 80,
 tag `v1.1.63` = `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`). It added the HUD
 profiles VOLL/KOMPAKT/MINIMAL, enemy role markers, buffered ability input,
 incremental instance buffers, proof-only development code and the Android
 1024 px texture cap; published on 24 December 2026 as public `latest` with nine
 assets. See `Docs/Release/v1.1.63/NOTIZEN.md`.
-
-Older release: **1.1.62** (`StoreVersion=79`, Android version code 79,
-tag `v1.1.62`). It made the enemy contact shadow default, moved its layer to
-`BeginPlay`, removed per-frame HUD string copies and fixed stale 1.1.60 test
-expectations; it was published on 24 December 2026 (01:09:01 CET) as public
-`latest` with nine assets. See `Docs/Release/v1.1.62/NOTIZEN.md`.
 
 Previous release: **1.1.57** (`StoreVersion=74`, Android version code 74,
 tag `v1.1.57` = `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`). It was a mobile
@@ -490,10 +493,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-2E4EF04247962E5CC1FCC51A6EDD6FEFE442228BD6C19AFAD86169EC001FC92E  419951300  WiesbadenSurvivors2-1.1.64.zip
-7099D0908996C52B4B5909727E6B3EB94D04F2F30F435AE827A4358A40DC164F   77194813  WiesbadenSurvivors2-1.1.64-debug-symbols.zip
-AB231A63EAF5A55EA7CA9809634B61ACB293266F9957E7F1B96ED40168F7162D   21828121  WiesbadenSurvivors2-1.1.64-engine-extras.zip
-51CB82F1E0881BE51FFBD152F91B4A294DC7D9A3FAB07A6FB13A68955B28AF03        319  WiesbadenSurvivors2-1.1.64.sha256
+1E1BA333C120CE779B60C4453081302C32979D44EF4953CFB8A92148735ED6B8  427225764  WiesbadenSurvivors2-1.1.65.zip
+16F494A585AAC7C0E1A9CB086FA4C5B74C6370526375AE989959FF6F5F69ADC2   76597403  WiesbadenSurvivors2-1.1.65-debug-symbols.zip
+C5BCA39F845B133E758EFDF8253E6631E785619944041AA0452BA1C7BD395C45   21828121  WiesbadenSurvivors2-1.1.65-engine-extras.zip
+F0FB116C732C8D2F4866E3B8C233915D148592F0A67A9450AA477192554B50A1        319  WiesbadenSurvivors2-1.1.65.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

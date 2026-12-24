@@ -568,6 +568,15 @@ bool FWS2OptionsEffectDensityTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("shared gap blocks inside 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.119, 1.0));
 	TestTrue(TEXT("shared gap allows at 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.12, 1.0));
 	TestFalse(TEXT("shared gap blocks bresche inside 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::BrescheBreak, true, false, 1.119, 1.0));
+	TestFalse(TEXT("bresche waits 300 ms after the last pulse"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::BrescheBreak, true, false, 1.29, 1.0));
+	TestTrue(TEXT("bresche fires again at 300 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::BrescheBreak, true, false, 1.30, 1.0));
+	TestTrue(TEXT("touch tap fires fresh"), WS2Haptics::ShouldFireTouch(true, false, 1.0, -1000.0));
+	TestFalse(TEXT("touch tap respects the layout switch"), WS2Haptics::ShouldFireTouch(false, false, 1.0, -1000.0));
+	TestFalse(TEXT("touch tap respects pause"), WS2Haptics::ShouldFireTouch(true, true, 1.0, -1000.0));
+	TestFalse(TEXT("touch tap gap blocks inside 80 ms"), WS2Haptics::ShouldFireTouch(true, false, 1.079, 1.0));
+	TestTrue(TEXT("touch tap gap allows at 80 ms"), WS2Haptics::ShouldFireTouch(true, false, 1.08, 1.0));
+	TestEqual(TEXT("touch duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::Touch), 12);
+	TestEqual(TEXT("touch name"), FString(WS2Haptics::EventName(WS2Haptics::EEvent::Touch)), FString(TEXT("touch")));
 	TestTrue(TEXT("flow-ready bypasses shared gap"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::FlowReady, true, false, 1.01, 1.0));
 	TestTrue(TEXT("zugabe-spent bypasses shared gap"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::ZugabeSpent, true, false, 1.01, 1.0));
 	TestFalse(TEXT("disabled blocks flow-ready"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::FlowReady, false, false, 1.0, -1000.0));

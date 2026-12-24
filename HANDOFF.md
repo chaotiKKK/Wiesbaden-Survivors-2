@@ -7634,3 +7634,86 @@ unverändert nur für `-r2`/`-r4`.
   <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64>.
   Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
   `WS2-HP-UE59` in `queued`, weil der Runner offline ist.
+
+## Arbeitsstand 24. Dezember 2026 – Release 1.1.65
+
+### Release 1.1.65 (24. Dezember 2026)
+
+- **Meshy-GROXS:** `SK_GROXS` (11.800 Dreiecke, LODs 9.387/3.880/2.058,
+  28 Knochen, 93 Frames = 3,8333 s, PBR 2048²) aus Meshy Text to Image
+  (`nano-banana-3`), Image to 3D (`meshy-t2.5`, `meshy-7`), Mixamo-Rig und
+  `RunFast`; `prepare_meshy_cast.py` entfernt `mixamorig:`-Präfixe und
+  überspringt die Arm-Glättung (0 verschobene Vertices). UE-Import über
+  `import_invasion.py -ws2grox`, Bericht `Build/invasion-grox-import.json`.
+  Spiel-ID bleibt `bollwerk`, Referenzhöhe 148.
+- **Fluch-Symbole:** Vier Meshy-Bilder (`curse_01..04.png`, 160×160 RGBA) in
+  `Content/Data/Icons/Curses`; `WS2Hud.cpp` zeigt sie in der gelb-schwarzen
+  Sprechblase (`#FFD21F`), Jasmins Blase bleibt creme. Keine Sprachausgabe.
+  Sichtprüfung auf dem Telefon: `Build/meshy_grox/phone_grox_curse.png`
+  (1600×720, GROXS mit RAM-Shirt, „Бляха-муха!“ mit Fliegen-Symbol).
+- **Mobile-Leistung:** `WS2StudioSplash_UPL.xml` verlagert
+  `AndroidThunkJava_WS2Vibrate` auf `HandlerThread("WS2Haptics")` mit
+  gecachtem Vibrator/`VibrationAttributes` und Latest-wins-Bündelung;
+  `WS2Haptics.cpp/.h` cachen die JNI-Methode, führen `Touch` (12 ms/80 ms)
+  und `TriggerTouch` ein, Bresche-Abstand 300 ms, Trace `callUs`;
+  `RequestHitStop` ist auf Android per `#if !PLATFORM_ANDROID` übersprungen.
+  `WS2VideoOptionsTest.cpp` prüft die neuen Gates.
+- **Version:** 1.1.65, Android-Versionscode 82; `WS2WhatsNew.cpp`,
+  `Config/DefaultGame.ini`, `Config/Android/AndroidEngine.ini`,
+  `Tools/check_android_arm64_device.py` und Test angepasst.
+- **Prüfungen:** Editor-Build `RELEASE_BUILD_OK steps=1`
+  (`Build/editor_build_1.1.65.log`); Python 443 Tests OK, 2 übersprungen
+  (`Build/unittest_1.1.65.log`), Gerätecheck-Tests 43 OK
+  (`Build/unittest_device_check_1.1.65.log`); `check_lobby_ui.py`
+  `LOBBY_UI_CHECK_OK checks=55` (`Build/lobby_1.1.65.log`);
+  `check_wave_balance.py` Exit 0 (`Build/wave_balance_1.1.65.log`);
+  UE-Automation `WS2.` **224/224 Success**, 0 Fehlschläge
+  (`Build/automation_1.1.65.log`); `git diff --check` sauber.
+- **Android-Kampagnenlauf (Entwicklungs-APK 1.1.65/82):** 20 Wellen Kurpark
+  als GROXS auf `f030379a`: `RUN OUTCOME run=1 outcome=victory wave=20
+  kills=885 level=14 players=1 materials=620`, `CAMPAIGN PROOF WAVE END
+  wave=20 time=354.554 hp=273.00`, `CAMPAIGN PROOF COMPLETE wave=20`,
+  `ARENA COMPLETE arena=kurpark after wave 20 (885 kills, 3640 shots, 6361
+  hits)`, kein `FATAL EXCEPTION`. Trace: 379 `HAPTIC`-Aufrufe mit `callUs`
+  59–615 µs (alle unter 1 ms: bresche_break 334, weapon_upgrade 26,
+  flow_ready 14, level_up 5), 94 `ARENA SIGHTLINE`-Zeilen, keine
+  `HIT STOP`-/`SLOWMO`-Zeilen (`Build/meshy_grox/android_campaign20_1165.trace`,
+  `Build/meshy_grox/phone_campaign20.log`). Kurzlauf-Trace
+  `Build/meshy_grox/grox_short.trace`: 6 Haptik-Aufrufe 103–1.245 µs.
+  Benchmark (Entwicklungs-APK, 300 Gegner, 4 s/Stufe):
+  `Build/meshy_grox/phone_benchmark.json` avg fps 57,24/59,98/59,86/59,85.
+- **Lokaler Release-Lauf:** Exit 0, `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.65_local.log`); Shipping/Editor/BuildCookRun `PASS`
+  (`RELEASE_BUILD_OK steps=3`), Windows-Paket 24 Dateien, Android-APK
+  232.587.499 Bytes (`DOWNLOAD_SIZE_OK ... headroom_bytes=52412501`,
+  eingebettete Spieldaten 151.302.083 Bytes), Delta 1.1.64 → 1.1.65 `PASS`
+  (8 geändert, 0 entfernt, 422.753.225 Bytes, 403,2 MiB), Update-Simulation
+  `PASS` (530.739.443 Bytes, 30 Einträge, Neustart ohne neue Anfrage).
+- **Gerätetest 1.1.65 (Release-APK):** Poco F7 Pro (`f030379a`, Android
+  17/API 37): 1.1.65/82 per `adb install -r` installiert (`Success`);
+  `check_android_arm64_device.py` Exit 0, `ANDROID_ARM64_ACCEPTANCE_OK`,
+  APK-Hash `c1fb9ae7…ba204e31`, Kaltstart `Status=ok` (WaitTime 568 ms,
+  TotalTime 564 ms), 21,46 s stabiler Vordergrund, kein FATAL/ANR; Screenshot
+  `Build/android_1.1.65_device/shots/ws2-01.png` zeigt „Was ist neu in 1.1.65“
+  und „Version 1.1.65“ (`Build/android_1.1.65_device/`).
+- **Artefakte:** Windows-ZIP 427.225.764 Bytes
+  `1E1BA333C120CE779B60C4453081302C32979D44EF4953CFB8A92148735ED6B8`;
+  APK 232.587.499 Bytes
+  `C1FB9AE7EEB7436BF6009CA5B9A0B2709D28CE395BB54DE69CF1D8F2BA204E31`;
+  Debug-Symbole 76.597.403 Bytes
+  `16F494A585AAC7C0E1A9CB086FA4C5B74C6370526375AE989959FF6F5F69ADC2`;
+  Engine-Extras 21.828.121 Bytes
+  `C5BCA39F845B133E758EFDF8253E6631E785619944041AA0452BA1C7BD395C45`;
+  Delta 1.1.64 → 1.1.65 422.753.225 Bytes
+  `2F8192972A04050BC135BAF9A1FDA19099A57A390A77F34FD565CB2B3F442E3C`.
+- **Dokumentation:** `Docs/Release/v1.1.65/NOTIZEN.md`,
+  `Docs/Release-1.1.65.md`, `Docs/ASSET_CREDITS.md`, README, AGENTS,
+  `Docs/LAN_VALIDATION_RUNBOOK.md`, `Docs/Android-Download-Groesse.md` und
+  `Docs/Android-ARM64-Abnahme.md` beschreiben 1.1.65; die
+  `DIST_ARTIFACTS`-Blöcke führen die 1.1.65-Pakete.
+- **Offene Punkte:** Keine vollständige manuelle Runde mit 1.1.65; die
+  asynchrone Haptik wurde nur auf dem Poco F7 Pro (Android 17) geprüft, der
+  Touch-Puls `TriggerTouch` nicht separat am Gerät; kein Soak-/Thermik-Lauf und
+  kein durchgespielter In-App-Update-Weg 1.1.64 → 1.1.65. Öffentlicher
+  Relay-Server, LAN-Prüfung mit zwei echten Geräten und hörbare Abnahme bleiben
+  offen; Runner `WS2-HP-UE59` ist offline.

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ws2_common as W
 
 NAMES = {"leonidas": "Leonidas", "sylvia": "Sylvia", "sebastian": "Sebastian", "ranger": "scharfschuetze", "marleen": "marleen",
-         "ulrike": "Ulrike", "jasmin": "Jasmin", "oe": "oe"}
+         "ulrike": "Ulrike", "jasmin": "Jasmin", "oe": "oe", "grox": "GROXS"}
 HERO_TRIANGLES = 11800
 CAST_HEIGHT = 1.70
 
@@ -38,6 +38,28 @@ def import_character(path):
     if not meshes:
         raise ValueError(f"{path.name}: no skinned mesh")
     return rig, meshes, objects
+
+
+def normalize_bone_names(rig, meshes):
+    """Drop the mixamorig: namespace so gameplay bones keep their usual names."""
+    renames = {}
+    taken = {bone.name for bone in rig.data.bones}
+    for bone in rig.data.bones:
+        if ":" not in bone.name:
+            continue
+        short = bone.name.rsplit(":", 1)[-1]
+        if short and short not in taken:
+            renames[bone.name] = short
+            taken.add(short)
+    if not renames:
+        return 0
+    for old, new in renames.items():
+        rig.data.bones[old].name = new
+    for mesh in meshes:
+        for group in mesh.vertex_groups:
+            if group.name in renames:
+                group.name = renames[group.name]
+    return len(renames)
 
 
 def bone_key(name):
@@ -334,15 +356,19 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     W.reset_scene()
     rig, meshes, _ = import_character(source / "rig.glb")
+    normalize_bone_names(rig, meshes)
     joints = skeleton(rig)
     run_source = source / "run.glb"
     if not run_source.is_file():
         run_source = source / "running_glb.glb"
     running, clip = capture_running(run_source, rig)
     reset_pose(rig)
-    relaxed = relax_arm_weights(rig, meshes)
+    # The weight pass targets hand-on-hip rigs whose skirts/boots are bound to
+    # the arm bones. GROXS has bare arms hanging beside the hips; thick
+    # forearms would look "far" from the bone line and lose their weights.
+    relaxed = 0 if hero == "GROXS" else relax_arm_weights(rig, meshes)
     raw, triangles_final = simplify(meshes, rig)
-    paint = export_pbr(meshes, folder, require_pbr=hero in ("oe", "marleen"))
+    paint = export_pbr(meshes, folder, require_pbr=hero in ("oe", "marleen", "GROXS"))
     # The glTF armature lives in centimetres with a 0.01 object scale. Drop that
     # scale here (after the metre-based weight pass and decimation) so mesh,
     # skeleton and baked animation share one scale, normalised to exactly 170

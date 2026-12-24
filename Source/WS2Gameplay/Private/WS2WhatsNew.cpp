@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.65"),
+			{
+				TEXT("GROXS: Neues Meshy-Modell mit gelbem RAM-T-Shirt, Brille und PBR-Texturen; die vier russischen Flüche erscheinen als eigene Bildsymbole in einer gelb-schwarzen Sprechblase."),
+				TEXT("Mobile-Leistung: Vibrationspulse laufen über einen eigenen Java-Arbeitsthread und werden gebündelt; auf Android entfällt der kurze Zeitstopp bei Treffern, Kamera-Kick und Klang bleiben."),
+				TEXT("Android: Versionscode 82; das Update von 1.1.64 ist auf Windows als Delta verfügbar."),
+				TEXT("Balance, Klänge und übrige Spielinhalte bleiben gegenüber 1.1.64 unverändert."),
+			}
+		},
+		{
 			TEXT("1.1.64"),
 			{
 				TEXT("GROXS: T.Boehmer heißt jetzt GROXS, trägt ein gelbes T-Shirt mit großem RAM-Aufdruck und eine schwarze Brille und flucht bei seiner Fähigkeit auf Russisch (Бляха-муха! und mehr)."),

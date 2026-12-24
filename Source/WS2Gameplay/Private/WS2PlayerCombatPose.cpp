@@ -150,6 +150,12 @@ void AWS2PlayerPawn::BuildHeroRig()
 		Name = TEXT("Ulrike");
 		Height = 120.0;
 	}
+	else if (HeroId == TEXT("bollwerk"))
+	{
+		// GROXS is the rebuilt Meshy hero; the save and proof id stays bollwerk.
+		Name = TEXT("GROXS");
+		Height = 148.0;
+	}
 	USkeletalMesh* Mesh = nullptr;
 	UAnimSequence* Timeline = nullptr;
 	HeroIdleClip = nullptr;
@@ -166,7 +172,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
 		if (HeroId == TEXT("leonidas") || bAkanusak || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
 			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") || HeroId == TEXT("oe") || !RigName.IsEmpty() ||
-			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen"))
+			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen") || HeroId == TEXT("bollwerk"))
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),
 				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);

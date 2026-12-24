@@ -222,7 +222,7 @@ def mesh_material(source, folder, mesh, name="M_CharacterPBR", texture_size=2048
     return material.get_path_name()
 
 
-PBR_HEROES = {"Leonidas", "Sebastian", "scharfschuetze", "marleen", "oe"}
+PBR_HEROES = {"Leonidas", "Sebastian", "scharfschuetze", "marleen", "oe", "GROXS"}
 
 
 def david_assets():
@@ -323,6 +323,20 @@ def import_held_weapon(weapon, source, material_folder, material_name, *, requir
     return result
 
 
+def grox_assets():
+    results = meshy_cast(("GROXS",))
+    subsystem = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+    mesh = ASSETS.load_asset(f"{DEST}/Meshy/GROXS/SK_GROXS")
+    if not subsystem.regenerate_lod(mesh, 3, False, False):
+        raise RuntimeError("LOD generation failed for GROXS")
+    lods = [subsystem.get_num_verts(mesh, index) for index in range(3)]
+    for row in results:
+        if row["mesh"].startswith(f"{DEST}/Meshy/GROXS/"):
+            row["lods"] = lods
+    ue.log(f"WS2 CAST LODS GROXS {lods}")
+    return results
+
+
 def marleen_assets():
     results = meshy_cast(("marleen",))
     results.append(import_held_weapon("getraenkekisten", ROOT / "Art/Export/Weapons/Marleen",
@@ -394,11 +408,12 @@ supporting = "-ws2supportingrigs" in command
 meshy = "-ws2meshycast" in command
 saucer_palette = "-ws2saucerpalette" in command
 marleen = "-ws2marleenassets" in command
+grox = "-ws2grox" in command
 blades = "-ws2meshyblades" in command
 akanusak = "-ws2beta2akanusak" in command
 cast = "-ws2castupdate" in command
 david = "-ws2david" in command
-if sum((supporting, meshy, saucer_palette, marleen, blades, akanusak, cast, david)) > 1:
+if sum((supporting, meshy, saucer_palette, marleen, grox, blades, akanusak, cast, david)) > 1:
     raise RuntimeError("Choose one Invasion import mode")
 if saucer_palette:
     results = [paint_saucer(ASSETS.load_asset(f"{DEST}/SM_InvaderSaucer"))]
@@ -406,6 +421,8 @@ elif cast:
     results = cast_update()
 elif david:
     results = david_assets()
+elif grox:
+    results = grox_assets()
 elif marleen:
     results = marleen_assets()
 elif blades:
@@ -428,7 +445,7 @@ else:
     results.append(paint_saucer(ship))
 if not saucer_palette and not blades and not akanusak:
     ASSETS.save_directory(DEST, only_if_is_dirty=True, recursive=True)
-suffix = ("akanusak" if akanusak else "blades" if blades else "marleen" if marleen else "saucer-palette" if saucer_palette
+suffix = ("akanusak" if akanusak else "blades" if blades else "marleen" if marleen else "grox" if grox else "saucer-palette" if saucer_palette
           else "david" if david else "cast" if cast else "meshy" if meshy else "roster" if supporting else "base")
 report = ROOT / "Build" / f"invasion-{suffix}-import.json"
 report.parent.mkdir(parents=True, exist_ok=True)

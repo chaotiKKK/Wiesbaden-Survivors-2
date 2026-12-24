@@ -1,5 +1,6 @@
 #include "WS2TouchControls.h"
 
+#include "WS2Haptics.h"
 #include "WS2InterfaceStyle.h"
 
 #include "HAL/PlatformMisc.h"
@@ -571,13 +572,9 @@ WS2Touch::FLayout WS2Touch::NudgeCluster(const FLayout& In, bool bFaceCluster, i
 
 void WS2Touch::PlayHaptic(const FLayout& In)
 {
-	if (!In.bVibration)
-	{
-		return;
-	}
-	FPlatformMisc::PrepareMobileHaptics(EMobileHapticsType::ImpactLight);
-	FPlatformMisc::TriggerMobileHaptics();
-	FPlatformMisc::ReleaseMobileHaptics();
+	// Route taps through the shared async worker; the engine helper calls the
+	// Android vibrator synchronously on the game thread and drops frames.
+	WS2Haptics::TriggerTouch(In.bVibration);
 }
 
 const TCHAR* WS2Touch::ActionLabel(EAction Action)

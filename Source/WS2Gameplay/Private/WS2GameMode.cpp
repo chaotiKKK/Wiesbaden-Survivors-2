@@ -5173,6 +5173,10 @@ void AWS2GameMode::RequestHitStop(float Seconds)
 	{
 		return;
 	}
+#if !PLATFORM_ANDROID
+	// On phones the global 15 % slowdown reads as a stalled frame, and the
+	// Bresche pulse arrives at the same moment. Keep the camera kick and the
+	// sound, but keep the simulation running at full speed.
 	const double Now = FPlatformTime::Seconds();
 	if (!WS2CombatFeel::AcceptHitStop(Now, HitStopUntil, ActiveHitStopSeconds, NextHitStopAt, Seconds))
 	{
@@ -5195,4 +5199,5 @@ void AWS2GameMode::RequestHitStop(float Seconds)
 	}
 	HitStopUntil = Now + Seconds;
 	ActiveHitStopSeconds = Seconds;
+#endif
 }

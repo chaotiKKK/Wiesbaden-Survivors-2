@@ -42,6 +42,12 @@ namespace
 		return LastFireAt;
 	}
 
+	double& LastTouchFireStorage()
+	{
+		static double LastTouchFireAt = -1000.0;
+		return LastTouchFireAt;
+	}
+
 	void StoreEnabled(bool bEnabled)
 	{
 		if (GConfig)
@@ -50,6 +56,32 @@ namespace
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}
+
+#if PLATFORM_ANDROID
+	void SendToAndroidWorker(int32 DurationMs, const TCHAR* Name, const TCHAR* Usage)
+	{
+		JNIEnv* Env = FAndroidApplication::GetJavaEnv();
+		if (!Env)
+		{
+			return;
+		}
+		// GameActivity keeps its class for the process lifetime, so the method
+		// lookup only has to succeed once. The Java side only queues the pulse
+		// on its own worker thread; this call must stay a cheap hand-off.
+		static jmethodID Vibrate = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+			"AndroidThunkJava_WS2Vibrate", "(I)V", false);
+		if (!Vibrate)
+		{
+			return;
+		}
+		const double Start = FPlatformTime::Seconds();
+		FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Vibrate,
+			static_cast<jint>(DurationMs));
+		const double CallUs = (FPlatformTime::Seconds() - Start) * 1e6;
+		WS2PackageTrace::Write(FString::Printf(TEXT("HAPTIC event=%s duration=%d usage=%s callUs=%.0f"),
+			Name, DurationMs, Usage, CallUs));
+	}
+#endif
 }
 
 bool WS2Haptics::IsAvailable()
@@ -105,14 +137,29 @@ bool WS2Haptics::ShouldFire(EEvent Event, bool bEnabled, bool bPaused, double No
 		return false;
 	}
 	// A fresh process (or a test reset) starts far in the past. Regular events
-	// share one gap so a burst cannot turn into a steady buzz. The two rare
-	// flow milestones stay audible even when a Bresche pulse just fired.
+	// share one gap so a burst cannot turn into a steady buzz. Bresche breaks
+	// are the most frequent pulse and wait a little longer. The two rare flow
+	// milestones stay audible even when a Bresche pulse just fired.
 	const bool bPriority = Event == EEvent::FlowReady || Event == EEvent::ZugabeSpent || Event == EEvent::Fusion;
-	if (!bPriority && LastFireAt >= 0.0 && NowSeconds - LastFireAt + 1e-6 < MinIntervalSeconds)
+	const double Gap = Event == EEvent::BrescheBreak ? BrescheMinIntervalSeconds : MinIntervalSeconds;
+	if (!bPriority && LastFireAt >= 0.0 && NowSeconds - LastFireAt + 1e-6 < Gap)
 	{
 		return false;
 	}
 	return true;
+}
+
+bool WS2Haptics::ShouldFireTouch(bool bEnabled, bool bPaused, double NowSeconds, double LastFireAt)
+{
+	if (!bEnabled || bPaused)
+	{
+		return false;
+	}
+	if (!FMath::IsFinite(NowSeconds) || !FMath::IsFinite(LastFireAt))
+	{
+		return false;
+	}
+	return LastFireAt < 0.0 || NowSeconds - LastFireAt + 1e-6 >= TouchMinIntervalSeconds;
 }
 
 int32 WS2Haptics::DurationMs(EEvent Event)
@@ -128,6 +175,7 @@ int32 WS2Haptics::DurationMs(EEvent Event)
 	case EEvent::BrescheBreak: return 45;
 	case EEvent::WeaponUpgrade: return 45;
 	case EEvent::Fusion: return 70;
+	case EEvent::Touch: return 12;
 	default: return 35;
 	}
 }
@@ -145,6 +193,7 @@ const TCHAR* WS2Haptics::EventName(EEvent Event)
 	case EEvent::BrescheBreak: return TEXT("bresche_break");
 	case EEvent::WeaponUpgrade: return TEXT("weapon_upgrade");
 	case EEvent::Fusion: return TEXT("fusion");
+	case EEvent::Touch: return TEXT("touch");
 	default: return TEXT("unknown");
 	}
 }
@@ -162,18 +211,24 @@ void WS2Haptics::Trigger(EEvent Event)
 	}
 	LastFireStorage() = Now;
 #if PLATFORM_ANDROID
-	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())
+	SendToAndroidWorker(DurationMs(Event), EventName(Event), TEXT("game"));
+#endif
+}
+
+void WS2Haptics::TriggerTouch(bool bEnabledByLayout)
+{
+	if (!IsAvailable())
 	{
-		const jmethodID Vibrate = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
-			"AndroidThunkJava_WS2Vibrate", "(I)V", false);
-		if (Vibrate)
-		{
-			FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Vibrate,
-				static_cast<jint>(DurationMs(Event)));
-			WS2PackageTrace::Write(FString::Printf(TEXT("HAPTIC event=%s duration=%d usage=game"),
-				EventName(Event), DurationMs(Event)));
-		}
+		return;
 	}
+	const double Now = FPlatformTime::Seconds();
+	if (!ShouldFireTouch(bEnabledByLayout, IsPaused(), Now, LastTouchFireStorage()))
+	{
+		return;
+	}
+	LastTouchFireStorage() = Now;
+#if PLATFORM_ANDROID
+	SendToAndroidWorker(DurationMs(EEvent::Touch), EventName(EEvent::Touch), TEXT("touch"));
 #endif
 }
 
@@ -187,5 +242,6 @@ void WS2Haptics::ResetRuntimeForTest()
 {
 	PausedStorage() = false;
 	LastFireStorage() = -1000.0;
+	LastTouchFireStorage() = -1000.0;
 }
 #endif
