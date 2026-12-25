@@ -1,0 +1,29 @@
+Device state 2026-12-25T20:40:18Z
+--- adb devices -l ---
+List of devices attached
+
+--- PnP Present fuer VID_2717/VID_18D1 ---
+0
+--- PnP Poco (nicht angeschlossen) ---
+
+
+Status       : Unknown
+Present      : False
+Problem      : CM_PROB_PHANTOM
+FriendlyName : USB-VerbundgerÑt
+
+
+
+
+--- Ping 192.168.1.157 ---
+
+Ping-Statistik fÅr 192.168.1.157:
+    Pakete: Gesendet = 2, Empfangen = 2, Verloren = 0
+    (0% Verlust),
+--- adb connect 192.168.1.157:5555 ---
+cannot connect to 192.168.1.157:5555: Ein Verbindungsversuch ist fehlgeschlagen, da die Gegenstelle nach einer bestimmten Zeitspanne nicht richtig reagiert hat, oder die hergestellte Verbindung war fehlerhaft, da der verbundene Host nicht reagiert hat. (10060)
+--- WLAN-Port-5555-Scan 192.168.0.0/24 und 192.168.1.0/24 ---
+keine offenen 5555-Ports gefunden (508 Adressen geprueft)
+--- mdns ---
+List of discovered mdns services
+
