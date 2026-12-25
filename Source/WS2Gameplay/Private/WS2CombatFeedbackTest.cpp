@@ -336,8 +336,8 @@ bool FWS2CombatReadabilityMarkersTest::RunTest(const FString& Parameters)
 	const auto Luma = [](const FLinearColor& C) { return 0.2126f * C.R + 0.7152f * C.G + 0.0722f * C.B; };
 	const float FloorLuma = Luma(MarkerStyle(EMarker::Floor).Color);
 
-	TArray<EMotion> Motions;
-	TArray<EContour> Contours;
+	TArray<WS2CombatReadability::EMotion> Motions;
+	TArray<WS2CombatReadability::EContour> Contours;
 	TArray<FLinearColor> MarkerColors;
 	for (const EMarker Marker : Markers)
 	{

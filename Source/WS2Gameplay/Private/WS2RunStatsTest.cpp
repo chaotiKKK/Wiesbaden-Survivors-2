@@ -397,7 +397,9 @@ bool FWS2RunDamageLayoutTest::RunTest(const FString& Parameters)
 		bool bExpectVisible)
 	{
 		WS2InterfaceStyle::SetTextPercent(TextPercent);
-		TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(bMobile);
+		// Bind restart like the controller does, so the real restart button renders.
+		const FSimpleDelegate RestartBound = FSimpleDelegate::CreateLambda([]() {});
+		TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(Model).MobileLayout(bMobile).OnRestartRun(RestartBound);
 		TMap<const SWidget*, FGeometry> Arranged;
 		LayoutRunHud(Hud, Viewport, Arranged);
 		// Second pass like the game loop: the scale box settles on the second frame.
@@ -574,6 +576,29 @@ bool FWS2RunDamageLayoutTest::RunTest(const FString& Parameters)
 				Label, Index, Texts[Index].Key.Top, Texts[Index].Key.Bottom, Texts[Index].Key.Left, Texts[Index].Key.Right,
 				*Texts[Index].Value.Left(48));
 		}
+		const auto HasResultText = [&Texts](const TCHAR* Needle)
+		{
+			for (const TPair<FSlateRect, FString>& Item : Texts)
+			{
+				if (Item.Value.Contains(Needle))
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		// Removing any visible part of the result panel (heading, report, coach,
+		// action buttons) must fail this layout test.
+		TestTrue(*FString::Printf(TEXT("%s: heading SCHADEN JE QUELLE is rendered in the result panel"), Label),
+			HasResultText(TEXT("SCHADEN JE QUELLE")));
+		TestTrue(*FString::Printf(TEXT("%s: death coach title is rendered in the result panel"), Label),
+			HasResultText(TEXT("TODES-COACH")));
+		TestTrue(*FString::Printf(TEXT("%s: run report is rendered in the result panel"), Label),
+			HasResultText(TEXT("Bericht ·")));
+		TestTrue(*FString::Printf(TEXT("%s: restart button is rendered in the result panel"), Label),
+			HasResultText(TEXT("Erneut spielen")));
+		TestTrue(*FString::Printf(TEXT("%s: leave button is rendered in the result panel"), Label),
+			HasResultText(TEXT("Zum Hauptmenü")));
 		for (int32 A = 0; A < Texts.Num(); ++A)
 		{
 			for (int32 B = A + 1; B < Texts.Num(); ++B)
@@ -594,6 +619,7 @@ bool FWS2RunDamageLayoutTest::RunTest(const FString& Parameters)
 	};
 
 	CheckLayout(TEXT("desktop 1920x1080 @100%"), false, 100, FVector2D(1920.f, 1080.f), true);
+	CheckLayout(TEXT("desktop 1920x1080 @135%"), false, 135, FVector2D(1920.f, 1080.f), true);
 	CheckLayout(TEXT("touch 1600x720 @100%"), true, 100, FVector2D(1600.f, 720.f), true);
 	CheckLayout(TEXT("touch 1600x720 @135%"), true, 135, FVector2D(1600.f, 720.f), true);
 

@@ -135,9 +135,10 @@ namespace
 		WrappedText.ParseIntoArray(Lines, TEXT("\n"), false);
 		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		// Slate's wrapped STextBlock under-measures multi-line height above 100 %
-		// text on the scaled mobile result panel. Measure one glyph row and reserve
-		// the full Slate line step (about 2x the glyph box, plus a small margin)
-		// for every wrapped line.
+		// text on the scaled desktop result panel (SScaleBox, down-only). Measure
+		// one glyph row and reserve the full Slate line step (about 2x the glyph
+		// box, plus a small margin) for every wrapped line. The touch result
+		// panel scrolls at design size and needs no reserve.
 		const float GlyphHeight = FMath::Max(1.f, static_cast<float>(Measure->Measure(TEXT("Ag"), Font).Y));
 		return FMath::CeilToFloat(GlyphHeight * FMath::Max(1, Lines.Num()) * 2.25f) + 6.f;
 	}
@@ -5864,8 +5865,9 @@ FString SWS2Hud::ResultDamageBreakdownDisplayText() const
 
 float SWS2Hud::ResultDamageBreakdownDisplayHeight() const
 {
+	// Only called for the desktop panel (guard: !bMobileLayout && TextPercent > 100).
 	return MeasureWrappedHudTextHeight(ResultDamageBreakdownDisplayText(),
-		WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false));
+		WS2InterfaceStyle::HudFont(14.f, false));
 }
 
 #if !UE_BUILD_SHIPPING

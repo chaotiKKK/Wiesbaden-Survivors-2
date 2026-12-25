@@ -11,7 +11,7 @@ um: die Ergebnisstatistik nach dem Lauf und die Option
 
 Nach Sieg und Niederlage zeigt der Ergebnis-Bildschirm zwischen „Beste
 Waffe“ und dem Rundenbericht den Block **SCHADEN JE QUELLE**. Jede Zeile nennt
-Quelle, Schaden und Anteil am Gesamtschaden (`Löschwasserstrahl · 98 Schaden ·
+Quelle, Schaden und Anteil am Gesamtschaden (`Löschwasserstrahl · 91 Schaden ·
 100 %`), sortiert nach Schaden (bei gleichem Schaden alphabetisch). Die
 Quellen sind die im Lauf genutzten Waffen, Heldenschaden als eigene Zeile
 `Heldenfähigkeit` und Spielerschaden ohne Waffenzuordnung (z. B. Henry) als
@@ -110,9 +110,11 @@ Quelle, die ihn ausgelöst hat; bleibt kein Auslöser übrig, steht er unter
     `ResetRunState`) setzt alle Laufwerte auf null, der zweite Lauf zeigt
     ausschließlich die neue Waffe.
   - `WS2.UI.Result.DamageBreakdownLayout`: echter Slate-Layoutlauf des HUD
-    (Desktop 1920×1080 bei 100 %, Touch 1600×720 bei 100 % und 135 %):
-    Quellenblock ist angeordnet und lesbar, liegt horizontal im Panel, kein
-    Textblock des Ergebnispanels überdeckt einen anderen; auf Touch scrollt das
+    (Desktop 1920×1080 bei 100 % und 135 %, Touch 1600×720 bei 100 % und
+    135 %): Quellenblock ist angeordnet und lesbar, liegt horizontal im Panel,
+    kein Textblock des Ergebnispanels überdeckt einen anderen; Überschrift,
+    Todes-Coach, Bericht sowie `Erneut spielen` und `Zum Hauptmenü` sind im
+    Panel angeordnet (ihr Entfernen macht den Test rot); auf Touch scrollt das
     Panel (Scroll-Box vorhanden, Panel höher als der Ausschnitt), Scrollen zum
     Quellenblock und zum Todes-Coach bringt beide in den sichtbaren Bereich;
     ohne Daten und während des Laufs ist der Block ausgeblendet.
@@ -147,10 +149,10 @@ Quelle, die ihn ausgelöst hat; bleibt kein Auslöser übrig, steht er unter
     Hilfetext vorhanden, `OPTIONS SHAKE PROOF … result=PASS`,
     `OPTIONS SHAKE PROOF DONE fails=0`.
   - Sieg Desktop 1920×1080 (natürliche Einzelquelle): Block `SCHADEN JE
-    QUELLE` mit `Löschwasserstrahl · 98 Schaden · 100 %` zwischen
+    QUELLE` mit `Löschwasserstrahl · 91 Schaden · 100 %` zwischen
     Beste-Waffe-Zeile und Bericht, keine Überdeckung.
   - Sieg Desktop Mehrquellen (`-ws2proofmultidamage=1`): fünf sortierte
-    Waffenzeilen und `Weitere Quellen (6) · 13291 Schaden · 25 %`, keine
+    Waffenzeilen und `Weitere Quellen (6) · 13298 Schaden · 25 %`, keine
     Überdeckung; Trace `RUN OUTCOME PROOF MULTIDAMAGE seeded=1 weapons=8
     ability=4200 unattributed=900 total=54100`.
   - Sieg Touch 1600×720 bei Text 100 %: Scroll-Layout (Panel 760 px in
