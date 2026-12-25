@@ -103,13 +103,15 @@ namespace WS2Audio::Palette
 			case ESfx::ArenaKill:        return { 0.360f, 0.62f };
 			case ESfx::BrescheBreak:     return { 0.320f, 0.70f };
 			case ESfx::BrescheShatter:   return { 0.480f, 0.74f };
-			case ESfx::DangerMeleeRunner:  return { 0.150f, 0.60f };
-			case ESfx::DangerMeleeWalker:  return { 0.240f, 0.64f };
-			case ESfx::DangerRangedBolt:   return { 0.140f, 0.58f };
-			case ESfx::DangerRangedSpitter:return { 0.190f, 0.60f };
-			case ESfx::DangerRangedBurst:  return { 0.300f, 0.64f };
-			case ESfx::DangerMortar:       return { 0.340f, 0.66f };
-			case ESfx::DangerExploder:     return { 0.360f, 0.68f };
+			// Non-boss warning family: louder, slightly longer alarm pulses so
+			// normal enemy wind-ups stand apart from weapon and impact sounds.
+			case ESfx::DangerMeleeRunner:  return { 0.220f, 0.74f };
+			case ESfx::DangerMeleeWalker:  return { 0.280f, 0.76f };
+			case ESfx::DangerRangedBolt:   return { 0.200f, 0.74f };
+			case ESfx::DangerRangedSpitter:return { 0.240f, 0.76f };
+			case ESfx::DangerRangedBurst:  return { 0.340f, 0.78f };
+			case ESfx::DangerMortar:       return { 0.400f, 0.76f };
+			case ESfx::DangerExploder:     return { 0.280f, 0.80f };
 			case ESfx::DangerBossRing:     return { 0.360f, 0.68f };
 			case ESfx::DangerBossFan:      return { 0.380f, 0.68f };
 			case ESfx::DangerBossCross:    return { 0.400f, 0.70f };
@@ -584,30 +586,43 @@ namespace WS2Audio::Palette
 					+ 0.46f * Bell(T - 0.092f, 3580.f, Pitch, 46.f) + 0.38f * Bell(T - 0.14f, 4320.f, Pitch, 52.f)
 					+ 0.34f * Strike(T - 0.06f, 0.002f, 88.f) * (Noise.Air + 0.5f * Noise.Band);
 			case ESfx::DangerMeleeRunner:
-				return Strike(T, 0.0015f, 62.f) * (0.72f * Noise.Band + 1.04f * Sine(T, 520.f, Pitch, -2600.f))
-					+ 0.34f * Strike(T - 0.018f, 0.0012f, 96.f) * Noise.Air;
+				// Quick rising two-tone alarm with a short air tick.
+				return 0.86f * AlarmPulse(T, 1180.f, Pitch, 0.070f, Noise)
+					+ 0.92f * AlarmPulse(T - 0.082f, 1560.f, Pitch, 0.085f, Noise)
+					+ 0.30f * Strike(T, 0.002f, 60.f) * Noise.Band;
 			case ESfx::DangerMeleeWalker:
-				return Strike(T, 0.004f, 28.f) * (0.92f * Sine(T, 96.f, Pitch, -260.f) + 0.52f * Noise.Low)
-					+ 0.38f * Bell(T - 0.050f, 184.f, Pitch, 25.f) + 0.28f * Strike(T - 0.006f, 0.002f, 80.f) * Noise.Band;
+				// Heavier low two-tone alarm with a low thump underneath.
+				return 0.84f * AlarmPulse(T, 720.f, Pitch, 0.085f, Noise)
+					+ 0.90f * AlarmPulse(T - 0.100f, 960.f, Pitch, 0.105f, Noise)
+					+ 0.34f * Strike(T, 0.003f, 26.f) * Noise.Low;
 			case ESfx::DangerRangedBolt:
-				return Strike(T, 0.001f, 74.f) * (0.78f * Sine(T, 980.f, Pitch, -7200.f) + 0.35f * Noise.Air)
-					+ 0.32f * Bell(T - 0.020f, 1560.f, Pitch, 46.f);
+				// High sharp double pip for a single shot wind-up.
+				return 0.88f * AlarmPulse(T, 1480.f, Pitch, 0.052f, Noise)
+					+ 0.94f * AlarmPulse(T - 0.062f, 1860.f, Pitch, 0.060f, Noise)
+					+ 0.28f * Strike(T, 0.0015f, 90.f) * Noise.Air;
 			case ESfx::DangerRangedSpitter:
-				return Strike(T, 0.003f, 44.f) * (0.76f * Noise.Band + 0.54f * Noise.Air + 0.46f * Sine(T, 340.f, Pitch, -780.f))
-					+ 0.36f * Strike(T - 0.070f, 0.004f, 50.f) * (0.68f * Noise.Band + 0.44f * Sine(T - 0.070f, 220.f, Pitch, -300.f));
+				// Mid two-pulse alarm with a soft wet band tick.
+				return 0.82f * AlarmPulse(T, 900.f, Pitch, 0.070f, Noise)
+					+ 0.88f * AlarmPulse(T - 0.086f, 1140.f, Pitch, 0.078f, Noise)
+					+ 0.34f * Strike(T - 0.012f, 0.003f, 48.f) * (Noise.Band + 0.5f * Noise.Low);
 			case ESfx::DangerRangedBurst:
-				return 0.72f * AlarmPulse(T, 470.f, Pitch, 0.086f, Noise)
-					+ 0.76f * AlarmPulse(T - 0.094f, 610.f, Pitch, 0.086f, Noise)
-					+ 0.82f * AlarmPulse(T - 0.188f, 760.f, Pitch, 0.100f, Noise);
+				// Rising three-step alarm for the burst wind-up.
+				return 0.86f * AlarmPulse(T, 860.f, Pitch, 0.080f, Noise)
+					+ 0.92f * AlarmPulse(T - 0.090f, 1140.f, Pitch, 0.080f, Noise)
+					+ 0.98f * AlarmPulse(T - 0.180f, 1480.f, Pitch, 0.092f, Noise)
+					+ 0.26f * Strike(T, 0.002f, 70.f) * Noise.Band;
 			case ESfx::DangerMortar:
-				return Strike(T, 0.012f, 9.f) * (0.80f * Sine(T, 760.f, Pitch, -1150.f) + 0.28f * Sine(T, 1120.f, Pitch, -1500.f))
-					+ 0.46f * Strike(T - 0.170f, 0.003f, 34.f) * (0.90f * Noise.Low + 0.46f * Sine(T - 0.170f, 128.f, Pitch, -240.f))
-					+ 0.26f * Bell(T - 0.230f, 1320.f, Pitch, 30.f);
+				// Slow rising three-step alarm with a low incoming rumble.
+				return 0.84f * AlarmPulse(T, 620.f, Pitch, 0.100f, Noise)
+					+ 0.90f * AlarmPulse(T - 0.112f, 830.f, Pitch, 0.112f, Noise)
+					+ 0.96f * AlarmPulse(T - 0.236f, 1240.f, Pitch, 0.110f, Noise)
+					+ 0.30f * Strike(T, 0.006f, 24.f) * Noise.Low;
 			case ESfx::DangerExploder:
-				return 0.68f * AlarmPulse(T, 1040.f, Pitch, 0.052f, Noise)
-					+ 0.78f * AlarmPulse(T - 0.088f, 1240.f, Pitch, 0.052f, Noise)
-					+ 0.88f * AlarmPulse(T - 0.164f, 1520.f, Pitch, 0.064f, Noise)
-					+ 0.34f * Strike(T, 0.004f, 30.f) * Noise.Low;
+				// Urgent fast high alarm: three steps plus a low body hit.
+				return 0.90f * AlarmPulse(T, 1320.f, Pitch, 0.060f, Noise)
+					+ 0.96f * AlarmPulse(T - 0.070f, 1660.f, Pitch, 0.060f, Noise)
+					+ 1.02f * AlarmPulse(T - 0.146f, 1980.f, Pitch, 0.080f, Noise)
+					+ 0.34f * Strike(T, 0.003f, 34.f) * Noise.Low;
 			case ESfx::DangerBossRing:
 				return 0.82f * AlarmPulse(T, 410.f, Pitch, 0.130f, Noise)
 					+ 0.64f * Bell(T - 0.095f, 615.f, Pitch, 20.f)

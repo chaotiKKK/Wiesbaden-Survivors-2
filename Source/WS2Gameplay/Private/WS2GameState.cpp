@@ -14,6 +14,7 @@
 #include "WS2CameraImpactFilter.h"
 #include "WS2CoopSignals.h"
 #include "WS2ArenaAtmosphere.h"
+#include "WS2ArenaRules.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
 #include "WS2DailyShare.h"
@@ -65,7 +66,7 @@ void AWS2GameState::MulticastArenaIntro_Implementation(int32 MoodSlot)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer
-		|| MoodSlot < 0 || MoodSlot >= WS2ArenaAtmosphere::MoodCount)
+		|| !WS2ArenaAtmosphere::HasCue(MoodSlot))
 	{
 		return;
 	}
@@ -181,6 +182,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, ArenaMoodColor);
 	DOREPLIFETIME(AWS2GameState, ArenaIntroTime);
 	DOREPLIFETIME(AWS2GameState, ArenaIntroDuration);
+	DOREPLIFETIME(AWS2GameState, ArenaRuleLine);
 	DOREPLIFETIME(AWS2GameState, Status);
 	DOREPLIFETIME(AWS2GameState, Toast);
 	DOREPLIFETIME(AWS2GameState, ToastTime);
@@ -383,6 +385,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.ArenaMoodColor = ArenaMoodColor;
 	OutState.ArenaIntroTime = ArenaIntroTime;
 	OutState.ArenaIntroDuration = ArenaIntroDuration;
+	OutState.ArenaRuleLine = ArenaRuleLine;
 	if (OutState.ArenaMoodLabel.IsEmpty())
 	{
 		// Joining or reconnecting before the mood fields replicate still gets
@@ -392,6 +395,14 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			OutState.ArenaMoodLabel = Mood->Label;
 			OutState.ArenaMoodTagline = Mood->Tagline;
 			OutState.ArenaMoodColor = Mood->Accent;
+		}
+	}
+	if (OutState.ArenaRuleLine.IsEmpty())
+	{
+		// Joining before the rule fields replicate still gets the same rule.
+		if (const WS2ArenaRules::FRule* Rule = WS2ArenaRules::Find(ArenaId))
+		{
+			OutState.ArenaRuleLine = WS2ArenaRules::BuildRuleLine(*Rule);
 		}
 	}
 	OutState.Status = Status;

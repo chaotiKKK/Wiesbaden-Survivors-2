@@ -334,7 +334,8 @@ def android_versions() -> Tuple[str, str]:
 
 def store_version_from_text(text: str) -> Optional[int]:
     parser = configparser.RawConfigParser(strict=False, interpolation=None)
-    parser.read_string(text)
+    # The Unreal .ini files carry a UTF-8 BOM; configparser.read_string rejects it.
+    parser.read_string(text.lstrip("\ufeff"))
     section = "/Script/AndroidRuntimeSettings.AndroidRuntimeSettings"
     value = parser.get(section, "StoreVersion", fallback="").strip()
     return int(value) if value.isdecimal() else None

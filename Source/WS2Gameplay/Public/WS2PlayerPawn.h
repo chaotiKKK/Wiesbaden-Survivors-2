@@ -332,6 +332,7 @@ private:
 	friend class FWS2HeroWeaponsTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2UpgradeFeelGameplayTest;
+	friend class FWS2ShopClarityGameplayTest;
 	friend struct FWS2CoopSignalsTestAccess;
 	friend struct FWS2ArenaAtmosphereTestAccess;
 	friend struct FWS2RunProgressTestAccess;

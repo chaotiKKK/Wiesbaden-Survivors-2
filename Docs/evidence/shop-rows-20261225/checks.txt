@@ -1,0 +1,102 @@
+PASS desktop: Spielprozess regulaer beendet
+PASS desktop: Setup-Marker vorhanden
+PASS desktop: Start meldet Viewport 1280x720
+PASS desktop: keine FAIL-Zeilen im Proof-Log
+PASS desktop: Proof meldet PASS mit 3 Screenshots
+PASS desktop: Normalladen hat 4 Zeilen im Ziel-Item ([4, 2, 3, 3])
+PASS desktop: Normalkarten bleiben bei hoechstens 4 Zeilen ([2, 3, 3])
+PASS desktop: kein Hoehendeckel im Normalladen (limit=0.0)
+PASS desktop: Lesbarkeitsskala normal ausreichend (rel=1.000)
+PASS desktop: 8-Zeilen-Item im Tall-Zustand ([8, 2, 3, 3])
+PASS desktop: Zeilenzahlen der Normalkarten unveraendert ([2, 3, 3] -> [2, 3, 3])
+PASS desktop: gemessener Hoehendeckel fuer das 8-Zeilen-Item (517.4)
+PASS desktop: vier Kartenrechtecke geloggt
+PASS desktop: Normalladen zeigt die volle Kartenhoehe (345.2 vs 344.6)
+PASS desktop: Zielkarte im Normalladen so hoch wie die Zeile (344.6)
+PASS desktop: Scrollbereich bleibt im Tall-Zustand gleich gross (344.6)
+PASS desktop: Tall-Inhalt ist hoeher als der sichtbare Bereich (424.9 > 344.6)
+PASS desktop: 8-Zeilen-Karte ist hoeher als die Normalkarten (424.9 vs 344.6)
+PASS desktop: Karte 2 behaelt Hoehe und Oberkante (344.6 -> 344.6)
+PASS desktop: Karte 3 behaelt Hoehe und Oberkante (344.6 -> 344.6)
+PASS desktop: Karte 4 behaelt Hoehe und Oberkante (344.6 -> 344.6)
+PASS desktop: Skala im Tall-Zustand nicht schlechter (rel=1.000)
+PASS desktop: alle 8 Zeilen des Items geloggt ([0, 1, 2, 3, 4, 5, 6, 7])
+PASS desktop: achte Zeile ist die neue Lebensraub-Zeile
+PASS desktop: Scrollen bis zum Ende gemessen (offset=121.6 max=121.6)
+PASS desktop: achte Zeile rutscht in den sichtbaren Bereich (moved=81.0)
+PASS desktop: echter Scrollbalken vorhanden und fuer den Screenshot gehovert
+PASS desktop: normal-Screenshot in 1280x720 aufgenommen
+PASS desktop: top-Screenshot in 1280x720 aufgenommen
+PASS desktop: scrolled-Screenshot in 1280x720 aufgenommen
+PASS desktop: normal-PNG ist 1280x720 (1280x720)
+PASS desktop: normal-PNG ist nicht leer (Mittel=73.0, Streuung=42.2)
+PASS desktop: top-PNG ist 1280x720 (1280x720)
+PASS desktop: top-PNG ist nicht leer (Mittel=72.6, Streuung=42.1)
+PASS desktop: scrolled-PNG ist 1280x720 (1280x720)
+PASS desktop: scrolled-PNG ist nicht leer (Mittel=70.1, Streuung=43.1)
+PASS desktop: Karte 2 bleibt zwischen normal und top unveraendert (Abweichung 4.43)
+PASS desktop: Karte 2 ist gescrollt nur um 81.0 px nach oben verschoben (Abweichung 0.53)
+PASS desktop: Karte 3 bleibt zwischen normal und top unveraendert (Abweichung 5.58)
+PASS desktop: Karte 3 ist gescrollt nur um 81.0 px nach oben verschoben (Abweichung 0.53)
+PASS desktop: Karte 4 bleibt zwischen normal und top unveraendert (Abweichung 5.84)
+PASS desktop: Karte 4 ist gescrollt nur um 81.0 px nach oben verschoben (Abweichung 0.53)
+PASS desktop: 8-Zeilen-Karte sieht gescrollt anders aus als oben (Abweichung 38.01)
+PASS desktop: top-Screenshot zeigt die laengere 8-Zeilen-Karte (424.9 vs 344.6 px)
+PASS mobile: Spielprozess regulaer beendet
+PASS mobile: Setup-Marker vorhanden
+PASS mobile: Start meldet Viewport 1600x720
+PASS mobile: keine FAIL-Zeilen im Proof-Log
+PASS mobile: Proof meldet PASS mit 3 Screenshots
+PASS mobile: Normalladen hat 4 Zeilen im Ziel-Item ([4, 2, 3, 3])
+PASS mobile: Normalkarten bleiben bei hoechstens 4 Zeilen ([2, 3, 3])
+PASS mobile: kein Hoehendeckel im Normalladen (limit=0.0)
+PASS mobile: Lesbarkeitsskala normal ausreichend (rel=1.483)
+PASS mobile: 8-Zeilen-Item im Tall-Zustand ([8, 2, 3, 3])
+PASS mobile: Zeilenzahlen der Normalkarten unveraendert ([2, 3, 3] -> [2, 3, 3])
+PASS mobile: gemessener Hoehendeckel fuer das 8-Zeilen-Item (336.9)
+PASS mobile: vier Kartenrechtecke geloggt
+PASS mobile: Normalladen zeigt die volle Kartenhoehe (333.6 vs 332.7)
+PASS mobile: Zielkarte im Normalladen so hoch wie die Zeile (332.7)
+PASS mobile: Scrollbereich bleibt im Tall-Zustand gleich gross (332.7)
+PASS mobile: Tall-Inhalt ist hoeher als der sichtbare Bereich (471.6 > 332.7)
+PASS mobile: 8-Zeilen-Karte ist hoeher als die Normalkarten (471.6 vs 332.7)
+PASS mobile: Karte 2 behaelt Hoehe und Oberkante (332.7 -> 332.7)
+PASS mobile: Karte 3 behaelt Hoehe und Oberkante (332.7 -> 332.7)
+PASS mobile: Karte 4 behaelt Hoehe und Oberkante (332.7 -> 332.7)
+PASS mobile: Skala im Tall-Zustand nicht schlechter (rel=1.483)
+PASS mobile: alle 8 Zeilen des Items geloggt ([0, 1, 2, 3, 4, 5, 6, 7])
+PASS mobile: achte Zeile ist die neue Lebensraub-Zeile
+PASS mobile: Scrollen bis zum Ende gemessen (offset=141.7 max=141.7)
+PASS mobile: achte Zeile rutscht in den sichtbaren Bereich (moved=139.9)
+PASS mobile: echter Scrollbalken vorhanden und fuer den Screenshot gehovert
+PASS mobile: normal-Screenshot in 1600x720 aufgenommen
+PASS mobile: top-Screenshot in 1600x720 aufgenommen
+PASS mobile: scrolled-Screenshot in 1600x720 aufgenommen
+PASS mobile: normal-PNG ist 1600x720 (1600x720)
+PASS mobile: normal-PNG ist nicht leer (Mittel=53.6, Streuung=46.0)
+PASS mobile: top-PNG ist 1600x720 (1600x720)
+PASS mobile: top-PNG ist nicht leer (Mittel=53.1, Streuung=45.6)
+PASS mobile: scrolled-PNG ist 1600x720 (1600x720)
+PASS mobile: scrolled-PNG ist nicht leer (Mittel=45.7, Streuung=40.2)
+PASS mobile: Karte 2 bleibt zwischen normal und top unveraendert (Abweichung 2.31)
+PASS mobile: Karte 2 ist gescrollt nur um 139.9 px nach oben verschoben (Abweichung 1.09)
+PASS mobile: Karte 3 bleibt zwischen normal und top unveraendert (Abweichung 1.51)
+PASS mobile: Karte 3 ist gescrollt nur um 139.9 px nach oben verschoben (Abweichung 1.06)
+PASS mobile: Karte 4 bleibt zwischen normal und top unveraendert (Abweichung 2.06)
+PASS mobile: Karte 4 ist gescrollt nur um 139.9 px nach oben verschoben (Abweichung 1.09)
+PASS mobile: 8-Zeilen-Karte sieht gescrollt anders aus als oben (Abweichung 44.20)
+PASS mobile: top-Screenshot zeigt die laengere 8-Zeilen-Karte (471.6 vs 332.7 px)
+desktop card 2 normal/top match=4.43
+desktop card 2 top/scrolled shift=81.0 match=0.53
+desktop card 3 normal/top match=5.58
+desktop card 3 top/scrolled shift=81.0 match=0.53
+desktop card 4 normal/top match=5.84
+desktop card 4 top/scrolled shift=81.0 match=0.53
+desktop tall column top/scrolled diff=38.01
+mobile card 2 normal/top match=2.31
+mobile card 2 top/scrolled shift=139.9 match=1.09
+mobile card 3 normal/top match=1.51
+mobile card 3 top/scrolled shift=139.9 match=1.06
+mobile card 4 normal/top match=2.06
+mobile card 4 top/scrolled shift=139.9 match=1.09
+mobile tall column top/scrolled diff=44.20

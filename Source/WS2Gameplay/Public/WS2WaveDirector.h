@@ -48,6 +48,9 @@ public:
 		ThreatDamageMul = FMath::Max(0.1f, InDamageMul);
 		ThreatSpeedMul = FMath::Max(0.1f, InSpeedMul);
 	}
+	float GetThreatHealthMul() const { return ThreatHealthMul; }
+	float GetThreatDamageMul() const { return ThreatDamageMul; }
+	float GetThreatSpeedMul() const { return ThreatSpeedMul; }
 	void SpawnPerfHorde(int32 Count);
 
 	static constexpr int32 SliceWaves = 5;

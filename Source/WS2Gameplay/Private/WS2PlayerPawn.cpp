@@ -483,6 +483,7 @@ FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 		for (const FWS2FusionIngredient& Donor : Equipped->GetFusionDonors())
 		{
 			Result.DonorIds.Add(Donor.Id);
+			Result.DonorTiers.Add(Donor.Tier);
 		}
 		if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Result.WeaponId, Equipped->GetFusionDonors()))
 		{

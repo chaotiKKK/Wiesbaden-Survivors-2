@@ -1,74 +1,57 @@
 # Arena-Atmosphäre (22. Dezember 2026)
 
-Punkt 5 der Ausbaurangfolge ist umgesetzt: Die sieben Arenen unterscheiden
-sich deutlicher über Atmosphäre, Lichtstimmung, Bewegung und Klang und sind
-dadurch besser wiedererkennbar. Die Balance bleibt unverändert;
-`Content/Data/bosses.json`, `Content/Data/weapons.json` und
-`Content/Data/fusion_recipes.json` wurden nicht angefasst. Es gibt keine
-neuen Binär-Assets; die Welt-Motive nutzen `/Engine/BasicShapes/Sphere` mit
-`/Game/Art/M_WS2Color`.
+Punkt 5 der Ausbaurangfolge ist umgesetzt: Die Arenen unterscheiden sich
+über Atmosphäre, Lichtstimmung und Klang und sind dadurch besser
+wiedererkennbar. Die bewegten Ambienteeffekte (Pollen, Funken, Blütenblätter
+usw.) wurden aus Performance-Gründen entfernt; es gibt keine eigene
+Mood-Ebene mehr. Die Balance bleibt
+unverändert; `Content/Data/bosses.json`, `Content/Data/weapons.json` und
+`Content/Data/fusion_recipes.json` wurden nicht angefasst. Der achte
+Eintrag `proberaum` ist eine schlichte Arena mit Theme `schlicht`, ohne
+Gebäude, Gegenstände, Wolken, Dunst oder Klang.
 
 ## Zentrale Tabelle
 
 `Source/WS2Core/Public/WS2ArenaAtmosphere.h` und `WS2ArenaAtmosphere.cpp`
 enthalten die einzige Präsentationstabelle in der Reihenfolge von
-`arenas.json` (`Validate()` prüft Reihenfolge, Slot-/Motiv-Zuordnung,
-eindeutige IDs/Labels/Taglines/Cue-Namen/Motive, Cue-Präfix `arena_mood_`,
-Wertebereiche, Helligkeit und Mindestabstände von Akzent-, Motiv-, Dunst- und
+`arenas.json` (`Validate()` prüft Reihenfolge, Slot-Zuordnung, eindeutige
+IDs/Labels/Taglines/Cue-Namen, Cue-Präfix `arena_mood_` für Arenen mit Cue,
+Wertebereiche, Helligkeit und Mindestabstände von Akzent-, Dunst- und
 Schattenfarben):
 
-| Arena | Label | Tagline | Motiv | Motes | Akzent |
-| --- | --- | --- | --- | --- | --- |
-| `kurpark` | Brunnennebel | Morgennebel über Rasen und Brunnen | `Pollen` | 36 | `#5dff9b` |
-| `innenstadt` | Fassadenlicht | Warmes Licht zwischen Gründerzeitfassaden | `WindowGlow` | 30 | `#ffe27a` |
-| `schlachthof` | Kesseldampf | Dampf, Glut und rote Hallen | `SteamEmbers` | 40 | `#ff6a3d` |
-| `labor` | Röhrenflackern | Kalte Schleusen und flackernde Röhren | `LabSparks` | 32 | `#a06bff` |
-| `rheinufer` | Uferwind | Salzige Gischt und ferne Kräne | `RiverMist` | 28 | `#39e6ff` |
-| `warmerdamm` | Abendgold | Goldenes Licht über der Promenade | `EveningGold` | 34 | `#ffd23e` |
-| `neroberg` | Rosenwind | Rosenblüten über dunstiger Höhe | `SummitPetals` | 32 | `#ff2e88` |
+| Arena | Label | Tagline | Akzent |
+| --- | --- | --- | --- |
+| `kurpark` | Brunnennebel | Morgennebel über Rasen und Brunnen | `#5dff9b` |
+| `innenstadt` | Fassadenlicht | Warmes Licht zwischen Gründerzeitfassaden | `#ffe27a` |
+| `schlachthof` | Kesseldampf | Dampf, Glut und rote Hallen | `#ff6a3d` |
+| `labor` | Röhrenflackern | Kalte Schleusen und flackernde Röhren | `#a06bff` |
+| `rheinufer` | Uferwind | Salzige Gischt und ferne Kräne | `#39e6ff` |
+| `warmerdamm` | Abendgold | Goldenes Licht über der Promenade | `#ffd23e` |
+| `neroberg` | Rosenwind | Rosenblüten über dunstiger Höhe | `#ff2e88` |
+| `proberaum` | Klarer Boden | Nur Boden und Rand – nichts bewegt sich | `#7fd4ff` |
 
 Die Akzentfarben sind die direkten RGB/255-Werte der `accent`-Hexwerte aus
 `arenas.json` (dieselbe Umrechnung wie beim Ground-Tint in `WS2Arena.cpp`).
-Jede Arena hat zusätzlich eigene Motiv-, Dunst- und Schattenfarben, eine
-eine Dunstdichte und eine Schattenfarbe (die Schattendichte ist fest 0,20),
-Motengröße, Driftweite, Basishöhe/Streuung und eine gemeinsame Intro-Dauer
-von 4,6 s. Helfer: `Find`, `FindOrFallback` (fällt auf `kurpark` zurück),
-`IndexFor`, `MotifKey`, `BuildMoodLine` (`Label · Tagline`),
-`BuildLobbyMoodLine` (Zeile zur gewählten Arena-ID bzw. leer),
-`BuildIntroTitle` (`Arena-Name · Label`, auch vom HUD genutzt) und
+Jede Arena hat zusätzlich eigene Dunst- und Schattenfarben, eine Dunstdichte
+und eine gemeinsame Intro-Dauer von 4,6 s. Nur `proberaum` hat keinen
+eigenen Intro-Cue (`bCue = false`). Helfer: `Find`, `FindOrFallback` (fällt
+auf `kurpark` zurück), `IndexFor`, `HasCue`, `BuildMoodLine`
+(`Label · Tagline`), `BuildLobbyMoodLine` (Zeile zur gewählten Arena-ID bzw.
+leer), `BuildIntroTitle` (`Arena-Name · Label`, auch vom HUD genutzt) und
 `IntroOpacity` (Fade-in 0,35 s, Fade-out 0,65 s, Deckkraftdeckel 0,90 bei
 „Weniger Blitze“).
 
 ## Welt-Atmosphäre
 
-`Source/WS2Gameplay/Private/WS2ArenaMoodRender.cpp` legt über
-`AWS2Arena::BuildArenaMood` eine instanzierte Ebene `ArenaMoodMotes` an
-(keine Kollision, keine Navigation, keine Gameplay-Blöcke, keine Gefahren).
-Die Anker werden deterministisch aus `FWS2Rng(StrCrc32(Id + "_mood"))`
-innerhalb der Arenafläche erzeugt; die sieben Motive bewegen dieselben Motes
-unterschiedlich:
-
-- **Pollen:** langsames Schweben und sanftes Pulsieren in der Höhe.
-- **WindowGlow:** horizontales Wandern flacher, warmscheinender Scheiben.
-- **SteamEmbers:** aufsteigende Glut mit senkrechtem Flackern und Schrumpfen.
-- **LabSparks:** sprunghafte Funken in diskreten Schritten mit Flackern.
-- **RiverMist:** weite, langsame Nebelschwaden in Bodennähe.
-- **EveningGold:** goldene Glühpunkte mit wellenförmigem Aufleuchten.
-- **SummitPetals:** fallende, seitlich treibende und drehende Blütenblätter.
-
-`AnimateArenaMood(double)` läuft innerhalb des bestehenden 30-Hz-Throttles
-von `AnimateAtmosphere`, bricht ohne Motes sofort ab, begrenzt die Zeit auf
-3600 s und aktualisiert die vorab reservierten Transform-Arrays per
-`BatchUpdateInstancesTransforms` ohne Allokationen im Leerlauf. „Weniger
-Blitze“ dämpft bei den flackernden Motiven (`SteamEmbers`, `LabSparks`,
-`EveningGold`) Flackern, Sprungweite bzw. Aufleuchten; die ruhigen Motive
-bleiben unverändert und alle Motes bleiben sichtbar. `BuildAtmosphere` ruft
-`BuildArenaMood()` auf und tönt die vorhandenen Wolken (`RimClouds` /
-`CloudShadows`) mit Dunst-/Schattenfarbe und Dunstdichte der Arena; das
-Labor bleibt wie bisher wolkenlos. Legacy-Layout
-(`-ws2legacyarenalayout`) und Dedicated-Server überspringen die Mood-Ebene.
-Der Trace-Eintrag `ARENA MOOD arena=… label=… motif=… motes=… haze=…` belegt
-Aufbau und Wolkenstatus.
+Es gibt keine bewegten Ambienteeffekte und keine eigene Mood-Ebene mehr.
+`AWS2Arena::BuildAtmosphere` tönt für alle Arenen außer `labor` und
+`proberaum` die vorhandenen Wolkenbänder (`RimClouds` / `CloudShadows`) mit
+Dunst-/Schattenfarbe und Dunstdichte der Arena; `AnimateAtmosphere` bewegt
+diese Wolken und die Brunnenanimationen. Der `proberaum` überspringt
+`BuildAtmosphere` vollständig (keine Wolken, kein Dunst, keine Brunnen) und
+zeichnet nur Boden, Randkollision und Rahmen.
+Legacy-Layout (`-ws2legacyarenalayout`) und Dedicated-Server überspringen die
+Wolken-Ebene.
 
 ## Auslösepfade, HUD und Lobby
 
@@ -77,8 +60,9 @@ Aufbau und Wolkenstatus.
   `FindOrFallback(ArenaDef->Id)`.
 - **StartRun:** setzt dieselben Felder, lädt `ArenaIntroTime =
   IntroDuration` und sendet `AWS2GameState::MulticastArenaIntro(Mood.Slot)`
-  (Reliable, NetMulticast; validiert Slot 0..6, spielt lokal
-  `WS2Audio::ArenaMoodCue(Slot)`, Dedicated-Server bleiben stumm). Die
+  (Reliable, NetMulticast; prüft `HasCue(Slot)`, spielt lokal
+  `WS2Audio::ArenaMoodCue(Slot)`, Dedicated-Server bleiben stumm; der
+  Proberaum sendet keinen Cue). Die
   gemeinsamen Zustandsfelder setzt `ApplyArenaMoodState` in SpawnWorld und
   StartRun.
 - **Laufzeit:** `UpdateState` zählt `ArenaIntroTime` herunter;
@@ -116,14 +100,15 @@ gemeinsamen Helfer. `WS2.Audio.FullCoverage` prüft bis
 ## Tests und Belege
 
 - `WS2.Visual.ArenaAtmosphere.CatalogAndAudio`: prüft `Validate()`, die
-  Eins-zu-eins-Zuordnung zu `Db.Arenas`, Labels/Taglines/Motivschlüssel,
-  Akzente gegen `arenas.json`, eindeutige Mood-Zeilen und Motivfarben,
-  Intro-Titel, alle sieben Audio-Cues (Slot-Zuordnung, Trace-Name, drei
-  unterschiedliche hörbare Takes, Dauer), `CPF_Net`-Flags der fünf
-  GameState-Felder, deren Registrierung in `GetLifetimeReplicatedProps`,
-  Existenz und Reliable-/Multicast-Flags von `MulticastArenaIntro`,
-  Fade-Hüllkurve mit/ohne „Weniger Blitze“, Lobby-Auswahlzeile über
-  `BuildLobbyMoodLine` sowie unbekannte Arena-IDs und Fallback.
+  Eins-zu-eins-Zuordnung zu `Db.Arenas`, Labels/Taglines, Akzente gegen
+  `arenas.json`, eindeutige Mood-Zeilen, Intro-Titel, die sieben Audio-Cues
+  der Arenen mit Cue (Slot-Zuordnung, Trace-Name, drei unterschiedliche
+  hörbare Takes, Dauer), `CPF_Net`-Flags der fünf GameState-Felder, deren
+  Registrierung in `GetLifetimeReplicatedProps`, Existenz und
+  Reliable-/Multicast-Flags von `MulticastArenaIntro`, Fade-Hüllkurve
+  mit/ohne „Weniger Blitze“, Lobby-Auswahlzeile über `BuildLobbyMoodLine`
+  sowie unbekannte Arena-IDs und Fallback. `WS2.Arena.Rules.Catalog` prüft
+  die Sonderregel-Tabelle, den Proberaum-Text und den Regel-Helfer.
 - `WS2.Visual.ArenaAtmosphere.Runtime`: startet eine echte Runde über
   `AWS2GameMode::StartRun` (echte Actor-/State-/HUD-Objekte) und prüft
   Mood-Felder und Intro-Timer in Run-State, Net-State und HUD-State, den
@@ -133,17 +118,16 @@ gemeinsamen Helfer. `WS2.Audio.FullCoverage` prüft bis
   `UpdateState`/`UpdateNetState`, das HUD auf Desktop, Touch, LowVision und
   mit „Weniger Blitze“ (Titel, Tagline, Akzent, Sichtbarkeit, Dauerlabel in
   der Wellenkarte, Ausblenden bei Shop/Ergebnis/Ablauf). Danach durchläuft
-  er für alle sieben Arenen `BuildAtmosphere`/`AnimateAtmosphere` mit echten
-  `AWS2Arena`-Objekten und liest die Transformationen direkt aus der ISM
-  (`GetInstanceTransform`, also nach `BatchUpdateInstancesTransforms`):
-  keine Gameplay-Blöcke oder Gefahren, eigene Mote-Anzahl/Farbe je Arena,
-  Wolken-Regel (Labor ohne Wolken), Bewegung über die Zeit, Mote-Höhe,
-  Kollisionsfreiheit, unveränderte Instanzanzahl und „Weniger Blitze“-
-  Dämpfung nur bei den flackernden Motiven; zusätzlich unterscheiden sich
-  Bewegung und Mote-Anzahl zwischen zwei Arenen.
-- Ergebnis: Editor-Build `Result: Succeeded`; fokussiert
-  `WS2.Visual.ArenaAtmosphere` **2/2 Success**; vollständige Automation
-  `WS2.` **201/201 Success**, 0 Fehlschläge; Python `Ran 434 tests ... OK
+  er für alle Arenen `BuildAtmosphere`/`AnimateAtmosphere` mit echten
+  `AWS2Arena`-Objekten: keine Gameplay-Blöcke oder Gefahren, Wolken-Regel
+  (Labor und Proberaum ohne Wolken) und unveränderte Instanzanzahl.
+  `WS2.Arena.Rules.Runtime` baut echte Spielmodus-Welten über `SpawnWorld`
+  und `StartRun` für Warmerdamm (+12 Startmaterialien, Regelzeile,
+  Replikation, Erhalt nach `RestartFinishedRun`), Innenstadt (ein
+  Gratis-Reroll ohne Materialabzug) sowie Neroberg/Labor
+  (Gegner-Multiplikatoren am laufenden Wellendirektor).
+- Ergebnis: Editor-Build `Result: Succeeded`; vollständige Automation
+  `WS2.` **233/233 Success**, 0 Fehlschläge; Python `Ran 443 tests ... OK
   (skipped=2)`; `check_download_size.py` →
   `DOWNLOAD_SIZE_OK 1.1.54 apk_bytes=323310655 budget_bytes=350000000
   headroom_bytes=26689345`; `git diff --check` sauber (nur CRLF-Hinweise);
@@ -155,10 +139,9 @@ gemeinsamen Helfer. `WS2.Audio.FullCoverage` prüft bis
   Helfer in `WS2BossArenaBehaviorTest.cpp` heißt jetzt `BossArenaNearly`
   (reine Umbenennung, kein Verhaltenswechsel). `WS2PlayerPawn.h` erhielt
   `friend struct FWS2ArenaAtmosphereTestAccess;`.
-- Ein Sicht-Screenshot von Intro-Karte, Wellenkarten-Label, Lobby-Zeile,
-  Wolken-Tönung und den sieben Welt-Motiven wurde nicht erstellt; die
-  Darstellung ist über Build, Logik, HUD-Zustände und die echten
-  Build-/Animate-Pfade geprüft, nicht per Auge. Touch-, Gamepad- und
+- Die Darstellung ist über Build, Logik, HUD-Zustände und die echten
+  Build-/Animate-Pfade geprüft. Für den Proberaum und das Titelbild gibt
+  es Proof-Screenshots unter `Build/mission_proof/`. Touch-, Gamepad- und
   Mehrspieler-Wege nutzen die bestehenden HUD-, Lobby- und
   Multicast-Pfade; ein Live-Koop-Lauf mit zwei Geräten wurde nicht
   durchgeführt.

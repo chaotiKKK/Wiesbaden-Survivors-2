@@ -143,6 +143,12 @@ namespace WS2Danger
 		return bBurst ? EKind::RangedBurst : (bSpitter ? EKind::RangedSpitter : EKind::RangedBolt);
 	}
 
+	/** Boss attacks always mark the ground; non-boss attacks only with the option on. */
+	inline bool ShowsGroundMarker(EKind Kind, bool bEnemyDangerMarkers)
+	{
+		return Style(Kind).bBoss || bEnemyDangerMarkers;
+	}
+
 	WS2CORE_API float GlowScale(bool bReduceFlash);
 	WS2CORE_API float CoreScale(bool bReduceFlash);
 	WS2CORE_API float PulseScale(bool bReduceFlash);

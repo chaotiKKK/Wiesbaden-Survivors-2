@@ -5,7 +5,7 @@
 
 /** A consumed weapon remains recorded with its original tier in the fusion. */
 USTRUCT()
-struct FWS2FusionIngredient
+struct WS2CORE_API FWS2FusionIngredient
 {
 	GENERATED_BODY()
 	UPROPERTY() FString Id;

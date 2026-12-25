@@ -12,6 +12,8 @@
 #include "UObject/UnrealType.h"
 #include "WS2Arena.h"
 #include "WS2ArenaAtmosphere.h"
+#include "WS2ArenaRules.h"
+#include "WS2ArenaProgression.h"
 #include "WS2Audio.h"
 #include "WS2AudioMix.h"
 #include "WS2AudioPalette.h"
@@ -26,6 +28,9 @@
 #include "WS2RunState.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
+#include "WS2Mastery.h"
+#include "WS2PlayerState.h"
+#include "WS2SaveGame.h"
 
 struct FWS2ArenaAtmosphereTestAccess
 {
@@ -52,19 +57,32 @@ struct FWS2ArenaAtmosphereTestAccess
 	static void UpdateNetState(AWS2GameMode& Mode) { Mode.UpdateNetState(); }
 	static void BuildAtmosphere(AWS2Arena& Arena) { Arena.BuildAtmosphere(); }
 	static void AnimateAtmosphere(AWS2Arena& Arena, double Seconds) { Arena.AnimateAtmosphere(Seconds); }
-	static void AnimateMood(AWS2Arena& Arena, double Seconds) { Arena.AnimateArenaMood(Seconds); }
-	static UInstancedStaticMeshComponent* MoodMotes(AWS2Arena& Arena) { return Arena.MoodMotes; }
 	static UInstancedStaticMeshComponent* RimClouds(AWS2Arena& Arena) { return Arena.RimClouds; }
 	static UInstancedStaticMeshComponent* CloudShadows(AWS2Arena& Arena) { return Arena.CloudShadows; }
-	static int32 MoodTransformCount(AWS2Arena& Arena) { return Arena.MoodTransforms.Num(); }
-	static FTransform MoodTransform(AWS2Arena& Arena, int32 Index)
+	static void BindPlayer(AWS2GameMode& Mode, AWS2GameState* Net, AWS2PlayerPawn* Pawn, AWS2PlayerController* PC)
 	{
-		FTransform Out = FTransform::Identity;
-		if (Arena.MoodMotes && Index >= 0 && Index < Arena.MoodMotes->GetInstanceCount())
-		{
-			Arena.MoodMotes->GetInstanceTransform(Index, Out, false);
-		}
-		return Out;
+		Mode.NetState = Net;
+		Mode.PlayerPawn = Pawn;
+		Mode.PlayerPawns = { Pawn };
+		Mode.ControllerPawns.Add(PC, Pawn);
+	}
+	static void SpawnWorld(AWS2GameMode& Mode) { Mode.SpawnWorld(); }
+	static int32 StartingMaterials(const AWS2GameMode& Mode) { return Mode.StartingMaterials; }
+	static int32 ThreatTier(const AWS2GameMode& Mode) { return Mode.ThreatTier; }
+	static void SetProfile(AWS2GameMode& Mode, UWS2SaveGame* InProfile) { Mode.Profile = InProfile; }
+	static void SetSkipProfileStorage(AWS2GameMode& Mode, bool bSkip) { Mode.bSkipProfileStorage = bSkip; }
+	static void SuppressVictoryReportWrite(AWS2GameMode& Mode) { Mode.bVictoryReportWritten = true; }
+	static void SetOutcome(AWS2GameMode& Mode, EWS2RunOutcome Outcome) { Mode.State.Outcome = Outcome; }
+	static void SetMaterials(AWS2GameMode& Mode, int32 Value) { Mode.State.Materials = Value; }
+	static int32 PersonalRevision(AWS2GameMode& Mode, AWS2PlayerPawn* Buyer)
+	{
+		const auto* Personal = Mode.PersonalShops.Find(Buyer);
+		return Personal ? Personal->Revision : -1;
+	}
+	static int32 PersonalMerchantRerolls(AWS2GameMode& Mode, AWS2PlayerPawn* Buyer)
+	{
+		const auto* Personal = Mode.PersonalShops.Find(Buyer);
+		return Personal ? Personal->MerchantRerolls : -1;
 	}
 	static void DisableAutoFire(AWS2PlayerPawn& Pawn)
 	{
@@ -157,22 +175,6 @@ namespace
 			}
 		}
 	};
-
-	int32 MoodDifferingTransforms(AWS2Arena& Arena, const TArray<FTransform>& Before)
-	{
-		int32 Count = 0;
-		const int32 Total = FMath::Min(Before.Num(), FWS2ArenaAtmosphereTestAccess::MoodTransformCount(Arena));
-		for (int32 Index = 0; Index < Total; ++Index)
-		{
-			const FTransform& After = FWS2ArenaAtmosphereTestAccess::MoodTransform(Arena, Index);
-			if (!Before[Index].GetLocation().Equals(After.GetLocation(), 0.01)
-				|| !Before[Index].GetScale3D().Equals(After.GetScale3D(), 0.0001))
-			{
-				++Count;
-			}
-		}
-		return Count;
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWSArenaAtmosphereCatalogTest, "WS2.Visual.ArenaAtmosphere.CatalogAndAudio",
@@ -193,7 +195,6 @@ bool FWSArenaAtmosphereCatalogTest::RunTest(const FString&)
 		AddError(Error);
 	}
 	TestEqual(TEXT("one mood for each arena"), MoodCount, Db.Arenas.Num());
-	TArray<FLinearColor> Motifs;
 	TArray<FString> Lines;
 	for (const WS2::FArenaDef& Arena : Db.Arenas)
 	{
@@ -205,9 +206,6 @@ bool FWSArenaAtmosphereCatalogTest::RunTest(const FString&)
 		TestEqual(TEXT("mood slot matches arena lookup"), IndexFor(Arena.Id), Mood->Slot);
 		TestTrue(TEXT("mood label is not empty"), FString(Mood->Label).Len() >= 3);
 		TestTrue(TEXT("mood tagline is not empty"), FString(Mood->Tagline).Len() >= 8);
-		TestTrue(TEXT("mood cue has the arena prefix"),
-			FString(Mood->CueName).StartsWith(TEXT("arena_mood_")));
-		TestTrue(TEXT("mood motif key is readable"), FString(MotifKey(Mood->Motif)).Len() >= 3);
 		TestTrue(TEXT("mood accent matches arena data accent"),
 			MoodColorNear(Mood->Accent, ParseArenaHex(Arena.Accent), 0.004f));
 		const FString Line = BuildMoodLine(Arena.Id);
@@ -215,12 +213,17 @@ bool FWSArenaAtmosphereCatalogTest::RunTest(const FString&)
 			Line.Contains(Mood->Label) && Line.Contains(Mood->Tagline) && Line.Contains(TEXT(" · ")));
 		TestTrue(TEXT("mood line is distinct"), !Lines.Contains(Line));
 		Lines.Add(Line);
-		TestTrue(TEXT("mood motif colour is distinct"), !Motifs.ContainsByPredicate(
-			[Mood](const FLinearColor& Other) { return MoodColorNear(Other, Mood->MotifColor, 0.05f); }));
-		Motifs.Add(Mood->MotifColor);
 		const FString Title = BuildIntroTitle(Arena.Name, *Mood);
 		TestTrue(TEXT("intro title names arena and mood"), Title.Contains(Arena.Name) && Title.Contains(Mood->Label));
 
+		if (!Mood->bCue)
+		{
+			TestFalse(TEXT("plain arena has no intro cue"), HasCue(Mood->Slot));
+			TestTrue(TEXT("plain arena has no cue name"), Mood->CueName[0] == 0);
+			continue;
+		}
+		TestTrue(TEXT("mood cue has the arena prefix"),
+			FString(Mood->CueName).StartsWith(TEXT("arena_mood_")));
 		const WS2Audio::ESfx Cue = WS2Audio::ArenaMoodCue(Mood->Slot);
 		TestTrue(TEXT("cue slot maps to an arena mood cue"), WS2Audio::IsArenaMoodCue(Cue));
 		TestEqual(TEXT("cue trace name matches the table"),
@@ -310,6 +313,76 @@ bool FWSArenaAtmosphereCatalogTest::RunTest(const FString&)
 	TestTrue(TEXT("run state starts without an arena intro"),
 		DefaultState.ArenaMoodLabel.IsEmpty() && DefaultState.ArenaIntroTime <= 0.f);
 	return true;
+}
+
+namespace
+{
+	struct FRuleArenaWorld
+	{
+		UWorld* World = nullptr;
+		AWS2GameMode* Mode = nullptr;
+		AWS2GameState* Net = nullptr;
+		AWS2PlayerController* PC = nullptr;
+		AWS2PlayerPawn* Pawn = nullptr;
+
+		~FRuleArenaWorld()
+		{
+			if (World)
+			{
+				World->DestroyWorld(false);
+			}
+		}
+	};
+
+	// Builds a GameMode world for one arena through the real SpawnWorld path.
+	bool SetupRuleArenaWorld(FRuleArenaWorld& Out, const FString& ArenaId)
+	{
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const WS2::FArenaDef* Def = Db.EnsureLoaded() ? Db.FindArena(ArenaId) : nullptr;
+		if (!Def)
+		{
+			return false;
+		}
+		Out.World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!Out.World)
+		{
+			return false;
+		}
+		Out.World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
+		Out.World->GetWorldSettings()->DefaultGameMode = AWS2GameMode::StaticClass();
+		Out.World->SetGameMode(FURL());
+		Out.Mode = Out.World->GetAuthGameMode<AWS2GameMode>();
+		if (!Out.Mode)
+		{
+			return false;
+		}
+		FWS2ArenaAtmosphereTestAccess::SetArenaId(*Out.Mode, Def->Id, Def->Name);
+		FWS2ArenaAtmosphereTestAccess::SpawnWorld(*Out.Mode);
+		if (!Out.Mode->GetArena())
+		{
+			return false;
+		}
+		Out.Net = Out.World->SpawnActor<AWS2GameState>();
+		Out.PC = Out.World->SpawnActor<AWS2PlayerController>();
+		AWS2PlayerState* PlayerState = Out.World->SpawnActor<AWS2PlayerState>();
+		Out.Pawn = Out.World->SpawnActor<AWS2PlayerPawn>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!Out.Net || !Out.PC || !PlayerState || !Out.Pawn)
+		{
+			return false;
+		}
+		PlayerState->Slot = 0;
+		Out.PC->SetPlayerState(PlayerState);
+		Out.World->SetGameState(Out.Net);
+		FWS2ArenaAtmosphereTestAccess::BindPlayer(*Out.Mode, Out.Net, Out.Pawn, Out.PC);
+		FWS2ArenaAtmosphereTestAccess::DisableAutoFire(*Out.Pawn);
+		Out.PC->Possess(Out.Pawn);
+		Out.Pawn->HeroId = TEXT("leonidas");
+		Out.Pawn->SelectedHeroId = TEXT("leonidas");
+		Out.Pawn->ApplyHeroStats(TEXT("leonidas"));
+		FWS2ArenaAtmosphereTestAccess::BuildVisual(*Out.Pawn);
+		FWS2ArenaAtmosphereTestAccess::UpdateNetState(*Out.Mode);
+		return true;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWSArenaAtmosphereRuntimeTest, "WS2.Visual.ArenaAtmosphere.Runtime",
@@ -478,8 +551,7 @@ bool FWSArenaAtmosphereRuntimeTest::RunTest(const FString&)
 		TestFalse(TEXT("intro card hides on the result screen"), ResultHud->IsArenaIntroVisible());
 	}
 
-	// World layer and clouds through the real BuildAtmosphere/AnimateAtmosphere path.
-	TArray<FTransform> ChosenAtTen;
+	// World layer through the real BuildAtmosphere path: static arenas, no motes.
 	for (const WS2::FArenaDef& Def : Db.Arenas)
 	{
 		const FMood* Mood = Find(Def.Id);
@@ -498,18 +570,9 @@ bool FWSArenaAtmosphereRuntimeTest::RunTest(const FString&)
 		FWS2ArenaAtmosphereTestAccess::BuildAtmosphere(*MoodArena);
 		TestEqual(TEXT("mood layer leaves arena blocks unchanged"), MoodArena->Blocks.Num(), BlocksBefore);
 		TestEqual(TEXT("mood layer leaves hazard summary unchanged"), MoodArena->GetModSummary(), ModsBefore);
-		UInstancedStaticMeshComponent* Motes = FWS2ArenaAtmosphereTestAccess::MoodMotes(*MoodArena);
-		if (!TestNotNull(*FString::Printf(TEXT("%s builds its mood layer"), *Def.Id), Motes))
-		{
-			continue;
-		}
-		TestEqual(TEXT("mote instance count matches the table"), Motes->GetInstanceCount(), Mood->MoteCount);
-		TestEqual(TEXT("mote transform buffer matches the table"),
-			FWS2ArenaAtmosphereTestAccess::MoodTransformCount(*MoodArena), Mood->MoteCount);
-		TestTrue(TEXT("mood motes have no collision"), Motes->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
-		TestFalse(TEXT("mood motes cast no shadow"), Motes->CastShadow);
-		TestFalse(TEXT("mood motes never affect navigation"), Motes->CanEverAffectNavigation());
-		const bool bShouldHaveClouds = Def.Id != TEXT("labor");
+		const bool bPlain = Def.Theme == TEXT("schlicht");
+		TestEqual(TEXT("plain arena uses the plain theme"), bPlain, Def.Id == TEXT("proberaum"));
+		const bool bShouldHaveClouds = !bPlain && Def.Id != TEXT("labor");
 		TestEqual(TEXT("cloud layers follow the arena rule"),
 			FWS2ArenaAtmosphereTestAccess::RimClouds(*MoodArena) != nullptr, bShouldHaveClouds);
 		if (bShouldHaveClouds)
@@ -520,77 +583,298 @@ bool FWSArenaAtmosphereRuntimeTest::RunTest(const FString&)
 				FWS2ArenaAtmosphereTestAccess::CloudShadows(*MoodArena)->GetInstanceCount(), 3);
 		}
 		FWS2ArenaAtmosphereTestAccess::AnimateAtmosphere(*MoodArena, 10.0);
-		const FTransform First = FWS2ArenaAtmosphereTestAccess::MoodTransform(*MoodArena, 0);
-		TArray<FTransform> AtTen;
-		for (int32 Index = 0; Index < Mood->MoteCount; ++Index)
-		{
-			AtTen.Add(FWS2ArenaAtmosphereTestAccess::MoodTransform(*MoodArena, Index));
-			const FVector Pos = AtTen.Last().GetLocation();
-			TestTrue(TEXT("mote stays around the arena"),
-				FMath::Abs(Pos.X) <= Def.W * 0.5f + Mood->DriftReach + 100.f
-				&& FMath::Abs(Pos.Y) <= Def.H * 0.5f + Mood->DriftReach + 100.f
-				&& Pos.Z > 0.f && Pos.Z < 220.f);
-			TestTrue(TEXT("mote keeps a visible positive size"),
-				AtTen.Last().GetScale3D().X > 0.01f && AtTen.Last().GetScale3D().Z > 0.01f);
-		}
-		FWS2ArenaAtmosphereTestAccess::AnimateAtmosphere(*MoodArena, 10.7);
-		TestTrue(TEXT("motes move over time"), MoodDifferingTransforms(*MoodArena, AtTen) > 0);
-		TestEqual(TEXT("animation keeps every instance"), Motes->GetInstanceCount(), Mood->MoteCount);
-
-		// Reduced flash tones the flicker down without removing any mote.
-		TArray<FTransform> FullAtEleven;
-		FWS2ArenaAtmosphereTestAccess::AnimateMood(*MoodArena, 11.0);
-		for (int32 Index = 0; Index < Mood->MoteCount; ++Index)
-		{
-			FullAtEleven.Add(FWS2ArenaAtmosphereTestAccess::MoodTransform(*MoodArena, Index));
-		}
-		FMoodReduceFlashGuard FlashGuard;
-		WS2InterfaceStyle::SetReduceFlashEnabled(true);
-		FWS2ArenaAtmosphereTestAccess::AnimateMood(*MoodArena, 11.0);
-		const bool bHasReduceVariation = Mood->Motif == WS2ArenaAtmosphere::EMotif::SteamEmbers
-			|| Mood->Motif == WS2ArenaAtmosphere::EMotif::LabSparks
-			|| Mood->Motif == WS2ArenaAtmosphere::EMotif::EveningGold;
-		const int32 ReduceDelta = MoodDifferingTransforms(*MoodArena, FullAtEleven);
-		if (bHasReduceVariation)
-		{
-			TestTrue(TEXT("reduced flash tones the flicker or drift down for this motif"), ReduceDelta > 0);
-		}
-		else
-		{
-			TestEqual(TEXT("calm motifs are not altered by reduced flash"), ReduceDelta, 0);
-		}
-		TestEqual(TEXT("reduced flash keeps all motes visible"), Motes->GetInstanceCount(), Mood->MoteCount);
-		WS2InterfaceStyle::SetReduceFlashEnabled(false);
-
-		if (Def.Id == TEXT("warmerdamm"))
-		{
-			FWS2ArenaAtmosphereTestAccess::AnimateAtmosphere(*MoodArena, 10.0);
-			ChosenAtTen = AtTen;
-			TestTrue(TEXT("chosen arena mote starts above ground"), First.GetLocation().Z > 0.f);
-		}
 		World->DestroyActor(MoodArena);
 	}
+	return true;
+}
 
-	// Distinct arenas do not share the same world layer.
-	AWS2Arena* OtherArena = World->SpawnActor<AWS2Arena>();
-	if (OtherArena)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ArenaRulesCatalogTest, "WS2.Arena.Rules.Catalog",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ArenaRulesCatalogTest::RunTest(const FString& Parameters)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("database loads"), Db.EnsureLoaded()))
 	{
-		const WS2::FArenaDef* OtherDef = Db.FindArena(TEXT("labor"));
-		if (TestNotNull(TEXT("labor data exists"), OtherDef))
+		return false;
+	}
+	FString Error;
+	TestTrue(TEXT("arena rule table validates"), WS2ArenaRules::Validate(&Error));
+	if (!Error.IsEmpty())
+	{
+		AddError(Error);
+	}
+	TestEqual(TEXT("one rule for each arena"), WS2ArenaRules::RuleCount, Db.Arenas.Num());
+	TArray<FString> Lines;
+	for (const WS2::FArenaDef& Arena : Db.Arenas)
+	{
+		const WS2ArenaRules::FRule* Rule = WS2ArenaRules::Find(Arena.Id);
+		if (!TestNotNull(*FString::Printf(TEXT("rule exists for %s"), *Arena.Id), Rule))
 		{
-			OtherArena->Configure(*OtherDef);
-			FWS2ArenaAtmosphereTestAccess::BuildAtmosphere(*OtherArena);
-			FWS2ArenaAtmosphereTestAccess::AnimateAtmosphere(*OtherArena, 10.0);
-			const FMood& OtherMood = FindOrFallback(OtherDef->Id);
-			TestTrue(TEXT("another arena uses its own mote count"),
-				FWS2ArenaAtmosphereTestAccess::MoodMotes(*OtherArena)
-				&& FWS2ArenaAtmosphereTestAccess::MoodMotes(*OtherArena)->GetInstanceCount() == OtherMood.MoteCount);
-			TestFalse(TEXT("another arena moves its motes differently"),
-				ChosenAtTen.IsEmpty()
-				|| FWS2ArenaAtmosphereTestAccess::MoodTransform(*OtherArena, 0).GetLocation()
-					.Equals(ChosenAtTen[0].GetLocation(), 0.01));
+			continue;
+		}
+		TestTrue(TEXT("rule name is readable"), FString(Rule->Name).Len() >= 3);
+		TestTrue(TEXT("rule description is readable"), FString(Rule->Desc).Len() >= 6);
+		const FString Line = WS2ArenaRules::BuildRuleLine(Arena.Id);
+		TestTrue(TEXT("rule line names rule and effect"),
+			Line.StartsWith(TEXT("SONDERREGEL · ")) && Line.Contains(Rule->Name) && Line.Contains(Rule->Desc));
+		TestFalse(TEXT("rule line is distinct"), Lines.Contains(Line));
+		Lines.Add(Line);
+		const FString CardText = WS2ArenaRules::BuildRuleCardText(Line);
+		TArray<FString> CardLines;
+		CardText.ParseIntoArrayLines(CardLines);
+		TestEqual(*FString::Printf(TEXT("%s card text has two lines"), *Arena.Id), CardLines.Num(), 2);
+		if (CardLines.Num() == 2)
+		{
+			TestEqual(*FString::Printf(TEXT("%s card line 1 names the rule"), *Arena.Id), CardLines[0],
+				FString::Printf(TEXT("SONDERREGEL · %s"), Rule->Name));
+			TestEqual(*FString::Printf(TEXT("%s card line 2 is the effect"), *Arena.Id), CardLines[1],
+				FString(Rule->Desc));
 		}
 	}
+	TestEqual(TEXT("rule card text without a separator stays unchanged"),
+		WS2ArenaRules::BuildRuleCardText(TEXT("OHNE TRENNER")), FString(TEXT("OHNE TRENNER")));
+	TestTrue(TEXT("empty rule card text stays empty"), WS2ArenaRules::BuildRuleCardText(FString()).IsEmpty());
+	TestTrue(TEXT("unknown arena has no rule"), WS2ArenaRules::Find(TEXT("unbekannt")) == nullptr);
+	TestTrue(TEXT("unknown arena has an empty rule line"), WS2ArenaRules::BuildRuleLine(TEXT("unbekannt")).IsEmpty());
+	TestTrue(TEXT("unknown arena falls back to a neutral rule"),
+		WS2ArenaRules::FindOrNone(TEXT("unbekannt")).StartMaterials == 0
+		&& FMath::IsNearlyEqual(WS2ArenaRules::FindOrNone(TEXT("unbekannt")).EnemyHpMul, 1.f));
+
+	const WS2ArenaRules::FRule* Kurpark = WS2ArenaRules::Find(TEXT("kurpark"));
+	TestTrue(TEXT("kurpark rule grants start materials"),
+		Kurpark && Kurpark->StartMaterials == 8 && Kurpark->FreeRerolls == 0);
+	const WS2ArenaRules::FRule* Innenstadt = WS2ArenaRules::Find(TEXT("innenstadt"));
+	TestTrue(TEXT("innenstadt rule grants a free reroll"), Innenstadt && Innenstadt->FreeRerolls == 1);
+	const WS2ArenaRules::FRule* Neroberg = WS2ArenaRules::Find(TEXT("neroberg"));
+	TestTrue(TEXT("neroberg rule raises enemy health"), Neroberg && Neroberg->EnemyHpMul > 1.f);
+	const WS2ArenaRules::FRule* Rheinufer = WS2ArenaRules::Find(TEXT("rheinufer"));
+	TestTrue(TEXT("rheinufer rule slows enemies"), Rheinufer && Rheinufer->EnemySpeedMul < 1.f);
+
+	const TArray<FString> LobbyIds = { TEXT("kurpark"), TEXT("rheinufer"), TEXT("proberaum") };
+	for (int32 Index = 0; Index < LobbyIds.Num(); ++Index)
+	{
+		TestEqual(TEXT("lobby rule line matches the selected arena"),
+			WS2ArenaRules::BuildLobbyRuleLine(LobbyIds, Index), WS2ArenaRules::BuildRuleLine(LobbyIds[Index]));
+	}
+	TestTrue(TEXT("lobby rule line changes with the selection"),
+		WS2ArenaRules::BuildLobbyRuleLine(LobbyIds, 0) != WS2ArenaRules::BuildLobbyRuleLine(LobbyIds, 1));
+	TestTrue(TEXT("lobby rule line is empty out of range"), WS2ArenaRules::BuildLobbyRuleLine(LobbyIds, 99).IsEmpty());
+
+	const WS2::FArenaDef* Plain = Db.FindArena(TEXT("proberaum"));
+	if (TestNotNull(TEXT("plain arena data exists"), Plain))
+	{
+		TestEqual(TEXT("plain arena uses the plain theme"), Plain->Theme, FString(TEXT("schlicht")));
+		TestEqual(TEXT("plain arena has no buildings"), Plain->Buildings, 0);
+		TestEqual(TEXT("plain arena has no cover"), Plain->Cover, 0);
+		TestEqual(TEXT("plain arena has no poison"), Plain->Poison, 0);
+		TestEqual(TEXT("plain arena has no speed fields"), Plain->SpeedField, 0);
+		TestEqual(TEXT("plain arena has no moving walls"), Plain->MovingWalls, 0);
+		TestFalse(TEXT("plain arena text does not promise a grid"), Plain->Desc.Contains(TEXT("Raster"))
+			|| Plain->Desc.Contains(TEXT("Linien")));
+		TestTrue(TEXT("plain arena text promises only ground and border"), Plain->Desc.Contains(TEXT("Nur Boden")));
+		const WS2ArenaAtmosphere::FMood* PlainMood = WS2ArenaAtmosphere::Find(TEXT("proberaum"));
+		if (TestNotNull(TEXT("plain arena mood exists"), PlainMood))
+		{
+			TestFalse(TEXT("plain arena tagline does not promise a grid"),
+				FString(PlainMood->Tagline).Contains(TEXT("Raster"))
+				|| FString(PlainMood->Tagline).Contains(TEXT("Linien")));
+		}
+	}
+	// One helper applies the rule to run state: line, materials and rerolls.
+	{
+		FWS2RunState Applied;
+		Applied.Materials = 59;
+		Applied.FreeRerolls = 3;
+		const WS2ArenaRules::FRule& AppliedRule = WS2ArenaRules::ApplyToRunState(Applied, TEXT("kurpark"), 46, true, true);
+		TestEqual(TEXT("rule helper returns the arena rule"), FString(AppliedRule.Name), FString(TEXT("Brunnenpause")));
+		TestEqual(TEXT("rule helper sets line and start materials"),
+			Applied.ArenaRuleLine, WS2ArenaRules::BuildRuleLine(TEXT("kurpark")));
+		TestEqual(TEXT("rule helper adds the material bonus"), Applied.Materials, 46 + 8);
+		TestEqual(TEXT("rule helper resets free rerolls"), Applied.FreeRerolls, 0);
+		const WS2ArenaRules::FRule& RerollRule = WS2ArenaRules::ApplyToRunState(Applied, TEXT("innenstadt"), 46, false, true);
+		TestEqual(TEXT("rule helper applies the reroll arena"), FString(RerollRule.Name), FString(TEXT("Ladenöffnung")));
+		TestEqual(TEXT("rule helper keeps materials when not requested"), Applied.Materials, 46 + 8);
+		TestEqual(TEXT("rule helper sets one free reroll"), Applied.FreeRerolls, 1);
+		TestEqual(TEXT("rule helper start material lookup matches"),
+			WS2ArenaRules::StartMaterialsFor(TEXT("warmerdamm"), 46), 58);
+	}
+	const WS2::FArenaDef* Default = WS2ArenaProgression::SelectArena(Db, 0);
+	TestTrue(TEXT("fresh profile still starts in kurpark"), Default && Default->Id == TEXT("kurpark"));
+	TArray<const WS2::FArenaDef*> Unlocked;
+	WS2ArenaProgression::CollectUnlockedArenas(Db, 0, Unlocked);
+	TestTrue(TEXT("plain arena is unlocked from the start"),
+		Unlocked.ContainsByPredicate([](const WS2::FArenaDef* Arena) { return Arena && Arena->Id == TEXT("proberaum"); }));
+
+	// HUD carries the rule line in the intro card and on the wave card. Both
+	// cards show the rule name and its effect on two lines.
+	TSharedPtr<FWS2RunState> State = MakeShared<FWS2RunState>();
+	State->ArenaRuleLine = WS2ArenaRules::BuildRuleLine(TEXT("kurpark"));
+	const FString ExpectedRuleText = WS2ArenaRules::BuildRuleCardText(State->ArenaRuleLine);
+	TSharedRef<SWS2Hud> Hud = SNew(SWS2Hud).State(State).MobileLayout(false);
+	TestEqual(TEXT("HUD shows the arena rule line"), Hud->GetArenaIntroRuleForTest(), ExpectedRuleText);
+	TestEqual(TEXT("HUD wave card shows the arena rule line"), Hud->GetArenaRuleLineForTest(), ExpectedRuleText);
+	TestEqual(TEXT("rule line splits name and effect into exactly two lines"),
+		ExpectedRuleText, FString(TEXT("SONDERREGEL · Brunnenpause\n+8 Startmaterialien")));
+	TSharedRef<SWS2Hud> MobileRuleHud = SNew(SWS2Hud).State(State).MobileLayout(true);
+	TestEqual(TEXT("touch intro card shows the arena rule line"), MobileRuleHud->GetArenaIntroRuleForTest(), ExpectedRuleText);
+	TestEqual(TEXT("touch wave card shows the arena rule line"), MobileRuleHud->GetArenaRuleLineForTest(), ExpectedRuleText);
+	State->ArenaRuleLine.Reset();
+	TestTrue(TEXT("HUD hides an empty rule line"),
+		Hud->GetArenaIntroRuleForTest().IsEmpty() && Hud->GetArenaRuleLineForTest().IsEmpty());
+	TestTrue(TEXT("touch HUD hides an empty rule line"),
+		MobileRuleHud->GetArenaIntroRuleForTest().IsEmpty() && MobileRuleHud->GetArenaRuleLineForTest().IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ArenaRulesRuntimeTest, "WS2.Arena.Rules.Runtime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ArenaRulesRuntimeTest::RunTest(const FString&)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("database loads"), Db.EnsureLoaded()))
+	{
+		return false;
+	}
+
+	// 1. Material bonus, rule line, replication and restart: warmerdamm (+12).
+	{
+		FRuleArenaWorld Fixture;
+		if (!TestTrue(TEXT("warmerdamm world starts"), SetupRuleArenaWorld(Fixture, TEXT("warmerdamm"))))
+		{
+			return false;
+		}
+		const WS2ArenaRules::FRule* ExpectedRule = WS2ArenaRules::Find(TEXT("warmerdamm"));
+		if (!TestNotNull(TEXT("warmerdamm rule exists"), ExpectedRule))
+		{
+			return false;
+		}
+		FWS2ArenaAtmosphereTestAccess::SetProfile(*Fixture.Mode, NewObject<UWS2SaveGame>(Fixture.Mode));
+		FWS2ArenaAtmosphereTestAccess::SetSkipProfileStorage(*Fixture.Mode, true);
+		FWS2ArenaAtmosphereTestAccess::SuppressVictoryReportWrite(*Fixture.Mode);
+		Fixture.Mode->StartRun();
+		if (!TestTrue(TEXT("warmerdamm run starts"), Fixture.Mode->IsRunStarted()))
+		{
+			return false;
+		}
+		const FWS2RunState& Started = Fixture.Mode->GetState();
+		const int32 BaseMaterials = FWS2ArenaAtmosphereTestAccess::StartingMaterials(*Fixture.Mode);
+		TestEqual(TEXT("warmerdamm starts with the increased material balance"), Started.Materials,
+			BaseMaterials + ExpectedRule->StartMaterials);
+		TestEqual(TEXT("warmerdamm starts with the rule line"), Started.ArenaRuleLine,
+			WS2ArenaRules::BuildRuleLine(*ExpectedRule));
+		TestTrue(TEXT("warmerdamm rule line names the rule"),
+			Started.ArenaRuleLine.Contains(FString(ExpectedRule->Name)));
+		FWS2ArenaAtmosphereTestAccess::UpdateNetState(*Fixture.Mode);
+		TestEqual(TEXT("warmerdamm rule line reaches the replicated game state"),
+			Fixture.Net->ArenaRuleLine, Started.ArenaRuleLine);
+		TestEqual(TEXT("warmerdamm start materials reach the replicated game state"),
+			Fixture.Net->Materials, Started.Materials);
+
+		// RestartFinishedRun keeps the rule line, the rule name and the start-material bonus.
+		FWS2ArenaAtmosphereTestAccess::SetOutcome(*Fixture.Mode, EWS2RunOutcome::Defeat);
+		const int32 OldSerial = Started.RunSerial;
+		Fixture.Mode->RestartFinishedRun();
+		const FWS2RunState& Restarted = Fixture.Mode->GetState();
+		TestTrue(TEXT("warmerdamm restart starts a fresh run"), Fixture.Mode->IsRunStarted()
+			&& Restarted.Outcome == EWS2RunOutcome::InProgress && Restarted.RunSerial != OldSerial);
+		TestEqual(TEXT("warmerdamm restart keeps the rule line"), Restarted.ArenaRuleLine,
+			WS2ArenaRules::BuildRuleLine(*ExpectedRule));
+		TestTrue(TEXT("warmerdamm restart keeps the rule name"),
+			Restarted.ArenaRuleLine.Contains(FString(ExpectedRule->Name)));
+		TestEqual(TEXT("warmerdamm restart keeps the material bonus"), Restarted.Materials,
+			BaseMaterials + ExpectedRule->StartMaterials);
+		FWS2ArenaAtmosphereTestAccess::UpdateNetState(*Fixture.Mode);
+		TestEqual(TEXT("restarted game state carries the rule line"), Fixture.Net->ArenaRuleLine,
+			Restarted.ArenaRuleLine);
+		TestEqual(TEXT("restarted game state carries the material bonus"), Fixture.Net->Materials,
+			Restarted.Materials);
+	}
+
+	// 2. Free reroll: innenstadt grants one reroll that works without material cost.
+	{
+		FRuleArenaWorld Fixture;
+		if (!TestTrue(TEXT("innenstadt world starts"), SetupRuleArenaWorld(Fixture, TEXT("innenstadt"))))
+		{
+			return false;
+		}
+		FWS2ArenaAtmosphereTestAccess::SetProfile(*Fixture.Mode, NewObject<UWS2SaveGame>(Fixture.Mode));
+		FWS2ArenaAtmosphereTestAccess::SetSkipProfileStorage(*Fixture.Mode, true);
+		Fixture.Mode->StartRun();
+		if (!TestTrue(TEXT("innenstadt run starts"), Fixture.Mode->IsRunStarted()))
+		{
+			return false;
+		}
+		const FWS2RunState& Started = Fixture.Mode->GetState();
+		TestEqual(TEXT("innenstadt starts with one free reroll"), Started.FreeRerolls, 1);
+		TestEqual(TEXT("innenstadt rule line is applied"), Started.ArenaRuleLine,
+			WS2ArenaRules::BuildRuleLine(TEXT("innenstadt")));
+		Fixture.Mode->OpenShop(false);
+		if (!TestTrue(TEXT("innenstadt shop opens"), Fixture.Mode->IsShopOpen()))
+		{
+			return false;
+		}
+		const int32 RevisionBefore = FWS2ArenaAtmosphereTestAccess::PersonalRevision(*Fixture.Mode, Fixture.Pawn);
+		if (!TestTrue(TEXT("innenstadt personal shop exists"), RevisionBefore >= 0))
+		{
+			return false;
+		}
+		const int32 Cost = FWS2RunState::ShopRerollCost(Started.Wave, 0);
+		const int32 LowBalance = FMath::Max(0, Cost - 1);
+		FWS2ArenaAtmosphereTestAccess::SetMaterials(*Fixture.Mode, LowBalance);
+		Fixture.Mode->RerollShop(RevisionBefore, Fixture.Pawn);
+		TestEqual(TEXT("free reroll consumes no materials"), Fixture.Mode->GetState().Materials, LowBalance);
+		TestEqual(TEXT("free reroll decrements the free reroll counter"), Fixture.Mode->GetState().FreeRerolls, 0);
+		TestEqual(TEXT("free reroll refills the merchant"),
+			FWS2ArenaAtmosphereTestAccess::PersonalMerchantRerolls(*Fixture.Mode, Fixture.Pawn), 1);
+		const int32 RevisionAfter = FWS2ArenaAtmosphereTestAccess::PersonalRevision(*Fixture.Mode, Fixture.Pawn);
+		TestTrue(TEXT("free reroll changes the shop revision"), RevisionAfter != RevisionBefore);
+		// With no free reroll left the same low balance cannot pay for another reroll.
+		Fixture.Mode->RerollShop(RevisionAfter, Fixture.Pawn);
+		TestEqual(TEXT("reroll without materials is refused"), Fixture.Mode->GetState().Materials, LowBalance);
+		TestEqual(TEXT("refused reroll keeps the merchant reroll count"),
+			FWS2ArenaAtmosphereTestAccess::PersonalMerchantRerolls(*Fixture.Mode, Fixture.Pawn), 1);
+		TestEqual(TEXT("refused reroll keeps the shop revision"),
+			FWS2ArenaAtmosphereTestAccess::PersonalRevision(*Fixture.Mode, Fixture.Pawn), RevisionAfter);
+	}
+
+	// 3. Enemy multipliers reach the live wave director for hp and speed arenas.
+	const auto CheckThreatRule = [this](const FString& ArenaId, float ExpectedHpMul, float ExpectedSpeedMul)
+	{
+		FRuleArenaWorld Fixture;
+		const FString Prefix = FString::Printf(TEXT("%s "), *ArenaId);
+		if (!TestTrue(*(Prefix + TEXT("world starts")), SetupRuleArenaWorld(Fixture, ArenaId)))
+		{
+			return;
+		}
+		FWS2ArenaAtmosphereTestAccess::SetProfile(*Fixture.Mode, NewObject<UWS2SaveGame>(Fixture.Mode));
+		FWS2ArenaAtmosphereTestAccess::SetSkipProfileStorage(*Fixture.Mode, true);
+		Fixture.Mode->StartRun();
+		if (!TestTrue(*(Prefix + TEXT("run starts")), Fixture.Mode->IsRunStarted()))
+		{
+			return;
+		}
+		UWS2WaveDirector* Director = Fixture.Mode->GetDirector();
+		if (!TestNotNull(*(Prefix + TEXT("director exists")), Director))
+		{
+			return;
+		}
+		const WS2Mastery::FThreatModifiers Base = WS2Mastery::ThreatModifiers(
+			FWS2ArenaAtmosphereTestAccess::ThreatTier(*Fixture.Mode));
+		TestTrue(*(Prefix + TEXT("health multiplier is applied")),
+			FMath::IsNearlyEqual(Director->GetThreatHealthMul(), Base.EnemyHp * ExpectedHpMul, 0.001f));
+		TestTrue(*(Prefix + TEXT("damage multiplier stays unchanged")),
+			FMath::IsNearlyEqual(Director->GetThreatDamageMul(), Base.EnemyDamage, 0.001f));
+		TestTrue(*(Prefix + TEXT("speed multiplier is applied")),
+			FMath::IsNearlyEqual(Director->GetThreatSpeedMul(), Base.EnemySpeed * ExpectedSpeedMul, 0.001f));
+		TestEqual(*(Prefix + TEXT("rule line is applied")), Fixture.Mode->GetState().ArenaRuleLine,
+			WS2ArenaRules::BuildRuleLine(ArenaId));
+		TestEqual(*(Prefix + TEXT("rule starts without material bonus")),
+			Fixture.Mode->GetState().Materials, FWS2ArenaAtmosphereTestAccess::StartingMaterials(*Fixture.Mode));
+	};
+	CheckThreatRule(TEXT("neroberg"), 1.10f, 1.f);
+	CheckThreatRule(TEXT("labor"), 1.f, 1.06f);
 	return true;
 }
 

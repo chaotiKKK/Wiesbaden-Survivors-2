@@ -359,7 +359,7 @@ bool FWS2CombatReadabilityMarkersTest::RunTest(const FString& Parameters)
 				RgbDistance(Style.Color, Other) >= 0.30f);
 		}
 		MarkerColors.Add(Style.Color);
-		TestTrue(TEXT("marker owns a non-static motion rule"), Style.Motion != EMotion::Static);
+		TestTrue(TEXT("marker owns a non-static motion rule"), Style.Motion != WS2CombatReadability::EMotion::Static);
 		TestTrue(TEXT("marker owns a non-flat contour rule"), Style.Contour != EContour::Flat);
 		TestFalse(TEXT("elite, enemy and boss motions are distinct"), Motions.Contains(Style.Motion));
 		TestFalse(TEXT("elite, enemy and boss contours are distinct"), Contours.Contains(Style.Contour));
@@ -370,11 +370,11 @@ bool FWS2CombatReadabilityMarkersTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("ReduceFlash lowers marker pulse/glow but keeps it visible"),
 			Reduced > 0.30f && Reduced < 1.f);
 	}
-	TestEqual(TEXT("elite aura rotates and pulses"), MarkerStyle(EMarker::EliteAura).Motion, EMotion::RotatePulse);
+	TestEqual(TEXT("elite aura rotates and pulses"), MarkerStyle(EMarker::EliteAura).Motion, WS2CombatReadability::EMotion::RotatePulse);
 	TestEqual(TEXT("elite aura uses a double outline with nodes"), MarkerStyle(EMarker::EliteAura).Contour, EContour::DoubleOutlineNodes);
-	TestEqual(TEXT("enemy attacks sweep with a wide dark outline"), MarkerStyle(EMarker::EnemyAttack).Motion, EMotion::SweepProgress);
+	TestEqual(TEXT("enemy attacks sweep with a wide dark outline"), MarkerStyle(EMarker::EnemyAttack).Motion, WS2CombatReadability::EMotion::SweepProgress);
 	TestEqual(TEXT("enemy attack contour is a wide dark outline"), MarkerStyle(EMarker::EnemyAttack).Contour, EContour::WideDarkOutline);
-	TestEqual(TEXT("boss warnings pulse as dashes"), MarkerStyle(EMarker::BossAttack).Motion, EMotion::DashedPulse);
+	TestEqual(TEXT("boss warnings pulse as dashes"), MarkerStyle(EMarker::BossAttack).Motion, WS2CombatReadability::EMotion::DashedPulse);
 	TestEqual(TEXT("boss warning contour is a dark dashed outline"), MarkerStyle(EMarker::BossAttack).Contour, EContour::DashedDarkOutline);
 	return true;
 }

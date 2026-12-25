@@ -1,0 +1,2 @@
+[2026-12-25 17:44:25 pid=11368 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3 fog=1
+[2026-12-25 17:44:25 pid=11368 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA LOOK tonemap=aces bloom=0.60 threshold=0.10 film=0.92/0.50/0.30

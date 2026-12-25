@@ -91,22 +91,6 @@ namespace
 
 	// --- Weihnachtliche Titeldekoration --------------------------------------
 	// Procedural Slate only: no extra textures, no gameplay state, no input.
-	uint32 HolidayHash(uint32 Value)
-	{
-		Value ^= Value >> 16;
-		Value *= 0x7feb352dU;
-		Value ^= Value >> 15;
-		Value *= 0x846ca68bU;
-		Value ^= Value >> 16;
-		return Value;
-	}
-
-	float HolidayUnit(int32 Index, uint32 Salt)
-	{
-		return static_cast<float>(HolidayHash(static_cast<uint32>(Index) * 0x9e3779b9U + Salt) & 0x00ffffffU)
-			/ static_cast<float>(0x01000000U);
-	}
-
 	FLinearColor HolidayBulbColor(int32 Index)
 	{
 		static const FLinearColor Palette[] = {
@@ -254,37 +238,6 @@ namespace
 		}
 	}
 
-	void HolidaySnowfall(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
-		const FSlateBrush* White, const FVector2D& Size, double Time)
-	{
-		if (!White || Size.X <= 1.0 || Size.Y <= 1.0)
-		{
-			return;
-		}
-		const double Scale = FMath::Clamp(FMath::Min(Size.X / 1280.0, Size.Y / 720.0), 0.62, 1.55);
-		const double Area = (Size.X * Size.Y) / (1280.0 * 720.0);
-		const int32 Count = FMath::Clamp(FMath::RoundToInt(36.0 * Area) + 12, 16, 58);
-		const bool bCalm = WS2InterfaceStyle::ReduceFlashEnabled();
-		for (int32 Index = 0; Index < Count; ++Index)
-		{
-			const double Radius = (1.5 + 2.6 * HolidayUnit(Index, 0xA1U)) * Scale;
-			const double Speed = (17.0 + 27.0 * HolidayUnit(Index, 0xB2U)) * Scale * (bCalm ? 0.6 : 1.0);
-			const double Phase = HolidayUnit(Index, 0xC3U) * 6.2831853;
-			const double Sway = (8.0 + 20.0 * HolidayUnit(Index, 0xD4U)) * Scale;
-			const double BaseX = HolidayUnit(Index, 0xE5U) * (Size.X + 40.0 * Scale);
-			const double BaseY = HolidayUnit(Index, 0xF6U) * (Size.Y + 40.0 * Scale);
-			const double Y = FMath::Fmod(BaseY + Speed * Time, Size.Y + 40.0 * Scale) - 20.0 * Scale;
-			const double X = FMath::Fmod(BaseX + FMath::Sin(Time * (0.32 + 0.35 * HolidayUnit(Index, 0x17U)) + Phase) * Sway
-				+ Size.X + 40.0 * Scale, Size.X + 40.0 * Scale) - 20.0 * Scale;
-			const float Glow = 0.78f + 0.22f * static_cast<float>(FMath::Sin(Time * 1.2 + Phase));
-			const float Alpha = (0.20f + 0.28f * HolidayUnit(Index, 0x28U)) * (bCalm ? 0.8f : 1.f);
-			HolidayDiamond(Elements, Layer, Geometry, White, FVector2D(X, Y), Radius * 2.6,
-				FLinearColor(0.78f, 0.88f, 1.f, Alpha * 0.14f * Glow));
-			HolidayDiamond(Elements, Layer + 1, Geometry, White, FVector2D(X, Y), Radius * 1.15,
-				FLinearColor(0.90f, 0.95f, 1.f, Alpha * Glow));
-		}
-	}
-
 #if PLATFORM_WINDOWS
 	// Brief, non-interactive companion-download card. The four-module quiet
 	// zone is part of the generated matrix and remains white at every scale.
@@ -294,9 +247,7 @@ namespace
 		SLATE_BEGIN_ARGS(SWS2AndroidDownloadQr) {} SLATE_END_ARGS()
 		void Construct(const FArguments&)
 		{
-			StartedAt = FPlatformTime::Seconds();
 			SetVisibility(EVisibility::HitTestInvisible);
-			RegisterActiveTimer(0.25f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2AndroidDownloadQr::Animate));
 		}
 		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
 		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
@@ -309,8 +260,6 @@ namespace
 			{
 				return Layer;
 			}
-			// Show for 16 seconds, then unobtrusively recur once every 90 seconds.
-			if (FMath::Fmod(FPlatformTime::Seconds() - StartedAt, 90.0) >= 16.0) return Layer;
 			const FVector2D View = Geometry.GetLocalSize();
 			// Park the card in the top-right sky corner, clear of the title
 			// logo on the left and the character faces in the middle.
@@ -348,9 +297,6 @@ namespace
 				FString(TEXT("MIT HANDY SCANNEN")), WS2InterfaceStyle::Font(10.f, false), ESlateDrawEffect::None, TitleText);
 			return Layer + 3;
 		}
-	private:
-		EActiveTimerReturnType Animate(double, float) { Invalidate(EInvalidateWidgetReason::Paint); return EActiveTimerReturnType::Continue; }
-		double StartedAt = 0.0;
 	};
 #endif
 
@@ -626,16 +572,13 @@ namespace
 		class SWS2TitleBackdrop : public SLeafWidget
 	{
 	public:
-		SLATE_BEGIN_ARGS(SWS2TitleBackdrop) : _Animate(true) {}
-			SLATE_ARGUMENT(bool, Animate)
+		SLATE_BEGIN_ARGS(SWS2TitleBackdrop) {}
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments& Args)
+		void Construct(const FArguments&)
 		{
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
-			bAnimate = Args._Animate;
-			StartedAt = FPlatformTime::Seconds();
 			// Meshy winter restyle of the title key art; the original stays as fallback.
 			FString ImagePath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("TitleWiesbadenWinter.jpg"));
 			if (!FPaths::FileExists(ImagePath))
@@ -651,10 +594,7 @@ namespace
 						FVector2D(BackdropTexture->GetSizeX(), BackdropTexture->GetSizeY()));
 				}
 			}
-			if (bAnimate)
-			{
-				RegisterActiveTimer(0.10f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2TitleBackdrop::Animate));
-			}
+			// Static backdrop: no paint timer, no falling snow (performance).
 		}
 
 		virtual FVector2D ComputeDesiredSize(float) const override
@@ -694,25 +634,11 @@ namespace
 				  {FVector2f(0.f, Size.Y * 0.30f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
 				  {FVector2f(0.f, Size.Y * 0.72f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
 				  {FVector2f(0.f, Size.Y), TitleInk.CopyWithNewOpacity(0.34f)} }, Orient_Vertical);
-			// Gentle snowfall sits behind the menu panels and scales with the viewport.
-			const double SnowTime = bAnimate ? FMath::Max(0.0, FPlatformTime::Seconds() - StartedAt) : 0.0;
-			HolidaySnowfall(Elements, Layer + 2, Geometry, FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")), Size, SnowTime);
-			return Layer + 3;
+			// No animated snowfall overlay: the painted winter art already has snow.
+			return Layer + 2;
 		}
 
 	private:
-		EActiveTimerReturnType Animate(double, float)
-		{
-			if (!bAnimate)
-			{
-				return EActiveTimerReturnType::Stop;
-			}
-			Invalidate(EInvalidateWidgetReason::Paint);
-			return EActiveTimerReturnType::Continue;
-		}
-
-		bool bAnimate = true;
-		double StartedAt = 0.0;
 		TStrongObjectPtr<UTexture2D> BackdropTexture;
 		TUniquePtr<FSlateImageBrush> BackdropBrush;
 	};
@@ -729,8 +655,7 @@ namespace
 		{
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
-			StartedAt = FPlatformTime::Seconds();
-			RegisterActiveTimer(0.15f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2HolidayTrim::Animate));
+			// Static lights: no paint timer, no twinkle animation (performance).
 		}
 
 		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
@@ -748,7 +673,7 @@ namespace
 			const bool bCompact = Size.Y < 560.0;
 			const bool bCalm = WS2InterfaceStyle::ReduceFlashEnabled();
 			const double Scale = FMath::Clamp(FMath::Min(Size.X / 1280.0, Size.Y / 720.0), 0.62, 1.55);
-			const double Time = bCalm ? 0.65 : FPlatformTime::Seconds() - StartedAt;
+			const double Time = 0.65;
 
 			// Small line-art pine sprig with berries and a warm star in the corner.
 			const FVector2D Corner(Size.X - 12.0 * Scale, 6.0 * Scale);
@@ -837,13 +762,6 @@ namespace
 			return Layer + 10;
 		}
 
-	private:
-		EActiveTimerReturnType Animate(double, float)
-		{
-			Invalidate(EInvalidateWidgetReason::Paint);
-			return EActiveTimerReturnType::Continue;
-		}
-		double StartedAt = 0.0;
 	};
 
 	// Schmale Lichterkette auf der Oberkante des Menue-Docks. Sie nutzt die
@@ -1798,7 +1716,7 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 	const TSharedRef<SWidget> Menu = SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack)).OnBackIntercept(MoveTemp(OnBackIntercept))
 		[
 			SNew(SOverlay)
-			+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop).Animate(false) ]
+			+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
 			+ SOverlay::Slot()
 			[
 				SNew(SSafeZone)

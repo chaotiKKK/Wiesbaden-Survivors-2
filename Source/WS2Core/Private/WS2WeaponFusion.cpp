@@ -187,6 +187,8 @@ TArray<FWS2FusionRecipeView> WS2WeaponFusion::DescribeRecipes(TConstArrayView<FS
 		View.Status = View.bActive ? TEXT("AKTIV") : (View.bReady ? TEXT("BEREIT")
 			: (View.bNearlyReady ? TEXT("GLEICH SO WEIT") : TEXT("SAMMELN")));
 		View.Missing = FString::Join(Missing, TEXT(", "));
+		// Shop preview: what this recipe adds, built with the same tier rules as the real fusion.
+		View.PreviewGains = PreviewRecipeGains(Recipe, Slots);
 		Views.Add(MoveTemp(View));
 	}
 	return Views;
@@ -289,7 +291,9 @@ FString WS2WeaponFusion::DescribeGains(const WS2::FWeaponTier& Base, const WS2::
 	const auto ElementLabel = [](const FString& Element) -> FString
 	{
 		if (Element == TEXT("burn")) return FString(TEXT("Brand"));
+		if (Element == TEXT("fire")) return FString(TEXT("Feuer"));
 		if (Element == TEXT("ice")) return FString(TEXT("Eis"));
+		if (Element == TEXT("fire_ice")) return FString(TEXT("Feuer & Eis"));
 		if (Element == TEXT("shock")) return FString(TEXT("Schock"));
 		if (Element == TEXT("boom")) return FString(TEXT("Explosiv"));
 		return Element;
@@ -325,4 +329,116 @@ FString WS2WeaponFusion::DescribeGains(const WS2::FWeaponTier& Base, const WS2::
 		Parts.Add(FString::Printf(TEXT("+%d %% Rüstungsdurchschlag"), FMath::RoundToInt(Fused.ArmorPierce * 100.f)));
 	}
 	return FString::Join(Parts, TEXT(" · "));
+}
+
+FString WS2WeaponFusion::PreviewFusionGains(TConstArrayView<FSlot> Slots, int32 Target, int32 Source,
+	bool bEnabled, FValidateIngredient IsAllowed)
+{
+	if (!bEnabled)
+	{
+		return FString();
+	}
+	// Work on a copy: TryFuse applies the same merge the real transaction uses,
+	// so the preview can never drift from what the shop fusion produces.
+	TArray<FSlot> Merged(Slots);
+	if (TryFuse(Merged, Target, Source, bEnabled, IsAllowed) != EResult::Success)
+	{
+		return FString();
+	}
+	const FSlot& Result = Merged[Target];
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FWeaponDef* BaseDef = Db.FindWeapon(Result.Base.Id);
+	if (!BaseDef)
+	{
+		return FString();
+	}
+	const WS2::FWeaponTier& BaseTier = BaseDef->GetTier(Result.Base.Tier);
+	TArray<WS2::FWeaponTier> DonorTiers;
+	DonorTiers.Reserve(Result.Donors.Num());
+	for (const FWS2FusionIngredient& Donor : Result.Donors)
+	{
+		if (const WS2::FWeaponDef* DonorDef = Db.FindWeapon(Donor.Id))
+		{
+			DonorTiers.Add(DonorDef->GetTier(Donor.Tier));
+		}
+	}
+	const FRecipe* Recipe = MatchRecipe(Result.Base.Id, Result.Donors);
+	return DescribeGains(BaseTier, BuildTier(BaseTier, DonorTiers, Recipe));
+}
+
+FString WS2WeaponFusion::PreviewRecipeGains(const FRecipe& Recipe, TConstArrayView<FSlot> Slots)
+{
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FWeaponDef* BaseDef = Db.FindWeapon(Recipe.Base);
+	if (!BaseDef)
+	{
+		return FString();
+	}
+	const auto OwnedTier = [&Slots](const FString& Id, int32 Fallback)
+	{
+		for (const FSlot& Slot : Slots)
+		{
+			if (Slot.Base.Id == Id) return Slot.Base.Tier;
+			for (const FWS2FusionIngredient& Donor : Slot.Donors)
+			{
+				if (Donor.Id == Id) return Donor.Tier;
+			}
+		}
+		return Fallback;
+	};
+	const WS2::FWeaponTier& Base = BaseDef->GetTier(OwnedTier(Recipe.Base, 0));
+	TArray<WS2::FWeaponTier> DonorTiers;
+	TSet<FString> Used;
+	Used.Add(Recipe.Base);
+	for (const FString& Required : Recipe.Requires)
+	{
+		if (Used.Contains(Required)) continue;
+		const WS2::FWeaponDef* RequiredDef = Db.FindWeapon(Required);
+		if (!RequiredDef) continue;
+		Used.Add(Required);
+		DonorTiers.Add(RequiredDef->GetTier(OwnedTier(Required, 0)));
+	}
+	if (DonorTiers.IsEmpty())
+	{
+		return FString();
+	}
+	return DescribeGains(Base, BuildTier(Base, DonorTiers, &Recipe));
+}
+
+bool WS2WeaponFusion::IsRecipeDiscovered(const FString& RecipeId, TConstArrayView<FString> DiscoveredIds)
+{
+	return FindRecipe(RecipeId) != nullptr && DiscoveredIds.Contains(RecipeId);
+}
+
+int32 WS2WeaponFusion::CountDiscoveredRecipes(TConstArrayView<FString> DiscoveredIds)
+{
+	int32 Count = 0;
+	for (const FRecipe& Recipe : Recipes())
+	{
+		if (DiscoveredIds.Contains(Recipe.Id)) ++Count;
+	}
+	return Count;
+}
+
+bool WS2WeaponFusion::RecordDiscoveredRecipe(TArray<FString>& DiscoveredIds, const FString& RecipeId)
+{
+	if (!FindRecipe(RecipeId) || DiscoveredIds.Contains(RecipeId))
+	{
+		return false;
+	}
+	DiscoveredIds.Add(RecipeId);
+	return true;
+}
+
+void WS2WeaponFusion::NormalizeDiscoveredRecipes(TArray<FString>& DiscoveredIds)
+{
+	TArray<FString> Clean;
+	for (const FRecipe& Recipe : Recipes())
+	{
+		if (DiscoveredIds.Contains(Recipe.Id))
+		{
+			Clean.AddUnique(Recipe.Id);
+		}
+	}
+	DiscoveredIds = MoveTemp(Clean);
 }

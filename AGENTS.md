@@ -52,45 +52,43 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.66** (`StoreVersion=83`, Android version code 83), built
-locally on 24 December 2026 and **not yet published**. It removes hot-path
-work without new gameplay: `SWS2PlayerMarker::Construct` preloads the four
-curse emblems once (`PreloadCurseIcons`, `TStrongObjectPtr<UTexture2D>` +
-`TUniquePtr<FSlateBrush>`; no PNG decode, texture creation or permanent
-`AddToRoot` in `OnPaint`), `WS2Curses::Line`/`EmblemIndex` share the curse
-lines between `WS2HeroAbility.cpp` and `WS2Hud.cpp`, `SendToAndroidWorker`
-measures/formats its `HAPTIC ... callUs` trace line only while a trace or the
-recorder is active (`WS2PackageTrace::IsEnabled()`), and the opt-in
-`WS2PerfRecorder` writes `perf_frames.csv`/`perf_haptics.csv` only with
-`[WS2.Performance] FrameTrace=True` in the internal Android
-`GameUserSettings.ini` or `-ws2perftrace`. Local release run
-(`Tools/release_all.py --version 1.1.66 ... --stop-after-sim`):
-`RELEASE_ALL_LOCAL_OK`, Shipping/Editor/BuildCookRun PASS, APK 232,591,059
-bytes, delta 1.1.65 -> 1.1.66 101,157,259 bytes (6 changed, 0 removed), update
-simulation PASS (530,691,489 bytes, 30 entries), download budget PASS
-(headroom 52,408,941 bytes). Automation `WS2.` 224/224 Success, 443 Python
-tests OK (2 environment skips). A Shipping candidate (identical code and
-version, 232,591,535 bytes) ran on the Poco F7 Pro (`f030379a`): combat
-practice run over 81.03 s / waves 1-3 (4083 active frames, 128 pulses; six
-in-combat screenshots and touch bursts, so not a screenshot-free measurement)
-shows post-warmup pulse frames (112 frames, 116 pulses) avg 16.573 ms /
-p95 18.787 ms / max 22.977 ms (1 over 20 ms, 0 over 33 ms) versus other
-frames avg 16.639 ms / p95 18.239 ms / max 52.397 ms; dense 1-s windows max
-22.977 ms vs quiet windows max 22.831 ms. The warm-up frame of 244.8 ms at
-8.2 s contains a touch pulse at its end, so a clean screenshot-free run is
-still missing; all four curse emblems were photographed in combat. Evidence:
-`Docs/evidence/android-perf-20261224/INDEX.md`.
-Before the final APK could be installed, the phone dropped off USB and Wi-Fi;
-the final-APK device run, the 1.1.66 ARM64 acceptance check, the tag and the
-publication remain open. Local `Dist` holds the 1.1.66 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.66. See `Docs/Release/v1.1.66/NOTIZEN.md`,
-`Docs/Release-1.1.66.md`, `Build/release_all_1.1.66_local.log`,
-`Build/automation_1.1.66.log`, `Build/unittest_1.1.66.log` and
-`Docs/evidence/android-perf-20261224/` for changes, sizes and SHA-256 values.
-The Android preflight gate checks the 1.1.66 package in local `Dist`. Runner
-`WS2-HP-UE59` is offline.
+Current build: **1.1.69** (`StoreVersion=86`, Android version code 86), built
+locally on 25 December 2026 and published as the public latest release
+(`v1.1.69`). It adds a subtle visual polish: retuned film curve on `AWS2ArenaCamera`
+(engine-default ACES `ToneCurveAmount=1` and `SceneFringeIntensity=0` stay;
+FilmSlope 0.92 vs 0.88, FilmToe 0.50 vs 0.55, FilmShoulder 0.30 vs 0.26) and a
+selective bloom only on bright pixels (intensity 0.60 vs 0.675, threshold 0.10
+vs -1); per-mood exponential height fog in `AWS2Arena::BuildAtmosphere` (density
+0.10 + 0.20*HazeDensity, falloff 0.12, start 1000, max opacity 0.35; Owner =
+arena, destroyed in `EndPlay`, idempotent; skipped for `schlicht`, the legacy
+layout and dedicated servers); deterministic floor wash noise in
+`WS2Core/WS2SurfaceNoise` (alpha x [0.80, 1.00], RGB shift ±4/3/3). The
+measured net effect is subtle: the kurpark crop gets slightly darker and
+softer (mean 125.41 -> 123.09, std 37.11 -> 35.97 at `-ws2shot=6`). Because the arena materials are unlit, normal mapping, roughness, AO,
+subsurface scattering, parallax occlusion and soft shadows were reviewed and
+intentionally not added. All 1.1.68 work is included: off-by-default option
+"Angriffswarnung für normale Gegner" (`OPTIONEN` → `LESBARKEIT UND FARBEN`,
+`WS2.Interface` key `EnemyDangerMarkers`) with louder non-boss danger cues,
+and the shop fusion preview (`FUSION MIT DEINER WAFFE`/`FUSIONSBASIS`/
+`FUSIONSZUTAT`, gains, missing partners). Local release run
+(`Tools/release_all.py --version 1.1.69 ... --stop-after-sim`) is recorded in
+`Build/release_all_1.1.69_local.log`; UE automation `WS2.` 237/237 Success
+(including `WS2.Visual.Look.FilmicBloom`, `.SurfaceNoise`, `.ArenaFog`), 443
+Python tests OK (2 environment skips). Local `Dist` holds the 1.1.69 packages,
+so the `DIST_ARTIFACTS` blocks describe 1.1.69. See
+`Docs/Release/v1.1.69/NOTIZEN.md`, `Docs/Release-1.1.69.md`,
+`Build/release_all_1.1.69_local.log`, `Build/automation_1.1.69.log`,
+`Build/unittest_1.1.69.log`, `Docs/evidence/visual-look-20261225/` and
+`Docs/evidence/mobile-rule-20261225/` for changes, checks, sizes and SHA-256
+values. The Android preflight gate checks the 1.1.69 package in local `Dist`.
+Runner `WS2-HP-UE59` is offline.
 
-Previous release: **1.1.65** (`StoreVersion=82`, Android version code 82,
+Previous release: **1.1.67** (`StoreVersion=84`, Android version code 84, tag
+`v1.1.67`, built locally on 24 December 2026, not published on GitHub): HUD and
+camera cleanup, fusion gains on the weapon line, fixed Brotato-style camera,
+Denise McKay and procedural walk/idle motion. See `Docs/Release/v1.1.67/NOTIZEN.md`.
+
+Published previous release: **1.1.65** (`StoreVersion=82`, Android version code 82,
 tag `v1.1.65` = `28f3412590fdf719586d1a602274d2d3752225f9`, published on
 24 December 2026 at 16:03:56 CET as public `latest` with nine assets). It
 remodels GROXS with Meshy and gives the four Russian curses Meshy emblem
@@ -514,10 +512,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-32E838F52FFFE6F4A7C0AB44C2BF3FDB02E9F89A9E27AEA3E75C44005C2A9AE7  427212807  WiesbadenSurvivors2-1.1.67.zip
-732A05C60B20B5595279DB18565D07EC5AF24DC649E896EEDAE0D5044AAB65DE   76445845  WiesbadenSurvivors2-1.1.67-debug-symbols.zip
-B4C14A0DCED74255CCDD5EBDD686E539ED4A8B5A58126FCEEE374D4CE1A5006A   21828121  WiesbadenSurvivors2-1.1.67-engine-extras.zip
-0289FCB9261070F5EF209E135B2ECAB1EEFFE0EF8CB96B929AEDBC54F6DB5C34        319  WiesbadenSurvivors2-1.1.67.sha256
+DC67CB8A41EB48D5593FA41D019210961C23689F6B5A41B8338D0189AC061329  427568250  WiesbadenSurvivors2-1.1.69.zip
+28D0BB74BBB90AB6F11CEBF44C23E1E8E1D263D8CB9E56B13554D1339942BFB1   77168343  WiesbadenSurvivors2-1.1.69-debug-symbols.zip
+6D4DDF0ADE1919BB8817D9B39CD1A0B4B81D7434A5C12033FF015E3344B2BA85   21828121  WiesbadenSurvivors2-1.1.69-engine-extras.zip
+966B41D81ED12304875BCEAD09AA457DACC3AA06D988E43E9A4553ADCB00A3CE        319  WiesbadenSurvivors2-1.1.69.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

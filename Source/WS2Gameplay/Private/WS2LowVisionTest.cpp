@@ -20,6 +20,7 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 		bool bOriginalLowVision = WS2InterfaceStyle::LowVisionEnabled();
 		bool bOriginalHighContrast = WS2InterfaceStyle::HighContrastEnabled();
 		bool bOriginalReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
+		bool bOriginalEnemyDanger = WS2InterfaceStyle::EnemyDangerMarkersEnabled();
 		int32 OriginalScale = WS2InterfaceStyle::InterfaceScalePercent();
 		bool bOriginalOnboardingHidden = WS2InterfaceStyle::OnboardingHidden();
 		FString TestIni;
@@ -36,6 +37,7 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 			WS2InterfaceStyle::SetLowVisionEnabled(bOriginalLowVision);
 			WS2InterfaceStyle::SetHighContrastEnabled(bOriginalHighContrast);
 			WS2InterfaceStyle::SetReduceFlashEnabled(bOriginalReduceFlash);
+			WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(bOriginalEnemyDanger);
 			WS2InterfaceStyle::SetInterfaceScalePercent(OriginalScale);
 			WS2InterfaceStyle::SetOnboardingHidden(bOriginalOnboardingHidden);
 			GGameUserSettingsIni = OriginalIni;
@@ -115,6 +117,14 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("reduce flash is stored in WS2.Interface"),
 		GConfig->GetBool(TEXT("WS2.Interface"), TEXT("ReduceFlash"), bStoredFlash, Fixture.TestIni) && bStoredFlash);
 
+	// "Angriffswarnung für normale Gegner" starts off, persists and resets to off.
+	TestFalse(TEXT("enemy danger markers start off"), WS2InterfaceStyle::EnemyDangerMarkersEnabled());
+	WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(true);
+	TestTrue(TEXT("enemy danger markers can be enabled"), WS2InterfaceStyle::EnemyDangerMarkersEnabled());
+	bool bStoredDanger = false;
+	TestTrue(TEXT("enemy danger markers persist in WS2.Interface"),
+		GConfig->GetBool(TEXT("WS2.Interface"), TEXT("EnemyDangerMarkers"), bStoredDanger, Fixture.TestIni) && bStoredDanger);
+
 	WS2InterfaceStyle::SetLowVisionEnabled(true);
 	WS2InterfaceStyle::SetHighContrastEnabled(true);
 	WS2InterfaceStyle::SetTextPercent(115);
@@ -126,6 +136,7 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("reset disables low vision"), WS2InterfaceStyle::LowVisionEnabled());
 	TestFalse(TEXT("reset disables high contrast"), WS2InterfaceStyle::HighContrastEnabled());
 	TestFalse(TEXT("reset disables reduced flash"), WS2InterfaceStyle::ReduceFlashEnabled());
+	TestFalse(TEXT("reset disables enemy danger markers"), WS2InterfaceStyle::EnemyDangerMarkersEnabled());
 	TestFalse(TEXT("reset re-enables onboarding tips"), WS2InterfaceStyle::OnboardingHidden());
 
 	// The smallest touch setting still leaves a generous finger target.

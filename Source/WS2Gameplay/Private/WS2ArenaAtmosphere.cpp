@@ -1,7 +1,9 @@
 #include "WS2Arena.h"
 #include "WS2ArenaAtmosphere.h"
 
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -112,9 +114,38 @@ void AWS2Arena::BuildAtmosphere()
 	{
 		return;
 	}
+	// Plain arena: no haze bands, no fountains, no moving layers.
+	if (Def.Theme == TEXT("schlicht"))
+	{
+		return;
+	}
 
 	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	const WS2ArenaAtmosphere::FMood& Mood = WS2ArenaAtmosphere::FindOrFallback(Def.Id);
+
+	// Mood haze: a subtle height fog deepens the far edge of the arena in the
+	// arena's own mood colour. The plain arena returned above stays clear.
+	if (!AtmosphereFog)
+	{
+		FActorSpawnParameters FogSpawn;
+		FogSpawn.Owner = this;
+		FogSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AExponentialHeightFog* Fog = GetWorld()->SpawnActor<AExponentialHeightFog>(
+			AExponentialHeightFog::StaticClass(), FVector(0.0, 0.0, 0.0), FRotator::ZeroRotator, FogSpawn))
+		{
+			if (UExponentialHeightFogComponent* FogComponent = Fog->GetComponent())
+			{
+				FogComponent->SetFogDensity(0.10f + 0.20f * Mood.HazeDensity);
+				FogComponent->SetFogHeightFalloff(0.12f);
+				FogComponent->SetFogInscatteringColor(Mood.HazeColor);
+				FogComponent->SetStartDistance(1000.f);
+				FogComponent->SetFogMaxOpacity(0.35f);
+				FogComponent->SetFogCutoffDistance(0.f);
+			}
+			AtmosphereFog = Fog;
+		}
+	}
+
 	if (Def.Id != TEXT("labor"))
 	{
 		if (UMaterialInterface* Base = AtmosphereMaterial(TEXT("M_InvasionCloud")))
@@ -160,11 +191,10 @@ void AWS2Arena::BuildAtmosphere()
 			WaterRipples->AddInstances(RippleTransforms, false);
 		}
 	}
-	BuildArenaMood();
 	AnimateAtmosphere(GetWorld()->GetTimeSeconds());
-	WS2PackageTrace::Write(FString::Printf(TEXT("ARENA AMBIENCE arena=%s wind=%d fountains=%d spray=%d ripples=%d clouds=%d"),
+	WS2PackageTrace::Write(FString::Printf(TEXT("ARENA AMBIENCE arena=%s wind=%d fountains=%d spray=%d ripples=%d clouds=%d fog=%d"),
 		*Def.Id, SwayingTrees, Fountains.Num(), SprayTransforms.Num(), RippleTransforms.Num(),
-		RimClouds ? RimClouds->GetInstanceCount() : 0));
+		RimClouds ? RimClouds->GetInstanceCount() : 0, AtmosphereFog ? 1 : 0));
 }
 
 void AWS2Arena::AnimateAtmosphere(double Seconds)
@@ -245,7 +275,6 @@ void AWS2Arena::AnimateAtmosphere(double Seconds)
 	{
 		WaterRipples->BatchUpdateInstancesTransforms(0, RippleTransforms, false, true);
 	}
-	AnimateArenaMood(Seconds);
 	if (bTraceSample && (RimClouds || WaterDrops))
 	{
 		const FVector Spray = SprayTransforms.IsEmpty() ? FVector::ZeroVector : SprayTransforms[0].GetLocation();

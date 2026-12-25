@@ -21,7 +21,7 @@ CHECKS: list[tuple[str, str]] = [
     # Weihnachtlicher Titlescreen: Meshy-Winterbild mit Fallback auf das Original.
     ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "TitleWiesbadenWinter.jpg"),
     ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "SWS2HolidayTrim"),
-    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "HolidaySnowfall"),
+    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "TitleWiesbaden.jpg"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "ShowPartyMenu"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "SPIELMODUS"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "WS2PlayMode::Hint"),

@@ -11,6 +11,7 @@
 #include "WS2Data.h"
 #include "WS2GameState.h"
 #include "WS2ImpactAudio.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2PlayerPawn.h"
 
 struct FWS2DangerTestAccess
@@ -111,6 +112,13 @@ bool FWS2DangerLanguageCatalogTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("nine boss danger kinds"), BossCount, 9);
 	TestEqual(TEXT("seven enemy danger kinds"), EnemyCount, 7);
 
+	// Boss attacks always mark the ground; non-boss markers need the option.
+	TestTrue(TEXT("boss kinds always mark the ground"),
+		ShowsGroundMarker(EKind::BossRing, false) && ShowsGroundMarker(EKind::BossMend, false));
+	TestFalse(TEXT("default keeps non-boss kinds unmarked"), ShowsGroundMarker(EKind::MeleeRunner, false));
+	TestTrue(TEXT("option enables non-boss ground markers"),
+		ShowsGroundMarker(EKind::MeleeRunner, true) && ShowsGroundMarker(EKind::Exploder, true));
+
 	// Status, Bresche and elite markers stay outside both danger families.
 	const FLinearColor EnemyColor = Style(EKind::MeleeRunner).Color;
 	const FLinearColor BossColor = Style(EKind::BossRing).Color;
@@ -195,6 +203,13 @@ bool FWS2DangerAudioLanguageTest::RunTest(const FString& Parameters)
 				Pcm.Num() <= FMath::RoundToInt(0.75f * Palette::SampleRate));
 			TestFalse(*FString::Printf(TEXT("%s take %d differs from its other takes"), WS2Danger::CueName(Kind), Variation),
 				Takes.Contains(Pcm));
+			if (IsEnemyDangerCue(Cue))
+			{
+				TestTrue(*FString::Printf(TEXT("%s take %d is clearly louder than a normal cue"), WS2Danger::CueName(Kind), Variation),
+					Peak >= FMath::RoundToInt(0.70f * 32767.f));
+				TestTrue(*FString::Printf(TEXT("%s take %d has a full warning length"), WS2Danger::CueName(Kind), Variation),
+					Pcm.Num() >= FMath::RoundToInt(0.18f * Palette::SampleRate));
+			}
 			Takes.Add(MoveTemp(Pcm));
 		}
 		TestFalse(*FString::Printf(TEXT("%s sounds distinct from every earlier danger cue"), WS2Danger::CueName(Kind)),
@@ -204,6 +219,25 @@ bool FWS2DangerAudioLanguageTest::RunTest(const FString& Parameters)
 			UniqueFirstTakes.Add(Takes[0]);
 		}
 	}
+	bool bEnemyCuesMatch = true;
+	bool bBossCuesMatch = true;
+	for (int32 Index = 0; Index < WS2Danger::KindCount; ++Index)
+	{
+		const WS2Danger::EKind Kind = static_cast<WS2Danger::EKind>(Index);
+		const ESfx Cue = DangerCue(Kind);
+		bEnemyCuesMatch &= IsEnemyDangerCue(Cue) == !WS2Danger::Style(Kind).bBoss;
+		bBossCuesMatch &= IsBossDangerCue(Cue) == WS2Danger::Style(Kind).bBoss;
+	}
+	TestTrue(TEXT("the seven non-boss danger cues form the enemy warning family"), bEnemyCuesMatch);
+	TestTrue(TEXT("the nine boss danger cues stay in the boss family"), bBossCuesMatch);
+	TestEqual(TEXT("crowd playback gain stays at default with the option off"),
+		CrowdSfxVolume(ESfx::DangerMeleeRunner, false), 0.42f);
+	TestTrue(TEXT("enemy danger cues play louder with the option on"),
+		CrowdSfxVolume(ESfx::DangerMeleeRunner, true) > 0.55f && CrowdSfxVolume(ESfx::DangerExploder, true) > 0.55f);
+	TestEqual(TEXT("boss danger cues keep their playback gain with the option on"),
+		CrowdSfxVolume(ESfx::DangerBossRing, true), 0.42f);
+	TestEqual(TEXT("other cues keep their playback gain with the option on"),
+		CrowdSfxVolume(ESfx::Shop, true), 0.42f);
 	return true;
 }
 
@@ -253,6 +287,12 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 	Player->bInvulnerable = true;
 	Crowd->Init(Arena, Player, nullptr);
 	const double Now = World->GetTimeSeconds();
+	struct FDangerOptionGuard
+	{
+		bool bOriginal = WS2InterfaceStyle::EnemyDangerMarkersEnabled();
+		~FDangerOptionGuard() { WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(bOriginal); }
+	} DangerOptionGuard;
+	WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(false);
 
 	const FVector2D EnemyArena = Center + FVector2D(0.f, 0.f);
 	const int32 RunnerSlot = Crowd->SpawnEnemy(*Runner, EnemyArena, false, true);
@@ -290,8 +330,13 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 	}
 	TArray<FWS2DangerMarker> Markers;
 	Crowd->GetDangerMarkers(Markers);
-	TestFalse(TEXT("non-boss melee no longer marks the ground or markers"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+	TestFalse(TEXT("default: non-boss melee does not mark the ground or markers"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 		{ return Marker.Kind == WS2Danger::Encode(EKind::MeleeRunner); }));
+	WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(true);
+	Crowd->GetDangerMarkers(Markers);
+	TestTrue(TEXT("option on: melee wind-up marks the ground again"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		{ return Marker.Kind == WS2Danger::Encode(EKind::MeleeRunner); }));
+	WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(false);
 
 	// Shooter wind-ups map to bolt, spitter and burst.
 	FWS2DangerTestAccess::ClearCues(*Crowd);
@@ -329,6 +374,11 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 		FWS2DangerTestAccess::UpdateDanger(*Crowd, Now);
 		TestEqual(TEXT("burst wind-up kind"), static_cast<int32>(Shooter.DangerKind),
 			static_cast<int32>(WS2Danger::Encode(EKind::RangedBurst)));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(true);
+		Crowd->GetDangerMarkers(Markers);
+		TestTrue(TEXT("option on: shooter wind-up marks the ground again"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+			{ return Marker.Kind == WS2Danger::Encode(EKind::RangedBurst); }));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(false);
 		Shooter.ShooterSerial = 0;
 	}
 
@@ -352,8 +402,13 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("mortar wind-up kind"), static_cast<int32>(Mortar.DangerKind),
 			static_cast<int32>(WS2Danger::Encode(EKind::Mortar)));
 		Crowd->GetDangerMarkers(Markers);
-		TestFalse(TEXT("non-boss mortar no longer marks a ground target"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		TestFalse(TEXT("default: non-boss mortar does not mark a ground target"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 			{ return Marker.Kind == WS2Danger::Encode(EKind::Mortar); }));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(true);
+		Crowd->GetDangerMarkers(Markers);
+		TestTrue(TEXT("option on: mortar wind-up marks the target ground again"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+			{ return Marker.Kind == WS2Danger::Encode(EKind::Mortar); }));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(false);
 		Mortar.MortarSerial = 0;
 	}
 
@@ -368,8 +423,13 @@ bool FWS2DangerLanguageRuntimeTest::RunTest(const FString& Parameters)
 			static_cast<int32>(WS2Danger::Encode(EKind::Exploder)));
 		TestTrue(TEXT("exploder warning announced once"), Exploder.bExploderAnnounced);
 		Crowd->GetDangerMarkers(Markers);
-		TestFalse(TEXT("exploder no longer draws a ground blast marker"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+		TestFalse(TEXT("default: exploder does not draw a ground blast marker"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
 			{ return Marker.Kind == WS2Danger::Encode(EKind::Exploder); }));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(true);
+		Crowd->GetDangerMarkers(Markers);
+		TestTrue(TEXT("option on: exploder pre-warning marks the blast area again"), Markers.ContainsByPredicate([](const FWS2DangerMarker& Marker)
+			{ return Marker.Kind == WS2Danger::Encode(EKind::Exploder); }));
+		WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(false);
 	}
 
 	// Boss ability cue replicates into the cue list and marker list.

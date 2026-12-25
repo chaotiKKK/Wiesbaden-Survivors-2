@@ -648,6 +648,25 @@ namespace
 		return false;
 	}
 
+	TSharedPtr<SWidget> FindReleaseWidgetOfType(const TSharedRef<SWidget>& Widget, const FName Type)
+	{
+		if (Widget->GetType() == Type)
+		{
+			return Widget;
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				if (TSharedPtr<SWidget> Found = FindReleaseWidgetOfType(Children->GetChildAt(Index), Type))
+				{
+					return Found;
+				}
+			}
+		}
+		return nullptr;
+	}
+
 	bool ClickReleaseAt(const TSharedPtr<SWidget>& Root, const FVector2D& Point, const TCHAR* Tag)
 	{
 		const FVector2D View = ReleaseViewportSize();
@@ -1147,6 +1166,435 @@ void AWS2PlayerController::TickReleaseProof()
 		}
 		return;
 	}
+
+#if !UE_BUILD_SHIPPING
+	if (Mode == TEXT("shoprows"))
+	{
+		// Rendered proof of the shop with an item that has more than four compare
+		// rows: normal cards, the tall card at scroll top and the real scrolled end.
+		struct FShopRowsProof
+		{
+			int32 Stage = 0;
+			int32 Fails = 0;
+			int32 Shots = 0;
+			double At = 0.0;
+			double StartedAt = 0.0;
+			double ShotAt = 0.0;
+			double QuitAt = 0.0;
+			FString Layout;
+			FString ShotPath;
+			// The measured shop must keep the same HUD widget for the whole proof;
+			// a rebuilt HUD (menu overlay, reset) invalidates the comparison.
+			TWeakPtr<SWS2Hud> Hud;
+			FSlateRect NormalPanel;
+			FSlateRect NormalRegion;
+			FSlateRect NormalCards[4];
+			int32 NormalRows[4] = { 0, 0, 0, 0 };
+			float NormalScale = 0.f;
+			float NormalRelScale = 1.f;
+			float TallScale = 1.f;
+			double TallReadyAt = 0.0;
+			FSlateRect TallRow7Before;
+		};
+		static FShopRowsProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF QUIT layout=%s fails=%d"), *Proof.Layout, Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const auto Fail = [](const FString& Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF FAIL layout=%s stage=%d reason=%s"), *Proof.Layout, Proof.Stage, *Reason));
+		};
+		const auto Finish = [Now]()
+		{
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF DONE layout=%s result=%s fails=%d shots=%d"), *Proof.Layout,
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, Proof.Shots));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+		};
+		const auto AbsRect = [](const TSharedPtr<SWidget>& Widget, FSlateRect& Out) -> bool
+		{
+			if (!Widget.IsValid() || !Widget->GetVisibility().IsVisible()) return false;
+			const FGeometry Geometry = Widget->GetTickSpaceGeometry();
+			const FVector2D Pos = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = Geometry.GetAbsoluteSize();
+			if (Size.X <= 1.0 || Size.Y <= 1.0) return false;
+			Out = FSlateRect(Pos.X, Pos.Y, Pos.X + Size.X, Pos.Y + Size.Y);
+			return true;
+		};
+		const auto RectW = [](const FSlateRect& Rect) { return Rect.Right - Rect.Left; };
+		const auto RectH = [](const FSlateRect& Rect) { return Rect.Bottom - Rect.Top; };
+		const auto RectText = [&RectW, &RectH](const FSlateRect& Rect)
+		{
+			return FString::Printf(TEXT("%.1f,%.1f,%.1f,%.1f"), Rect.Left, Rect.Top, RectW(Rect), RectH(Rect));
+		};
+		const auto SameRect = [](const FSlateRect& A, const FSlateRect& B, float Tolerance)
+		{
+			return FMath::Abs(A.Left - B.Left) <= Tolerance && FMath::Abs(A.Top - B.Top) <= Tolerance
+				&& FMath::Abs(A.Right - B.Right) <= Tolerance && FMath::Abs(A.Bottom - B.Bottom) <= Tolerance;
+		};
+		const auto InsideRect = [](const FSlateRect& Inner, const FSlateRect& Outer, float Tolerance)
+		{
+			return Inner.Left >= Outer.Left - Tolerance && Inner.Top >= Outer.Top - Tolerance
+				&& Inner.Right <= Outer.Right + Tolerance && Inner.Bottom <= Outer.Bottom + Tolerance;
+		};
+		// A normal card keeps its top/height; the visible scroll bar can take a
+		// few pixels of row width, so horizontal edges get a wider tolerance.
+		const auto SameCard = [](const FSlateRect& A, const FSlateRect& B, float Horizontal, float Vertical)
+		{
+			return FMath::Abs(A.Top - B.Top) <= Vertical && FMath::Abs(A.Bottom - B.Bottom) <= Vertical
+				&& FMath::Abs(A.Left - B.Left) <= Horizontal && FMath::Abs(A.Right - B.Right) <= Horizontal;
+		};
+		AWS2GameMode* Game = World->GetAuthGameMode<AWS2GameMode>();
+		AWS2PlayerPawn* Buyer = Cast<AWS2PlayerPawn>(GetPawn());
+		if (Proof.StartedAt == 0.0)
+		{
+			Proof.StartedAt = Now;
+		}
+		if (!IsLocalController() || !HudWidget.IsValid() || !HudState.IsValid() || !Game || !IsValid(Buyer)
+			|| HasRunOutcome() || bMenuVisible)
+		{
+			if (Now - Proof.StartedAt > 45.0)
+			{
+				Fail(TEXT("run_or_hud_timeout"));
+				Finish();
+			}
+			return;
+		}
+		if (Proof.Hud.IsValid() && Proof.Hud.Pin() != HudWidget)
+		{
+			Fail(TEXT("hud_rebuilt_during_shop_proof"));
+			Finish();
+			return;
+		}
+		if (Proof.Stage > 0 && Now - Proof.StartedAt > 60.0)
+		{
+			Fail(TEXT("proof_timeout"));
+			Finish();
+			return;
+		}
+		const auto WaitShot = [&Fail, Now]() -> bool
+		{
+			if (Now - Proof.ShotAt < 0.25) return true;
+			if (FScreenshotRequest::IsScreenshotRequested() && Now - Proof.ShotAt < 12.0) return true;
+			if (!IFileManager::Get().FileExists(*Proof.ShotPath))
+			{
+				if (Now - Proof.ShotAt < 12.0) return true;
+				Fail(TEXT("shot_missing"));
+				return false;
+			}
+			return false;
+		};
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			Proof.Layout = HudWidget->IsMobileLayout() ? TEXT("mobile") : TEXT("desktop");
+			if (!Game->ApplyProofShopRows(Buyer, false))
+			{
+				if (Now - Proof.StartedAt > 45.0)
+				{
+					Fail(TEXT("shop_open_failed"));
+					Finish();
+				}
+				return;
+			}
+			Proof.Hud = HudWidget;
+			const FVector2D View = ReleaseViewportSize();
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF BEGIN layout=%s viewport=%.0fx%.0f"), *Proof.Layout, View.X, View.Y));
+			Proof.At = Now + 1.0;
+			Proof.Stage = 1;
+			return;
+		}
+		case 1:
+		{
+			if (Now < Proof.At) return;
+			if (!HudState->bShopOpen || HudState->ShopOffers.Num() != 4 || HudWidget->GetShopCompareRowCountForTest(0) != 4)
+			{
+				if (Now - Proof.StartedAt > 50.0)
+				{
+					Fail(TEXT("normal_shop_timeout"));
+					Finish();
+				}
+				return;
+			}
+			const FVector2D View = ReleaseViewportSize();
+			const TSharedPtr<SWidget> Panel = HudWidget->GetShopPanelWidgetForTest();
+			const TSharedPtr<SScrollBox> Scroll = HudWidget->GetShopCardsRegionWidgetForTest();
+			FSlateRect PanelRect, RegionRect, RowRect, CardsRect[4];
+			bool bGeometry = AbsRect(Panel, PanelRect) && AbsRect(Scroll, RegionRect)
+				&& AbsRect(HudWidget->GetShopCardsRowWidgetForTest(), RowRect);
+			for (int32 Index = 0; Index < 4; ++Index)
+			{
+				const bool bCard = AbsRect(HudWidget->GetShopCardWidgetForTest(Index), CardsRect[Index]);
+				bGeometry &= bCard;
+				Proof.NormalCards[Index] = bCard ? CardsRect[Index] : FSlateRect();
+				Proof.NormalRows[Index] = HudWidget->GetShopCompareRowCountForTest(Index);
+			}
+			// Wait for the normal layout to settle (slow software frames) before measuring:
+			// no cap, and every card at the natural row height (as before extra rows).
+			bool bCardsAtRowHeight = true;
+			for (int32 Index = 0; Index < 4; ++Index)
+			{
+				bCardsAtRowHeight &= FMath::Abs(RectH(CardsRect[Index]) - RectH(RowRect)) <= 1.5f;
+			}
+			if ((!bGeometry || !bCardsAtRowHeight || FMath::Abs(RectH(RegionRect) - RectH(RowRect)) > 1.5f
+				|| HudWidget->GetShopCardsHeightLimitForTest() > 0.5f) && Now - Proof.At < 8.0)
+			{
+				return;
+			}
+			if (!bGeometry) Fail(TEXT("normal_geometry_missing"));
+			const float Scale = Panel.IsValid() ? Panel->GetTickSpaceGeometry().GetAccumulatedLayoutTransform().GetScale() : 0.f;
+			const float RootScale = HudWidget->GetTickSpaceGeometry().GetAccumulatedLayoutTransform().GetScale();
+			const float RelScale = RootScale > 0.01f ? Scale / RootScale : 0.f;
+			Proof.NormalScale = Scale;
+			Proof.NormalRelScale = RelScale;
+			Proof.NormalPanel = PanelRect;
+			Proof.NormalRegion = RegionRect;
+			const float Limit = HudWidget->GetShopCardsHeightLimitForTest();
+			ReleaseUiTrace(FString::Printf(
+				TEXT("SHOP ROWS PROOF normal layout=%s viewport=%.0fx%.0f rows=%d,%d,%d,%d limit=%.1f minrow=%.1f desired=%.1f,%.1f,%.1f,%.1f scale=%.3f root=%.3f rel=%.3f panel=%s region=%s row=%s cards=%s;%s;%s;%s"),
+				*Proof.Layout, View.X, View.Y, Proof.NormalRows[0], Proof.NormalRows[1], Proof.NormalRows[2], Proof.NormalRows[3],
+				Limit, HudWidget->GetShopCardsRowMinHeightForTest(),
+				HudWidget->GetShopCardWidgetForTest(0)->GetDesiredSize().Y, HudWidget->GetShopCardWidgetForTest(1)->GetDesiredSize().Y,
+				HudWidget->GetShopCardWidgetForTest(2)->GetDesiredSize().Y, HudWidget->GetShopCardWidgetForTest(3)->GetDesiredSize().Y,
+				Scale, RootScale, RelScale, *RectText(PanelRect), *RectText(RegionRect), *RectText(RowRect),
+				*RectText(CardsRect[0]), *RectText(CardsRect[1]), *RectText(CardsRect[2]), *RectText(CardsRect[3])));
+			if (Proof.NormalRows[0] != 4) Fail(TEXT("normal_target_row_count"));
+			for (int32 Index = 1; Index < 4; ++Index)
+			{
+				if (Proof.NormalRows[Index] < 1 || Proof.NormalRows[Index] > 4) Fail(TEXT("normal_card_over_four_rows"));
+			}
+			if (Limit > 0.5f) Fail(TEXT("normal_limit_not_zero"));
+			if (FMath::Abs(RectH(RegionRect) - RectH(RowRect)) > 1.5f) Fail(TEXT("normal_region_not_natural_height"));
+			if (RelScale < WS2HudLayout::Constants::MinReadableShopScale) Fail(TEXT("normal_scale_unreadable"));
+			if (Scroll.IsValid() && Scroll->GetScrollOffset() > 1.0f) Fail(TEXT("normal_scroll_offset"));
+			if (!InsideRect(PanelRect, FSlateRect(0.f, 0.f, View.X, View.Y), 1.0f)) Fail(TEXT("normal_panel_outside_viewport"));
+			Proof.ShotPath = ReleaseShotPath(FString::Printf(TEXT("shoprows_%s_normal.png"), *Proof.Layout));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("shoprows_normal"))) Fail(TEXT("normal_shot_request_failed"));
+			Proof.ShotAt = Now;
+			Proof.Stage = 2;
+			return;
+		}
+		case 2:
+		{
+			if (WaitShot()) return;
+			++Proof.Shots;
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF shot layout=%s name=normal path=%s"), *Proof.Layout, *Proof.ShotPath));
+			if (!Game->ApplyProofShopRows(Buyer, true))
+			{
+				Fail(TEXT("tall_apply_failed"));
+				Finish();
+				return;
+			}
+			Proof.At = Now + 1.2;
+			Proof.Stage = 3;
+			return;
+		}
+		case 3:
+		{
+			if (Now < Proof.At) return;
+			const TSharedPtr<SWidget> Panel = HudWidget->GetShopPanelWidgetForTest();
+			const TSharedPtr<SScrollBox> Scroll = HudWidget->GetShopCardsRegionWidgetForTest();
+			FSlateRect PanelRect, RegionRect, RowRect, CardsRect[4];
+			bool bGeometry = AbsRect(Panel, PanelRect) && AbsRect(Scroll, RegionRect)
+				&& AbsRect(HudWidget->GetShopCardsRowWidgetForTest(), RowRect);
+			for (int32 Index = 0; Index < 4; ++Index)
+			{
+				bGeometry &= AbsRect(HudWidget->GetShopCardWidgetForTest(Index), CardsRect[Index]);
+			}
+			const float Scale = Panel.IsValid() ? Panel->GetTickSpaceGeometry().GetAccumulatedLayoutTransform().GetScale() : 0.f;
+			const float RootScale = HudWidget->GetTickSpaceGeometry().GetAccumulatedLayoutTransform().GetScale();
+			const float RelScale = RootScale > 0.01f ? Scale / RootScale : 0.f;
+			Proof.TallScale = Scale;
+			const float Limit = HudWidget->GetShopCardsHeightLimitForTest();
+			const int32 Rows[4] = {
+				HudWidget->GetShopCompareRowCountForTest(0), HudWidget->GetShopCompareRowCountForTest(1),
+				HudWidget->GetShopCompareRowCountForTest(2), HudWidget->GetShopCompareRowCountForTest(3) };
+			// Wait until the tall state has settled: eight rows, a measured cap and
+			// the same panel, region and normal cards as the normal shop.
+			const bool bSettled = bGeometry && Rows[0] == 8 && Limit > 1.f
+				&& SameRect(PanelRect, Proof.NormalPanel, 1.5f) && SameRect(RegionRect, Proof.NormalRegion, 2.0f)
+				&& FMath::Abs(CardsRect[0].Left - Proof.NormalCards[0].Left) <= 1.5f
+				&& FMath::Abs(CardsRect[0].Top - Proof.NormalCards[0].Top) <= 1.5f
+				&& SameCard(CardsRect[1], Proof.NormalCards[1], 14.0f, 1.5f)
+				&& SameCard(CardsRect[2], Proof.NormalCards[2], 14.0f, 1.5f)
+				&& SameCard(CardsRect[3], Proof.NormalCards[3], 14.0f, 1.5f);
+			if (!bSettled)
+			{
+				Proof.TallReadyAt = 0.0;
+				if (Now - Proof.At < 8.0) return;
+			}
+			else if (Proof.TallReadyAt == 0.0)
+			{
+				Proof.TallReadyAt = Now + 0.25;
+				return;
+			}
+			else if (Now < Proof.TallReadyAt)
+			{
+				return;
+			}
+			if (!bGeometry) Fail(TEXT("tall_geometry_missing"));
+			ReleaseUiTrace(FString::Printf(
+				TEXT("SHOP ROWS PROOF tall layout=%s rows=%d,%d,%d,%d limit=%.1f minrow=%.1f desired=%.1f,%.1f,%.1f,%.1f scale=%.3f root=%.3f rel=%.3f panel=%s region=%s row=%s cards=%s;%s;%s;%s"),
+				*Proof.Layout, Rows[0], Rows[1], Rows[2], Rows[3], Limit, HudWidget->GetShopCardsRowMinHeightForTest(),
+				HudWidget->GetShopCardWidgetForTest(0)->GetDesiredSize().Y, HudWidget->GetShopCardWidgetForTest(1)->GetDesiredSize().Y,
+				HudWidget->GetShopCardWidgetForTest(2)->GetDesiredSize().Y, HudWidget->GetShopCardWidgetForTest(3)->GetDesiredSize().Y,
+				Scale, RootScale, RelScale,
+				*RectText(PanelRect), *RectText(RegionRect),
+				*RectText(RowRect), *RectText(CardsRect[0]), *RectText(CardsRect[1]), *RectText(CardsRect[2]), *RectText(CardsRect[3])));
+			if (Rows[0] != 8) Fail(TEXT("tall_target_row_count"));
+			for (int32 Index = 1; Index < 4; ++Index)
+			{
+				if (Rows[Index] != Proof.NormalRows[Index]) Fail(TEXT("normal_card_rows_changed"));
+			}
+			if (Limit <= 1.0f) Fail(TEXT("tall_limit_missing"));
+			if (RectH(RegionRect) > Limit * Scale + 1.5f) Fail(TEXT("tall_region_exceeds_limit"));
+			if (RectH(RowRect) <= RectH(RegionRect) + 2.0f) Fail(TEXT("tall_content_not_taller_than_region"));
+			if (RectH(CardsRect[0]) <= RectH(CardsRect[1]) + 20.0f) Fail(TEXT("tall_card_not_taller_than_normal_card"));
+			if (RelScale < WS2HudLayout::Constants::MinReadableShopScale || RelScale < Proof.NormalRelScale - 0.02f
+				|| Scale < Proof.NormalScale - 0.02f) Fail(TEXT("tall_scale_dropped"));
+			if (!SameRect(PanelRect, Proof.NormalPanel, 1.5f)) Fail(TEXT("tall_panel_changed"));
+			if (!SameRect(RegionRect, Proof.NormalRegion, 2.0f)) Fail(TEXT("tall_region_changed"));
+			if (FMath::Abs(CardsRect[0].Left - Proof.NormalCards[0].Left) > 1.5f
+				|| FMath::Abs(CardsRect[0].Right - Proof.NormalCards[0].Right) > 14.0f
+				|| FMath::Abs(CardsRect[0].Top - Proof.NormalCards[0].Top) > 1.5f) Fail(TEXT("tall_card_geometry_shifted"));
+			for (int32 Index = 1; Index < 4; ++Index)
+			{
+				if (!SameCard(CardsRect[Index], Proof.NormalCards[Index], 14.0f, 1.5f)) Fail(FString::Printf(TEXT("normal_card_%d_changed"), Index));
+				if (FMath::Abs(RectH(CardsRect[Index]) - RectH(Proof.NormalCards[Index])) > 1.5f) Fail(FString::Printf(TEXT("normal_card_%d_height_changed"), Index));
+			}
+			bool bRowsPresent = true;
+			bool bRowsInside = true;
+			bool bRowsOrdered = true;
+			float LastBottom = -1.f;
+			for (int32 Index = 0; Index < 8; ++Index)
+			{
+				TSharedPtr<STextBlock> RowWidget = HudWidget->GetShopCompareRowWidgetForTest(0, Index);
+				FSlateRect RowBounds;
+				if (!RowWidget.IsValid() || !AbsRect(RowWidget, RowBounds))
+				{
+					bRowsPresent = false;
+					continue;
+				}
+				bRowsInside &= InsideRect(RowBounds, CardsRect[0], 1.5f);
+				bRowsOrdered &= RowBounds.Top >= LastBottom - 0.5f;
+				LastBottom = RowBounds.Bottom;
+				if (Index == 7) Proof.TallRow7Before = RowBounds;
+				ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF row layout=%s index=%d text=\"%s\" rect=%s"),
+					*Proof.Layout, Index, *HudWidget->GetShopCompareLineForTest(0, Index).ReplaceCharWithEscapedChar(), *RectText(RowBounds)));
+			}
+			if (!bRowsPresent) Fail(TEXT("tall_rows_missing"));
+			if (!bRowsInside) Fail(TEXT("tall_rows_outside_card"));
+			if (!bRowsOrdered) Fail(TEXT("tall_rows_not_ordered"));
+			Proof.ShotPath = ReleaseShotPath(FString::Printf(TEXT("shoprows_%s_top.png"), *Proof.Layout));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("shoprows_top"))) Fail(TEXT("top_shot_request_failed"));
+			Proof.ShotAt = Now;
+			Proof.Stage = 4;
+			return;
+		}
+		case 4:
+		{
+			if (WaitShot()) return;
+			++Proof.Shots;
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF shot layout=%s name=top path=%s"), *Proof.Layout, *Proof.ShotPath));
+			const TSharedPtr<SScrollBox> Scroll = HudWidget->GetShopCardsRegionWidgetForTest();
+			if (!Scroll.IsValid())
+			{
+				Fail(TEXT("scroll_widget_missing"));
+				Finish();
+				return;
+			}
+			Scroll->ScrollToEnd();
+			Proof.At = Now + 0.5;
+			Proof.Stage = 5;
+			return;
+		}
+		case 5:
+		{
+			if (Now < Proof.At) return;
+			const TSharedPtr<SScrollBox> Scroll = HudWidget->GetShopCardsRegionWidgetForTest();
+			FSlateRect RegionRect, Row7Rect;
+			const bool bRegion = AbsRect(Scroll, RegionRect);
+			// Rendered scroll distance: how far row 7 moved inside the region, in design units.
+			const float Scale = Proof.TallScale > 0.01f ? Proof.TallScale : 1.f;
+			const float MaxOffset = Scroll.IsValid() ? Scroll->GetScrollOffsetOfEnd() : -1.f;
+			const bool bRow7 = AbsRect(HudWidget->GetShopCompareRowWidgetForTest(0, 7), Row7Rect);
+			const float Moved = bRow7 ? Proof.TallRow7Before.Top - Row7Rect.Top : 0.f;
+			const float Offset = Moved / Scale;
+			const bool bInside = bRow7 && bRegion && InsideRect(Row7Rect, RegionRect, 1.5f);
+			const bool bMoved = bRow7 && Moved > 2.0f;
+			const bool bAtEnd = Offset >= MaxOffset - 1.5f;
+			if (Scroll.IsValid() && MaxOffset > 1.0f && Now - Proof.At < 5.0 && (!bAtEnd || !bInside || !bMoved))
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF scrolled layout=%s offset=%.1f max=%.1f region=%s row7=%s moved=%.1f inside=%d"),
+				*Proof.Layout, Offset, MaxOffset, bRegion ? *RectText(RegionRect) : TEXT("none"),
+				bRow7 ? *RectText(Row7Rect) : TEXT("none"), Moved, bInside ? 1 : 0));
+			if (!Scroll.IsValid() || MaxOffset <= 1.0f) Fail(TEXT("scroll_not_possible"));
+			if (!bAtEnd) Fail(TEXT("scroll_offset_not_at_end"));
+			if (!bInside) Fail(TEXT("row7_not_inside_viewport"));
+			if (!bMoved) Fail(TEXT("row7_did_not_move"));
+			// Hover the real scroll bar so the thumb is fully visible in the capture,
+			// as it is while a player scrolls the cards with the mouse.
+			const TSharedPtr<SWidget> ScrollBar = Scroll.IsValid()
+				? FindReleaseWidgetOfType(Scroll.ToSharedRef(), FName(TEXT("SScrollBar"))) : nullptr;
+			FSlateRect BarRect;
+			const bool bBar = AbsRect(ScrollBar, BarRect);
+			if (bRegion && FSlateApplication::IsInitialized())
+			{
+				const FVector2D Cursor = bBar
+					? FVector2D((BarRect.Left + BarRect.Right) * 0.5, (BarRect.Top + BarRect.Bottom) * 0.5)
+					: FVector2D(RegionRect.Right - 4.0, (RegionRect.Top + RegionRect.Bottom) * 0.5);
+				const FPointerEvent MoveEvent(0, Cursor, Cursor, TSet<FKey>(), EKeys::Invalid, 0.f, FModifierKeysState());
+				FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+				if (bBar)
+				{
+					ScrollBar->OnMouseEnter(ScrollBar->GetTickSpaceGeometry(), MoveEvent);
+				}
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF scrollbar layout=%s found=%d rect=%s hovered=%d"),
+				*Proof.Layout, ScrollBar.IsValid() ? 1 : 0, bBar ? *RectText(BarRect) : TEXT("none"),
+				ScrollBar.IsValid() && ScrollBar->IsHovered() ? 1 : 0));
+			Proof.At = Now + 0.25;
+			Proof.Stage = 6;
+			return;
+		}
+		case 6:
+		{
+			if (Now < Proof.At) return;
+			const TSharedPtr<SScrollBox> Scroll = HudWidget->GetShopCardsRegionWidgetForTest();
+			FSlateRect RegionRect, Row7Rect;
+			const bool bRegion = AbsRect(Scroll, RegionRect);
+			const bool bRow7 = AbsRect(HudWidget->GetShopCompareRowWidgetForTest(0, 7), Row7Rect);
+			if (!bRow7 || !bRegion || !InsideRect(Row7Rect, RegionRect, 1.5f)) Fail(TEXT("row7_not_inside_after_hover"));
+			Proof.ShotPath = ReleaseShotPath(FString::Printf(TEXT("shoprows_%s_scrolled.png"), *Proof.Layout));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("shoprows_scrolled"))) Fail(TEXT("scrolled_shot_request_failed"));
+			Proof.ShotAt = Now;
+			Proof.Stage = 7;
+			return;
+		}
+		case 7:
+		{
+			if (WaitShot()) return;
+			++Proof.Shots;
+			ReleaseUiTrace(FString::Printf(TEXT("SHOP ROWS PROOF shot layout=%s name=scrolled path=%s"), *Proof.Layout, *Proof.ShotPath));
+			Finish();
+			return;
+		}
+		default:
+			return;
+		}
+	}
+#endif
 
 	if (Mode == TEXT("readme"))
 	{
@@ -2571,6 +3019,94 @@ void AWS2PlayerController::TickReleaseProof()
 			Proof.QuitAt = Now + 0.8;
 			return;
 		}
+	}
+
+	// Focused options-menu proof for the non-boss attack warning option in its ON state.
+	if (WS2_PROOF_FLAG("ws2dangeroptionsproof"))
+	{
+		struct FDangerOptionsProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double StartedAt = 0.0;
+			int32 Fails = 0;
+			FString ShotPath;
+		};
+		static FDangerOptionsProof Opt;
+		if (Opt.Stage >= 90)
+		{
+			if (Opt.Stage == 90 && Now >= Opt.At && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Opt.Stage = 91;
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (Opt.StartedAt == 0.0) Opt.StartedAt = Now;
+		const TSharedPtr<SWidget> OptRoot = MenuWidget;
+		if (!bMenuVisible || !OptRoot.IsValid())
+		{
+			if (Now - Opt.StartedAt > 30.0)
+			{
+				ReleaseUiTrace(TEXT("OPTIONS DANGER PROOF FAIL reason=menu_missing"));
+				Opt.Stage = 90; Opt.At = Now + 0.3;
+			}
+			return;
+		}
+		const TSharedPtr<SScrollBox> OptScroll = FindReleaseScrollBox(OptRoot.ToSharedRef());
+		if (!OptScroll.IsValid()) return;
+		if (Opt.Stage == 0)
+		{
+			Opt.ShotPath = ReleaseShotPath(TEXT("options_danger_markers.png"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(OptRoot, TEXT("Angriffswarnung für normale Gegner"));
+			if (Opt.ShotPath.IsEmpty() || !Row.IsValid())
+			{
+				++Opt.Fails;
+				ReleaseUiTrace(FString::Printf(TEXT("OPTIONS DANGER PROOF FAIL reason=row_or_dir_missing dir=%s row=%d"),
+					Opt.ShotPath.IsEmpty() ? TEXT("missing") : TEXT("ok"), Row.IsValid() ? 1 : 0));
+				Opt.Stage = 90; Opt.At = Now + 0.3;
+				return;
+			}
+			OptScroll->ScrollDescendantIntoView(Row, false, EDescendantScrollDestination::Center);
+			Opt.At = Now + 0.7;
+			Opt.Stage = 1;
+			return;
+		}
+		if (Opt.Stage == 1)
+		{
+			if (Now < Opt.At) return;
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(OptRoot, TEXT("Angriffswarnung für normale Gegner"));
+			const FString RowText = ReleaseButtonText(Row);
+			const bool bEnabled = WS2InterfaceStyle::EnemyDangerMarkersEnabled();
+			const bool bOk = Row.IsValid() && bEnabled
+				&& RowText.Contains(TEXT("Angriffswarnung für normale Gegner")) && RowText.EndsWith(TEXT("AN"));
+			if (!bOk) ++Opt.Fails;
+			LogReleaseButton(TEXT("options_danger_markers"), Row);
+			LogReleaseTextBlock(TEXT("options_danger_help"), FindReleaseTextBlock(OptRoot, TEXT("ANGRIFFSWARNUNG FÜR NORMALE GEGNER zeigt")));
+			RequestReleaseShot(Opt.ShotPath, TEXT("options_danger_markers"));
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS DANGER PROOF row=\"%s\" enabled=%d result=%s"), *RowText, bEnabled ? 1 : 0, bOk ? TEXT("PASS") : TEXT("FAIL")));
+			Opt.At = Now + 0.7;
+			Opt.Stage = 2;
+			return;
+		}
+		if (Opt.Stage == 2)
+		{
+			if (Now < Opt.At || FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*Opt.ShotPath))
+			{
+				if (Now - Opt.At > 14.0)
+				{
+					++Opt.Fails;
+					ReleaseUiTrace(TEXT("OPTIONS DANGER PROOF FAIL reason=shot_timeout"));
+					Opt.Stage = 90; Opt.At = Now + 0.3;
+				}
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS DANGER PROOF DONE fails=%d shot=%s"), Opt.Fails, *Opt.ShotPath));
+			Opt.Stage = 90;
+			Opt.At = Now + 0.4;
+			return;
+		}
+		return;
 	}
 
 	if (Mode == TEXT("options"))
@@ -5406,7 +5942,7 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		D.bRecipeGoalSelected = false;
 		D.bRecipeReturning = false;
 		D.RecipeShots = 0;
-		ReleaseUiTrace(FString::Printf(TEXT("MOBILE UI STATE PROOF begin states=5 dir=%s"), *Dir));
+		ReleaseUiTrace(FString::Printf(TEXT("MOBILE UI STATE PROOF begin states=6 dir=%s"), *Dir));
 		BeginState(TEXT("waiting"), 1.0);
 		return;
 	}
@@ -5436,6 +5972,66 @@ void AWS2PlayerController::TickMobileHudStateProof()
 			ReleaseUiTrace(Line);
 		}
 		D.Fails += Result.Fails;
+		// Real offer-card fusion partner lines: visible, complete and inside the card.
+		if (HudWidget.IsValid())
+		{
+			TArray<TSharedPtr<SWidget>> ProofCards;
+			HudWidget->GetMobileProofCardWidgets(ProofCards);
+			int32 PartnerCards = 0, PreviewCards = 0, MissingCards = 0, BadLines = 0;
+			for (int32 CardIndex = 0; CardIndex < 4; ++CardIndex)
+			{
+				const auto CheckWidget = [&](const TSharedPtr<STextBlock>& Block, const TCHAR* LineRole, FString& OutText, bool& bOutOk)
+				{
+					OutText = Block.IsValid() ? Block->GetText().ToString().TrimStartAndEnd() : FString();
+					bOutOk = true;
+					if (!Block.IsValid() || OutText.IsEmpty()) return;
+					const bool bVisible = Block->GetVisibility().IsVisible();
+					const FGeometry Geo = Block->GetTickSpaceGeometry();
+					const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+					const FVector2D Size = Geo.GetAbsoluteSize();
+					const FVector2D Desired = Block->GetDesiredSize() * Geo.GetAccumulatedLayoutTransform().GetScale();
+					const bool bFits = ReleaseDesiredFits(Size, Desired);
+					bool bInside = Size.X > 1.f && Size.Y > 1.f && ProofCards.IsValidIndex(CardIndex) && ProofCards[CardIndex].IsValid();
+					if (bInside)
+					{
+						const FGeometry CardGeo = ProofCards[CardIndex]->GetTickSpaceGeometry();
+						const FVector2D CardPos = CardGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+						const FVector2D CardSize = CardGeo.GetAbsoluteSize();
+						bInside = Pos.X >= CardPos.X - 1.5f && Pos.Y >= CardPos.Y - 1.5f
+							&& Pos.X + Size.X <= CardPos.X + CardSize.X + 1.5f
+							&& Pos.Y + Size.Y <= CardPos.Y + CardSize.Y + 1.5f;
+					}
+					bOutOk = bVisible && bFits && bInside;
+					const FString FusionLine = FString::Printf(TEXT("MOBILE UI STATE PROOF fusion_offer state=%s card=%d role=%s text=\"%s\" rect=%.1f,%.1f,%.1fx%.1f desired=%.1fx%.1f visible=%d fits=%d insideCard=%d"),
+						*D.State, CardIndex, LineRole, *OutText.ReplaceCharWithEscapedChar(), Pos.X, Pos.Y, Size.X, Size.Y,
+						Desired.X, Desired.Y, bVisible ? 1 : 0, bFits ? 1 : 0, bInside ? 1 : 0);
+					D.Log.Add(FusionLine);
+					ReleaseUiTrace(FusionLine);
+				};
+				FString TagText, PreviewText, MissingText;
+				bool bTagOk = true, bPreviewOk = true, bMissingOk = true;
+				CheckWidget(HudWidget->GetShopFusionTagWidgetForTest(CardIndex), TEXT("tag"), TagText, bTagOk);
+				CheckWidget(HudWidget->GetShopFusionPreviewWidgetForTest(CardIndex), TEXT("preview"), PreviewText, bPreviewOk);
+				CheckWidget(HudWidget->GetShopFusionMissingWidgetForTest(CardIndex), TEXT("missing"), MissingText, bMissingOk);
+				if (!TagText.IsEmpty() && !bTagOk) ++BadLines;
+				if (!PreviewText.IsEmpty() && !bPreviewOk) ++BadLines;
+				if (!MissingText.IsEmpty() && !bMissingOk) ++BadLines;
+				const bool bPartner = TagText == TEXT("FUSION MIT DEINER WAFFE") && bTagOk;
+				if (bPartner) ++PartnerCards;
+				if (bPartner && PreviewText.StartsWith(TEXT("Wird ")) && PreviewText.Len() > 10 && bPreviewOk) ++PreviewCards;
+				if (bPartner && PreviewText.StartsWith(TEXT("Wird ")) && MissingText.StartsWith(TEXT("Fehlt")) && bMissingOk) ++MissingCards;
+			}
+			if (D.State == TEXT("fusion_partner"))
+			{
+				const bool bOfferOk = PartnerCards >= 1 && PreviewCards >= 1 && MissingCards >= 1 && BadLines == 0;
+				if (!bOfferOk) ++D.Fails;
+				const FString CheckLine = FString::Printf(
+					TEXT("MOBILE UI STATE PROOF fusion_offer_check state=%s partner_cards=%d preview_cards=%d missing_cards=%d bad_lines=%d result=%s"),
+					*D.State, PartnerCards, PreviewCards, MissingCards, BadLines, bOfferOk ? TEXT("PASS") : TEXT("FAIL"));
+				D.Log.Add(CheckLine);
+				ReleaseUiTrace(CheckLine);
+			}
+		}
 		D.ShotPath = FPaths::Combine(Dir, D.State + TEXT(".png"));
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		if (!RequestReleaseShot(D.ShotPath, *D.State)) FailProof(TEXT("shot_request_failed"));
@@ -5470,6 +6066,18 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		{
 			if (GameMode && IsValid(BuyerPawn) && HudWidget.IsValid())
 			{
+				if (!GameMode->ApplyProofFusionPartnerOffers(BuyerPawn)) FailProof(TEXT("fusion_partner_offers_failed"));
+			}
+			else FailProof(TEXT("fusion_setup_missing"));
+			++D.StateIndex;
+			BeginState(TEXT("fusion_partner"), 1.0);
+			return;
+		}
+		else if (D.StateIndex == 2)
+		{
+			if (GameMode && IsValid(BuyerPawn) && HudWidget.IsValid())
+			{
+				if (!GameMode->RestoreProofShopOffers(BuyerPawn)) FailProof(TEXT("fusion_offers_restore_failed"));
 				if (!GameMode->GrantProofFusionPartner(BuyerPawn)) FailProof(TEXT("fusion_partner_grant_failed"));
 			}
 			else FailProof(TEXT("fusion_setup_missing"));
@@ -5477,7 +6085,7 @@ void AWS2PlayerController::TickMobileHudStateProof()
 			D.Stage = 10;
 			D.At = Now + 0.6;
 		}
-		else if (D.StateIndex == 2)
+		else if (D.StateIndex == 3)
 		{
 			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
 			if (HudState.IsValid() && !HudState->bWavePreviewValid) FailProof(TEXT("contract_preview_invalid"));
@@ -5485,7 +6093,7 @@ void AWS2PlayerController::TickMobileHudStateProof()
 			++D.StateIndex;
 			BeginState(TEXT("contract"), 1.0);
 		}
-		else if (D.StateIndex == 3)
+		else if (D.StateIndex == 4)
 		{
 			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
 			if (GameMode && IsValid(BuyerPawn))

@@ -60,10 +60,9 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 - **Arena-Atmosphäre:** `Source/WS2Core/Public/WS2ArenaAtmosphere.h`/`.cpp`
   geben den sieben Arenen (`kurpark`, `innenstadt`, `schlachthof`, `labor`,
   `rheinufer`, `warmerdamm`, `neroberg`) Label, Tagline, Lichtstimmung,
-  Dunst-/Schattenfarben, ein Welt-Motiv (Pollen, WindowGlow, SteamEmbers,
-  LabSparks, RiverMist, EveningGold, SummitPetals) und einen Klang
-  (`arena_mood_*`); `WS2ArenaMoodRender.cpp` zeichnet die Motive, HUD und
-  Lobby zeigen die Stimmung, die Intro-Dauer beträgt 4,6 s. Tests:
+  Dunst-/Schattenfarben und einen Klang (`arena_mood_*`); HUD und Lobby
+  zeigen die Stimmung, die Intro-Dauer beträgt 4,6 s. Die bewegten
+  Ambienteeffekte dieser Version wurden später entfernt. Tests:
   `WS2.Visual.ArenaAtmosphere.CatalogAndAudio`,
   `WS2.Visual.ArenaAtmosphere.Runtime`.
 - **Rundenfortschritt:** `Source/WS2Core/Public/WS2RunProgress.h`/`.cpp` sind

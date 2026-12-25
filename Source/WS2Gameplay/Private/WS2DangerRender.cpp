@@ -418,13 +418,41 @@ void AWS2Crowd::GetDangerMarkers(TArray<FWS2DangerMarker>& OutMarkers) const
 		Marker.Kind = Encode(Kind);
 		Marker.Progress = FMath::Clamp(Progress, 0.f, 1.f);
 	};
-	// Non-boss attacks no longer mark the ground; only boss telegraphs and
-	// boss warning plans stay visible.
+	const bool bEnemyDangerMarkers = WS2InterfaceStyle::EnemyDangerMarkersEnabled();
+	// The calm default keeps non-boss attacks unmarked; the option restores
+	// their wind-up markers without touching boss telegraphs.
+	if (bEnemyDangerMarkers)
+	{
+		for (const FWS2MeleeCue& Cue : MeleeCues)
+		{
+			if (Cue.Serial > 0 && Cue.ResolveAt > Now && Cue.ResolveAt > Cue.StartedAt)
+			{
+				Add(ToWorld(Cue.Start), ForMelee(Cue.Kind == EWS2MeleeKind::Runner),
+					static_cast<float>((Now - Cue.StartedAt) / (Cue.ResolveAt - Cue.StartedAt)));
+			}
+		}
+		for (const FWS2ShooterCue& Cue : ShooterCues)
+		{
+			if (Cue.Serial > 0 && Cue.FireAt > Now && Cue.FireAt > Cue.StartedAt)
+			{
+				const EKind Kind = ForShooter(Cue.bSpitter, Cue.BurstCount > 0);
+				Add(ToWorld(Cue.Start), Kind, static_cast<float>((Now - Cue.StartedAt) / (Cue.FireAt - Cue.StartedAt)));
+			}
+		}
+		for (const FWS2MortarCue& Cue : MortarCues)
+		{
+			if (Cue.Serial > 0 && !Cue.bImpacted && Cue.ImpactAt > Now && Cue.ImpactAt > Cue.StartedAt)
+			{
+				Add(ToWorld(Cue.Target), EKind::Mortar,
+					static_cast<float>((Now - Cue.StartedAt) / FMath::Max(Cue.ImpactAt - Cue.StartedAt, 0.001)));
+			}
+		}
+	}
 	for (const FWS2DangerCue& Cue : DangerCues)
 	{
 		EKind Kind = EKind::Count;
 		if (Cue.Serial <= 0 || Now < Cue.StartedAt || Now >= Cue.EndsAt || !Decode(Cue.Kind, Kind)
-			|| !Style(Kind).bBoss)
+			|| !ShowsGroundMarker(Kind, bEnemyDangerMarkers))
 		{
 			continue;
 		}
@@ -467,7 +495,8 @@ void AWS2Crowd::GetDangerMarkers(TArray<FWS2DangerMarker>& OutMarkers) const
 		for (const FEnemy& Enemy : Enemies)
 		{
 			EKind Kind = EKind::Count;
-			if (Enemy.bAlive && Enemy.DangerKind && Decode(Enemy.DangerKind, Kind) && Style(Kind).bBoss)
+			if (Enemy.bAlive && Enemy.DangerKind && Decode(Enemy.DangerKind, Kind)
+				&& (Style(Kind).bBoss || (bEnemyDangerMarkers && Kind == EKind::Exploder)))
 			{
 				Add(ToWorld(Enemy.Pos), Kind, Enemy.DangerProgress / 255.f);
 			}
@@ -478,7 +507,8 @@ void AWS2Crowd::GetDangerMarkers(TArray<FWS2DangerMarker>& OutMarkers) const
 		for (const FWS2NetEnemy& Row : NetEnemies.Rows)
 		{
 			EKind Kind = EKind::Count;
-			if (Row.DangerKind && Decode(Row.DangerKind, Kind) && Style(Kind).bBoss)
+			if (Row.DangerKind && Decode(Row.DangerKind, Kind)
+				&& (Style(Kind).bBoss || (bEnemyDangerMarkers && Kind == EKind::Exploder)))
 			{
 				Add(Row.WorldPos, Kind, Row.DangerProgress / 255.f);
 			}
@@ -505,6 +535,7 @@ void AWS2Crowd::RenderDangerLanguage()
 			: (State ? State->GetServerWorldTimeSeconds() : 0.0);
 		const FDangerProjection Projection{ GetCueProjectionOrigin() };
 		const bool bReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
+		const bool bEnemyDangerMarkers = WS2InterfaceStyle::EnemyDangerMarkersEnabled();
 		const double PulseAmp = PulseScale(bReduceFlash);
 		const double CoreAmp = CoreScale(bReduceFlash);
 
@@ -581,7 +612,7 @@ void AWS2Crowd::RenderDangerLanguage()
 				{
 					EKind Kind = EKind::Count;
 					if (Enemy.bAlive && Enemy.DangerKind != 0 && Decode(Enemy.DangerKind, Kind)
-						&& Style(Kind).bBoss)
+						&& ShowsGroundMarker(Kind, bEnemyDangerMarkers))
 					{
 						const FVector2D WorldPos = Arena->ArenaToWorld(Enemy.Pos);
 						AddBeacon(FVector(WorldPos.X, WorldPos.Y, 0.0), Enemy.Radius, Enemy.DangerKind, Enemy.DangerProgress / 255.f);
@@ -594,7 +625,8 @@ void AWS2Crowd::RenderDangerLanguage()
 			for (const FWS2NetEnemy& Row : NetEnemies.Rows)
 			{
 				EKind Kind = EKind::Count;
-				if (Row.DangerKind != 0 && Decode(Row.DangerKind, Kind) && Style(Kind).bBoss)
+				if (Row.DangerKind != 0 && Decode(Row.DangerKind, Kind)
+					&& ShowsGroundMarker(Kind, bEnemyDangerMarkers))
 				{
 					AddBeacon(Row.WorldPos, Row.Radius, Row.DangerKind, Row.DangerProgress / 255.f);
 				}

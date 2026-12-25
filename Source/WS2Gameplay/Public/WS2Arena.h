@@ -27,6 +27,7 @@ public:
 	AWS2Arena();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -42,7 +43,6 @@ public:
 	FVector2D GetCenter() const { return FVector2D(Def.W * 0.5f, Def.H * 0.5f); }
 	const WS2::FArenaDef& GetDef() const { return Def; }
 	FString GetKitName() const { return KitName; }
-
 	bool HasCitySightlineRoofs() const { return !CityRoofSightlines.IsEmpty(); }
 	void UpdateCitySightlines(const FVector& View, TConstArrayView<FBox> Subjects, float DeltaSeconds);
 	void TraceCitySightlineShot(const FVector& View, const FBox& Subject, uint32 Serial, const FString& Boss) const;
@@ -97,6 +97,7 @@ public:
 
 private:
 	friend struct FWS2ArenaAtmosphereTestAccess;
+	friend struct FWS2ArenaLookTestAccess;
 
 	struct FCityRoofSightline
 	{
@@ -127,8 +128,6 @@ private:
 	void AddArenaMods();
 	void BuildAtmosphere();
 	void AnimateAtmosphere(double Seconds);
-	void BuildArenaMood();
-	void AnimateArenaMood(double Seconds);
 	void RegisterLivingDressing(UStaticMeshComponent& Component, const FString& Piece, bool bPaintedTree);
 	UInstancedStaticMeshComponent* AddAmbientLayer(FName Name, UStaticMesh* Mesh, UMaterialInterface* Material,
 		int32 SortPriority);
@@ -208,10 +207,8 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> CloudShadows;
 
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> MoodMotes;
+	TObjectPtr<class AExponentialHeightFog> AtmosphereFog;
 
-	TArray<FTransform> MoodTransforms;
-	TArray<FVector> MoodAnchors;
 
 	WS2::FArenaDef Def;
 	FString KitName;

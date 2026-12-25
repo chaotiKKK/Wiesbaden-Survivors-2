@@ -1,0 +1,161 @@
+MOBILE UI STATE PROOF config textPercent=135 interfaceScalePercent=80 highContrast=0 viewport=1600x720
+MOBILE UI STATE PROOF state=waiting result=PASS fails=0 viewport=1600x720 shop=9.3,495.3,1581.4,218.0 widthShare=0.988 heightShare=0.303 buttons=2 buttonsInside=2 touchButtons=1 cards=0 effects=0 effectsReadable=0 topCards=2 topCardsHiddenByDesign=0 onboarding=0 waiting=1 levelup=0 slapVisible=1 slapEnabled=1 texts=21 textsReadable=21 titles=0 titlesReadable=0 prices=0 pricesReadable=0 recipes=0 recipesReadable=0 recipePage=1 recipeCount=0
+MOBILE UI STATE PROOF sections state=waiting shop=9.3,495.3,1581.4,218.0 header=21.5,497.6,1557.0,51.0 preview=21.5,549.4,1557.0,121.3
+MOBILE UI STATE PROOF top state=waiting candidates=4 visible=2 hiddenByDesign=0 reason=waiting_on_peers left=9.3,8.0,236.5,219.1,wave=1234.4,16.0,191.8,208.3
+MOBILE UI STATE PROOF cardTexts state=waiting titles=0 titlesReadable=0 prices=0 pricesReadable=0
+MOBILE UI STATE PROOF hudTexts state=waiting total=21 readable=21 clipped=0
+MOBILE UI STATE PROOF markers state=waiting texts="Warten auf Mitspieler | Schelle"
+MOBILE UI STATE PROOF button state=waiting group=hud text="OHNE TREFFER · +20 Material\nKein Spieler verliert LP in dieser Welle." rect=28.3,614.9,1540.3,55.0 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=waiting group=touch text="Y | Schelle" rect=1432.8,59.9,152.5,152.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF state=reserved_sold result=PASS fails=0 viewport=1600x720 shop=9.3,121.2,1581.4,592.1 widthShare=0.988 heightShare=0.822 buttons=17 buttonsInside=17 touchButtons=0 cards=4 effects=4 effectsReadable=4 topCards=0 topCardsHiddenByDesign=1 onboarding=0 waiting=0 levelup=0 slapVisible=0 slapEnabled=0 texts=49 textsReadable=49 titles=4 titlesReadable=4 prices=4 pricesReadable=4 recipes=0 recipesReadable=0 recipePage=1 recipeCount=5
+MOBILE UI STATE PROOF sections state=reserved_sold shop=9.3,121.2,1581.4,592.1 header=21.5,123.5,1557.0,51.0 preview=21.5,175.2,1557.0,121.3 cards=21.5,333.1,1557.0,276.5 inventory=21.5,611.9,1557.0,56.3 slots=21.5,611.9,1557.0,56.3 footer=21.5,668.9,1557.0,42.1
+MOBILE UI STATE PROOF top state=reserved_sold candidates=4 visible=0 hiddenByDesign=1 reason=shop_open none
+MOBILE UI STATE PROOF cardTexts state=reserved_sold titles=4 titlesReadable=4 prices=4 pricesReadable=4
+MOBILE UI STATE PROOF hudTexts state=reserved_sold total=49 readable=49 clipped=0
+MOBILE UI STATE PROOF markers state=reserved_sold texts="Vormerkung lösen | Nicht verfügbar"
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="OHNE TREFFER · +20 Material\nKein Spieler verliert LP in dieser Welle." rect=28.3,240.8,1540.3,55.0 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="" rect=21.5,333.1,382.4,245.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Vormerkung lösen" rect=21.5,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="" rect=413.0,333.1,382.4,276.5 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="" rect=804.6,333.1,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Vormerken" rect=804.6,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="" rect=1196.1,333.1,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Vormerken" rect=1196.1,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Löschwasserstrahl · Stufe 1 | Primärwaffe · geschützt" rect=22.2,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Platz 2 · frei" rect=281.7,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Platz 3 · frei" rect=541.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Platz 4 · frei" rect=800.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Platz 5 · frei" rect=1060.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Platz 6 · frei" rect=1319.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Neue Angebote  ·  7 Material" rect=21.5,668.9,357.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Waffen fusionieren" rect=1240.8,668.9,237.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=reserved_sold group=hud text="Fertig" rect=1478.1,670.5,100.4,39.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF effect state=reserved_sold index=0 text="Zweitwaffe: Schaden 9  ·  Takt 0,42 s\nWirkung: Kegel · Verlangsamt 35 % für 1,1 s · Rückstoß 80" rect=30.6,396.9,364.2,63.0 desired=318.8,63.0 fits=1
+MOBILE UI STATE PROOF effect state=reserved_sold index=1 text="+4% Angriffstempo  ·  +6% Tempo" rect=422.1,396.9,364.2,22.0 desired=263.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=reserved_sold index=2 text="-45 Max. Leben  ·  +60% Schaden  ·  +20% Krit. Chance  ·  -10% Ausweichen" rect=813.7,396.9,364.2,44.0 desired=332.8,44.0 fits=1
+MOBILE UI STATE PROOF effect state=reserved_sold index=3 text="-15% Lebensraub  ·  +40 Elementarschaden  ·  -4 Rüstung  ·  +50% Explosionsgröße" rect=1205.2,396.9,364.2,44.0 desired=354.8,44.0 fits=1
+MOBILE UI STATE PROOF state=fusion_partner result=PASS fails=0 viewport=1600x720 shop=9.3,44.9,1581.4,668.4 widthShare=0.988 heightShare=0.928 buttons=18 buttonsInside=18 touchButtons=0 cards=4 effects=4 effectsReadable=4 topCards=0 topCardsHiddenByDesign=1 onboarding=0 waiting=0 levelup=0 slapVisible=0 slapEnabled=0 texts=51 textsReadable=51 titles=4 titlesReadable=4 prices=4 pricesReadable=4 recipes=0 recipesReadable=0 recipePage=1 recipeCount=5
+MOBILE UI STATE PROOF sections state=fusion_partner shop=9.3,44.9,1581.4,668.4 header=21.5,47.2,1557.0,51.0 preview=21.5,99.0,1557.0,121.3 cards=21.5,221.0,1557.0,388.5 inventory=21.5,611.9,1557.0,56.3 slots=21.5,611.9,1557.0,56.3 footer=21.5,668.9,1557.0,42.1
+MOBILE UI STATE PROOF top state=fusion_partner candidates=4 visible=0 hiddenByDesign=1 reason=shop_open none
+MOBILE UI STATE PROOF cardTexts state=fusion_partner titles=4 titlesReadable=4 prices=4 pricesReadable=4
+MOBILE UI STATE PROOF hudTexts state=fusion_partner total=51 readable=51 clipped=0
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="OHNE TREFFER · +20 Material\nKein Spieler verliert LP in dieser Welle." rect=28.3,164.5,1540.3,55.0 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="" rect=21.5,221.0,382.4,357.3 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Vormerken" rect=21.5,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="" rect=413.0,221.0,382.4,357.3 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Vormerken" rect=413.0,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="" rect=804.6,221.0,382.4,357.3 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Vormerken" rect=804.6,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="" rect=1196.1,221.0,382.4,357.3 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Vormerken" rect=1196.1,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Löschwasserstrahl · Stufe 1 | Primärwaffe · geschützt" rect=22.2,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Platz 2 · frei" rect=281.7,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Platz 3 · frei" rect=541.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Platz 4 · frei" rect=800.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Platz 5 · frei" rect=1060.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Platz 6 · frei" rect=1319.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Neue Angebote  ·  7 Material" rect=21.5,668.9,357.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Waffen fusionieren" rect=1240.8,668.9,237.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion_partner group=hud text="Fertig" rect=1478.1,670.5,100.4,39.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF effect state=fusion_partner index=0 text="Schaden 6  ·  Takt 0,60 s\nWirkung: Kettenblitz · Kette auf 3 Ziele" rect=30.6,284.8,364.2,44.0 desired=291.5,44.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion_partner index=1 text="Schaden 4 → 6  ·  Takt 0,30 → 0,28 s\nWirkung: Wasserstrahl · Rückstoß 110" rect=422.1,284.8,364.2,44.0 desired=294.5,44.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion_partner index=2 text="+4% Angriffstempo  ·  +6% Tempo" rect=813.7,284.8,364.2,22.0 desired=263.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion_partner index=3 text="+30 Fernkampfschaden  ·  +15% Angriffstempo  ·  +15% Reichweite" rect=1205.2,284.8,364.2,44.0 desired=257.8,44.0 fits=1
+MOBILE UI STATE PROOF fusion_offer state=fusion_partner card=0 role=tag text="FUSION MIT DEINER WAFFE" rect=30.6,405.5,364.2x31.0 desired=297.0x31.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=fusion_partner card=0 role=preview text="Wird Gewitterstrahl · Danach: +10 % Schaden · +Schock-Effekt · +Betäubung 0,2 s" rect=30.6,437.2,364.2x75.0 desired=333.0x75.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=fusion_partner card=1 role=tag text="FUSION MIT DEINER WAFFE" rect=422.1,405.5,364.2x31.0 desired=297.0x31.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=fusion_partner card=1 role=preview text="Wird Gewitterstrahl · Danach: +10 % Schaden · +Schock-Effekt · +Betäubung 0,2 s" rect=422.1,437.2,364.2x75.0 desired=333.0x75.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=fusion_partner card=1 role=missing text="Fehlt nur noch: Teslaspule" rect=422.1,513.0,364.2x25.0 desired=217.5x25.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer_check state=fusion_partner partner_cards=2 preview_cards=2 missing_cards=1 bad_lines=0 result=PASS
+MOBILE UI STATE PROOF action state=fusion name=fusion_enter clicked=1 label_before="Waffen fusionieren" label_after="Fusion abbrechen" active=1
+MOBILE UI STATE PROOF action state=fusion name=fusion_base slot=0 clicked=1 label_before="Löschwasserstrahl · Stufe 1 | Als Basis wählen" label_after="Löschwasserstrahl · Stufe 1 | Basis gewählt"
+MOBILE UI STATE PROOF action state=fusion name=fusion_ingredient slot=1 clicked=1 label_before="Teslaspule · Stufe 1 | Als Zutat wählen" label_after="Teslaspule · Stufe 1 | Zutat gewählt" fuse_label="Fusion bestätigen"
+MOBILE UI STATE PROOF recipe_page state=fusion page=1/5 name="Gewitterstrahl" formula="REZEPT · Gewitterstrahl · BEREIT 1/1 · Löschwasserstrahl + Teslaspule" description="Löschwasser trifft mit einem kurzen elektrischen Impuls." formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_swipe side=left handled=1 inside=1 page_before="page=1" page_after=2 dx=-180
+MOBILE UI STATE PROOF recipe_page state=fusion page=2/5 name="Thermoschock-Darts" formula="REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone" description="Dartpfeile entzünden und verlangsamen Gegner." formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_goal page=2 recipe="Thermoschock-Darts" clicked=1 label_before="ZIEL" label_after="ZIEL LÖSEN" goal="dart_thermoschock"
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_next clicked=1 label_before="›" page_after=3
+MOBILE UI STATE PROOF recipe_page state=fusion page=3/5 name="Glutpfeile" formula="REZEPT · Glutpfeile · SAMMELN 0/1 · Fehlt: Feuerwehrflammer" description="Dartpfeile entzünden getroffene Gegner." formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_next clicked=1 label_before="›" page_after=4
+MOBILE UI STATE PROOF recipe_page state=fusion page=4/5 name="Frostpfeile" formula="REZEPT · Frostpfeile · SAMMELN 0/1 · Fehlt: Frostkanone" description="Dartpfeile verlangsamen getroffene Gegner." formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_next clicked=1 label_before="›" page_after=5
+MOBILE UI STATE PROOF recipe_page state=fusion page=5/5 name="Eisschrot" formula="REZEPT · Eisschrot · SAMMELN 0/1 · Fehlt: Frostkanone" description="Schrot verlangsamt getroffene Gegner." formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_prev clicked=1 label_before="‹" page_after=4
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_prev clicked=1 label_before="‹" page_after=3
+MOBILE UI STATE PROOF action state=fusion name=fusion_recipe_prev clicked=1 label_before="‹" page_after=2
+MOBILE UI STATE PROOF state=fusion result=PASS fails=0 viewport=1600x720 shop=9.3,62.4,1581.4,651.0 widthShare=0.988 heightShare=0.904 buttons=21 buttonsInside=21 touchButtons=0 cards=4 effects=4 effectsReadable=4 topCards=0 topCardsHiddenByDesign=1 onboarding=0 waiting=0 levelup=0 slapVisible=0 slapEnabled=0 texts=60 textsReadable=60 titles=4 titlesReadable=4 prices=4 pricesReadable=4 recipes=3 recipesReadable=3 recipePage=2 recipeCount=5
+MOBILE UI STATE PROOF sections state=fusion shop=9.3,62.4,1581.4,651.0 header=21.5,64.6,1557.0,51.0 preview=21.5,116.4,1557.0,121.3 cards=21.5,238.5,1557.0,276.5 inventory=21.5,517.3,1557.0,150.9 fusionInfo=25.3,517.3,1549.4,29.0 recipes=21.5,547.0,1557.0,64.8 slots=21.5,611.9,1557.0,56.3 footer=21.5,668.9,1557.0,42.1
+MOBILE UI STATE PROOF top state=fusion candidates=4 visible=0 hiddenByDesign=1 reason=shop_open none
+MOBILE UI STATE PROOF cardTexts state=fusion titles=4 titlesReadable=4 prices=4 pricesReadable=4
+MOBILE UI STATE PROOF hudTexts state=fusion total=60 readable=60 clipped=0
+MOBILE UI STATE PROOF recipe state=fusion role=recipe_formula text="REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone" fits=1 inside=1
+MOBILE UI STATE PROOF recipe state=fusion role=recipe_description text="Dartpfeile entzünden und verlangsamen Gegner." fits=1 inside=1
+MOBILE UI STATE PROOF recipe state=fusion role=recipe_page text="2/5" fits=1 inside=1
+MOBILE UI STATE PROOF markers state=fusion texts="REZEPT | Gewitterstrahl | Wird: | Fusion bestätigen | Thermoschock-Darts | ZIEL LÖSEN"
+MOBILE UI STATE PROOF button state=fusion group=hud text="OHNE TREFFER · +20 Material\nKein Spieler verliert LP in dieser Welle." rect=28.3,181.9,1540.3,55.0 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="" rect=21.5,238.5,382.4,245.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion group=hud text="Vormerkung lösen" rect=21.5,484.5,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="" rect=413.0,238.5,382.4,276.5 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion group=hud text="" rect=804.6,238.5,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion group=hud text="Vormerken" rect=804.6,484.5,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="" rect=1196.1,238.5,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=fusion group=hud text="Vormerken" rect=1196.1,484.5,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="‹" rect=31.4,568.3,23.7,23.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="›" rect=1438.7,568.3,23.7,23.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="ZIEL LÖSEN" rect=1470.0,567.8,98.7,24.6 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Löschwasserstrahl · Stufe 1 | Basis gewählt" rect=22.2,612.6,258.0,54.8 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Teslaspule · Stufe 1 | Zutat gewählt" rect=281.7,612.6,258.0,54.8 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Platz 3 · frei" rect=541.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Platz 4 · frei" rect=800.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Platz 5 · frei" rect=1060.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Platz 6 · frei" rect=1319.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Neue Angebote  ·  7 Material" rect=21.5,668.9,357.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Rezepte schließen" rect=1014.0,668.9,232.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Fusion bestätigen" rect=1253.8,668.9,224.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=fusion group=hud text="Fertig" rect=1478.1,670.5,100.4,39.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF effect state=fusion index=0 text="Zweitwaffe: Schaden 9  ·  Takt 0,42 s\nWirkung: Kegel · Verlangsamt 35 % für 1,1 s · Rückstoß 80" rect=30.6,302.3,364.2,63.0 desired=318.8,63.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion index=1 text="+4% Angriffstempo  ·  +6% Tempo" rect=422.1,302.3,364.2,22.0 desired=263.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion index=2 text="-45 Max. Leben  ·  +60% Schaden  ·  +20% Krit. Chance  ·  -10% Ausweichen" rect=813.7,302.3,364.2,44.0 desired=332.8,44.0 fits=1
+MOBILE UI STATE PROOF effect state=fusion index=3 text="-15% Lebensraub  ·  +40 Elementarschaden  ·  -4 Rüstung  ·  +50% Explosionsgröße" rect=1205.2,302.3,364.2,44.0 desired=354.8,44.0 fits=1
+MOBILE UI STATE PROOF state=contract result=PASS fails=0 viewport=1600x720 shop=9.3,145.7,1581.4,567.6 widthShare=0.988 heightShare=0.788 buttons=16 buttonsInside=16 touchButtons=0 cards=4 effects=4 effectsReadable=4 topCards=0 topCardsHiddenByDesign=1 onboarding=0 waiting=0 levelup=0 slapVisible=0 slapEnabled=0 texts=50 textsReadable=50 titles=4 titlesReadable=4 prices=4 pricesReadable=4 recipes=0 recipesReadable=0 recipePage=2 recipeCount=5
+MOBILE UI STATE PROOF sections state=contract shop=9.3,145.7,1581.4,567.6 header=21.5,148.0,1557.0,51.0 preview=21.5,199.8,1557.0,96.8 cards=21.5,333.1,1557.0,276.5 inventory=21.5,611.9,1557.0,56.3 slots=21.5,611.9,1557.0,56.3 footer=21.5,668.9,1557.0,42.1
+MOBILE UI STATE PROOF top state=contract candidates=4 visible=0 hiddenByDesign=1 reason=shop_open none
+MOBILE UI STATE PROOF cardTexts state=contract titles=4 titlesReadable=4 prices=4 pricesReadable=4
+MOBILE UI STATE PROOF hudTexts state=contract total=50 readable=50 clipped=0
+MOBILE UI STATE PROOF markers state=contract texts="GEWÄHLT | OHNE TREFFER"
+MOBILE UI STATE PROOF button state=contract group=hud text="" rect=21.5,333.1,382.4,245.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=contract group=hud text="Vormerkung lösen" rect=21.5,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="" rect=413.0,333.1,382.4,276.5 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=contract group=hud text="" rect=804.6,333.1,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=contract group=hud text="Vormerken" rect=804.6,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="" rect=1196.1,333.1,382.4,245.2 enabled=0 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=contract group=hud text="Vormerken" rect=1196.1,579.1,382.4,30.5 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Löschwasserstrahl · Stufe 1 | Primärwaffe · geschützt" rect=22.2,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Teslaspule · Stufe 1 | Zerlegen · +6 Material" rect=281.7,612.6,258.0,54.8 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Platz 3 · frei" rect=541.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Platz 4 · frei" rect=800.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Platz 5 · frei" rect=1060.3,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Platz 6 · frei" rect=1319.8,612.6,258.0,54.8 enabled=0 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Neue Angebote  ·  7 Material" rect=21.5,668.9,357.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Waffen fusionieren" rect=1240.8,668.9,237.3,42.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF button state=contract group=hud text="Fertig" rect=1478.1,670.5,100.4,39.1 enabled=1 textInside=1 textFits=1
+MOBILE UI STATE PROOF effect state=contract index=0 text="Zweitwaffe: Schaden 9  ·  Takt 0,42 s\nWirkung: Kegel · Verlangsamt 35 % für 1,1 s · Rückstoß 80" rect=30.6,396.9,364.2,63.0 desired=318.8,63.0 fits=1
+MOBILE UI STATE PROOF effect state=contract index=1 text="+4% Angriffstempo  ·  +6% Tempo" rect=422.1,396.9,364.2,22.0 desired=263.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=contract index=2 text="-45 Max. Leben  ·  +60% Schaden  ·  +20% Krit. Chance  ·  -10% Ausweichen" rect=813.7,396.9,364.2,44.0 desired=332.8,44.0 fits=1
+MOBILE UI STATE PROOF effect state=contract index=3 text="-15% Lebensraub  ·  +40 Elementarschaden  ·  -4 Rüstung  ·  +50% Explosionsgröße" rect=1205.2,396.9,364.2,44.0 desired=354.8,44.0 fits=1
+MOBILE UI STATE PROOF state=levelup result=PASS fails=0 viewport=1600x720 shop=9.3,369.7,1581.4,343.6 widthShare=0.988 heightShare=0.477 buttons=3 buttonsInside=3 touchButtons=0 cards=3 effects=3 effectsReadable=3 topCards=0 topCardsHiddenByDesign=1 onboarding=0 waiting=0 levelup=1 slapVisible=0 slapEnabled=0 texts=22 textsReadable=22 titles=3 titlesReadable=3 prices=3 pricesReadable=3 recipes=0 recipesReadable=0 recipePage=1 recipeCount=0
+MOBILE UI STATE PROOF sections state=levelup shop=9.3,369.7,1581.4,343.6 header=21.5,372.0,1557.0,51.0 preview=21.5,423.8,1557.0,96.8 cards=21.5,521.3,1557.0,188.2
+MOBILE UI STATE PROOF top state=levelup candidates=4 visible=0 hiddenByDesign=1 reason=shop_open none
+MOBILE UI STATE PROOF cardTexts state=levelup titles=3 titlesReadable=3 prices=3 pricesReadable=3
+MOBILE UI STATE PROOF hudTexts state=levelup total=22 readable=22 clipped=0
+MOBILE UI STATE PROOF markers state=levelup texts="Stufenaufstieg"
+MOBILE UI STATE PROOF button state=levelup group=hud text="" rect=21.5,521.3,382.4,188.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=levelup group=hud text="" rect=413.0,521.3,382.4,188.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF button state=levelup group=hud text="" rect=804.6,521.3,382.4,188.2 enabled=1 textInside=0 textFits=0
+MOBILE UI STATE PROOF effect state=levelup index=0 text="+1 Stufe für die Heldenfähigkeit" rect=30.6,585.1,364.2,22.0 desired=236.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=levelup index=1 text="+1 LP pro Sekunde" rect=422.1,585.1,364.2,22.0 desired=141.5,22.0 fits=1
+MOBILE UI STATE PROOF effect state=levelup index=2 text="−12 % Abklingzeit der Heldenfähigkeit" rect=813.7,585.1,364.2,22.0 desired=286.5,22.0 fits=1
+MOBILE UI STATE PROOF fusion_offer state=levelup card=0 role=tag text="STÄRKT DEINE FÄHIGKEIT" rect=30.6,638.2,364.2x31.0 desired=283.0x31.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=levelup card=1 role=tag text="SICHERT DEINEN BUILD" rect=422.1,638.2,364.2x31.0 desired=255.0x31.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF fusion_offer state=levelup card=2 role=tag text="STÄRKT DEINE FÄHIGKEIT" rect=813.7,638.2,364.2x31.0 desired=283.0x31.0 visible=1 fits=1 insideCard=1
+MOBILE UI STATE PROOF DONE result=PASS fails=0 states=6

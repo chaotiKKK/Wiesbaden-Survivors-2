@@ -282,6 +282,10 @@ struct WS2CORE_API FWS2ShopWeaponSlot
 	UPROPERTY()
 	TArray<FString> DonorIds;
 
+	/** Original tier of each donor, parallel to DonorIds (0 for legacy views). */
+	UPROPERTY()
+	TArray<int32> DonorTiers;
+
 	/** Named recipe currently active on this slot, empty for an experiment. */
 	UPROPERTY()
 	FString RecipeName;
@@ -340,6 +344,53 @@ struct WS2CORE_API FWS2FusionRecipeView
 	/** Base owned and exactly one partner missing: the reward is one pick away. */
 	UPROPERTY()
 	bool bNearlyReady = false;
+
+	/** Shop preview of the recipe gains ("+10 % Schaden · +Feuer-Effekt"), from the fusion rules. */
+	UPROPERTY()
+	FString PreviewGains;
+};
+
+/** One line of a shop card's "aktuell → nach dem Kauf" comparison. */
+USTRUCT()
+struct WS2CORE_API FWS2OfferCompareRow
+{
+	GENERATED_BODY()
+
+	/** Stat or weapon value name ("Schaden", "Tempo", "Takt"). */
+	UPROPERTY()
+	FString Label;
+
+	/** "%" or "s" for values shown with a unit; empty for plain numbers. */
+	UPROPERTY()
+	FString Unit;
+
+	UPROPERTY()
+	float Before = 0.f;
+
+	UPROPERTY()
+	float After = 0.f;
+
+	/** False for a brand new weapon without a current value ("– → X"). */
+	UPROPERTY()
+	bool bHasBefore = true;
+
+	/** The purchase changes nothing (zero gain or stat already at its ceiling). */
+	UPROPERTY()
+	bool bUnchanged = false;
+
+	/** Lower is better (weapon cooldown), so a decrease is an improvement. */
+	UPROPERTY()
+	bool bLowerIsBetter = false;
+
+	bool operator==(const FWS2OfferCompareRow& Other) const
+	{
+		return Label.Equals(Other.Label, ESearchCase::CaseSensitive)
+			&& Unit.Equals(Other.Unit, ESearchCase::CaseSensitive)
+			&& FMath::IsNearlyEqual(Before, Other.Before, 0.001f)
+			&& FMath::IsNearlyEqual(After, Other.After, 0.001f)
+			&& bHasBefore == Other.bHasBefore && bUnchanged == Other.bUnchanged
+			&& bLowerIsBetter == Other.bLowerIsBetter;
+	}
 };
 
 /** Authoritative shop card in the order offered to its buyer. */
@@ -388,6 +439,10 @@ struct WS2CORE_API FWS2ShopOffer
 	UPROPERTY()
 	bool bReserved = false;
 
+	/** "Aktuell → nach dem Kauf" rows, computed with the same stat caps as ApplyStat. */
+	UPROPERTY()
+	TArray<FWS2OfferCompareRow> Compare;
+
 	// Set only on the current buyer's HUD copy.
 	bool bAlreadyEquipped = false;
 
@@ -401,6 +456,7 @@ struct WS2CORE_API FWS2ShopOffer
 			&& Tier == Other.Tier && CurrentWeaponTier == Other.CurrentWeaponTier
 			&& Cost == Other.Cost && Revision == Other.Revision && bAvailable == Other.bAvailable
 			&& bSynergyWeapon == Other.bSynergyWeapon && bReserved == Other.bReserved
+			&& Compare == Other.Compare
 			&& bAlreadyEquipped == Other.bAlreadyEquipped;
 	}
 };
@@ -790,6 +846,8 @@ struct FWS2RunState
 	/** Arena atmosphere identity for the wave card and the run-start card. */
 	FString ArenaMoodLabel;
 	FString ArenaMoodTagline;
+	/** Ready-to-show rule line, e.g. "SONDERREGEL · Brunnenpause — +8 Startmaterialien". */
+	FString ArenaRuleLine;
 	FLinearColor ArenaMoodColor = FLinearColor::White;
 	float ArenaIntroTime = 0.f;
 	float ArenaIntroDuration = 0.f;
@@ -833,6 +891,10 @@ struct FWS2RunState
 	TArray<FWS2ShopOffer> ShopOffers;
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 	TArray<FWS2FusionRecipeView> FusionRecipes;
+
+	/** Recipe ids this machine's profile has already built (fusion collection). */
+	UPROPERTY()
+	TArray<FString> DiscoveredFusions;
 	FString ShopHint = TEXT("");
 
 	// Stage one feel: flow, preview, contracts, bounty, death coach, build bar.

@@ -2,6 +2,7 @@
 
 #include "WS2SaveGame.h"
 #include "WS2RunModes.h"
+#include "WS2WeaponFusion.h"
 
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -103,6 +104,8 @@ FWS2ProfileSnapshot FWS2ProfileSnapshot::FromSaveGame(const UWS2SaveGame& Save)
 	Snapshot.FirstStepsMask = Save.FirstStepsMask;
 	Snapshot.bFirstStepsDone = Save.bFirstStepsDone;
 	Snapshot.FirstStepsVersion = Save.FirstStepsVersion;
+	Snapshot.DiscoveredFusions = Save.DiscoveredFusions;
+	Snapshot.bHasDiscoveredFusions = true;
 	return Snapshot;
 }
 
@@ -127,6 +130,10 @@ void FWS2ProfileSnapshot::ApplyTo(UWS2SaveGame& Save) const
 	Save.FirstStepsMask = FirstStepsMask;
 	Save.bFirstStepsDone = bFirstStepsDone;
 	Save.FirstStepsVersion = FirstStepsVersion;
+	if (bHasDiscoveredFusions)
+	{
+		Save.DiscoveredFusions = DiscoveredFusions;
+	}
 }
 
 const TCHAR* WS2ProfileBackup::FormatTag()
@@ -155,6 +162,7 @@ FString WS2ProfileBackup::Serialize(const FWS2ProfileSnapshot& Snapshot)
 	Text += FString::Printf(TEXT("firstStepsMask=%d\n"), Snapshot.FirstStepsMask);
 	Text += FString::Printf(TEXT("firstStepsDone=%d\n"), Snapshot.bFirstStepsDone ? 1 : 0);
 	Text += FString::Printf(TEXT("firstStepsVersion=%d\n"), Snapshot.FirstStepsVersion);
+	Text += FString::Printf(TEXT("discoveredFusions=%s\n"), *EscapeValue(FString::Join(Snapshot.DiscoveredFusions, TEXT(","))));
 	return Text;
 }
 
@@ -196,6 +204,18 @@ bool WS2ProfileBackup::Parse(const FString& Text, FWS2ProfileSnapshot& OutSnapsh
 	ReadInt(Values, TEXT("firstStepsMask"), Snapshot.FirstStepsMask);
 	if (const FString* Value = Values.Find(TEXT("firstStepsDone"))) Snapshot.bFirstStepsDone = FCString::Atoi(**Value) != 0;
 	ReadInt(Values, TEXT("firstStepsVersion"), Snapshot.FirstStepsVersion);
+	if (const FString* Fusions = Values.Find(TEXT("discoveredFusions")))
+	{
+		// Old exports have no such line: the flag stays false and ApplyTo keeps the stored collection.
+		Snapshot.bHasDiscoveredFusions = true;
+		UnescapeValue(*Fusions).ParseIntoArray(Snapshot.DiscoveredFusions, TEXT(","), true);
+		for (FString& Id : Snapshot.DiscoveredFusions)
+		{
+			Id.TrimStartAndEndInline();
+		}
+		Snapshot.DiscoveredFusions.RemoveAll([](const FString& Id) { return Id.IsEmpty(); });
+		WS2WeaponFusion::NormalizeDiscoveredRecipes(Snapshot.DiscoveredFusions);
+	}
 	// Guard against a damaged export silently lowering a stored best.
 	Snapshot.BestWave = FMath::Max(0, Snapshot.BestWave);
 	Snapshot.BestKills = FMath::Max(0, Snapshot.BestKills);

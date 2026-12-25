@@ -66,6 +66,15 @@ namespace
 	{
 		return 1.f - FMath::Exp(-Rate * DeltaSeconds);
 	}
+
+	// Fixed filmic camera look: ACES film curve with a soft bloom that only
+	// picks up bright emissive effects. HUD, touch controls and text are Slate
+	// widgets and stay outside this post process.
+	constexpr float LookBloomIntensity = 0.60f;
+	constexpr float LookBloomThreshold = 0.10f;
+	constexpr float LookFilmSlope = 0.92f;
+	constexpr float LookFilmToe = 0.50f;
+	constexpr float LookFilmShoulder = 0.30f;
 }
 
 AWS2ArenaCamera::AWS2ArenaCamera()
@@ -96,6 +105,21 @@ AWS2ArenaCamera::AWS2ArenaCamera()
 	Camera->PostProcessSettings.AutoExposureMinBrightness = 1.2f;
 	Camera->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
 	Camera->PostProcessSettings.AutoExposureMaxBrightness = 1.2f;
+	// Filmic look: the engine's ACES tone curve (ToneCurveAmount 1.0 by default)
+	// stays active. The film curve is retuned slightly (slope 0.88 -> 0.92,
+	// toe 0.55 -> 0.50, shoulder 0.26 -> 0.30) and the bloom only picks up bright
+	// effects instead of blooming every pixel equally (threshold -1 -> 0.10,
+	// intensity 0.675 -> 0.60).
+	Camera->PostProcessSettings.bOverride_FilmSlope = true;
+	Camera->PostProcessSettings.FilmSlope = LookFilmSlope;
+	Camera->PostProcessSettings.bOverride_FilmToe = true;
+	Camera->PostProcessSettings.FilmToe = LookFilmToe;
+	Camera->PostProcessSettings.bOverride_FilmShoulder = true;
+	Camera->PostProcessSettings.FilmShoulder = LookFilmShoulder;
+	Camera->PostProcessSettings.bOverride_BloomIntensity = true;
+	Camera->PostProcessSettings.BloomIntensity = LookBloomIntensity;
+	Camera->PostProcessSettings.bOverride_BloomThreshold = true;
+	Camera->PostProcessSettings.BloomThreshold = LookBloomThreshold;
 }
 
 void AWS2ArenaCamera::BeginPlay()
@@ -108,6 +132,9 @@ void AWS2ArenaCamera::BeginPlay()
 	{
 		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA PITCH PREVIEW pitch=%.2f"), Rotation.Pitch));
 	}
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("CAMERA LOOK tonemap=aces bloom=%.2f threshold=%.2f film=%.2f/%.2f/%.2f"),
+		LookBloomIntensity, LookBloomThreshold, LookFilmSlope, LookFilmToe, LookFilmShoulder));
 }
 
 FVector2D AWS2ArenaCamera::ScreenToWorldMovement(const FVector2D& ScreenInput)

@@ -4,23 +4,11 @@
 
 /**
  * Per-arena atmosphere identity. One table drives the HUD wave-card label,
- * the run-start card, the ambient world motes and the arena intro sound.
+ * the run-start card, the ambient haze and the arena intro sound.
  */
 namespace WS2ArenaAtmosphere
 {
-	enum class EMotif : uint8
-	{
-		Pollen = 0,
-		WindowGlow,
-		SteamEmbers,
-		LabSparks,
-		RiverMist,
-		EveningGold,
-		SummitPetals,
-		Count
-	};
-
-	inline constexpr int32 MoodCount = 7;
+	inline constexpr int32 MoodCount = 8;
 	inline constexpr float ReduceFlashIntroAlpha = 0.90f;
 
 	struct FMood
@@ -29,26 +17,21 @@ namespace WS2ArenaAtmosphere
 		const TCHAR* Label = TEXT("");
 		const TCHAR* Tagline = TEXT("");
 		const TCHAR* CueName = TEXT("");
-		EMotif Motif = EMotif::Pollen;
 		int32 Slot = 0;
 		FLinearColor Accent = FLinearColor::White;
-		FLinearColor MotifColor = FLinearColor::White;
 		FLinearColor HazeColor = FLinearColor::White;
 		FLinearColor ShadowColor = FLinearColor::Black;
 		float HazeDensity = 0.5f;
-		int32 MoteCount = 32;
-		float MoteSize = 0.14f;
-		float DriftReach = 90.f;
-		float BaseHeight = 46.f;
-		float HeightSpread = 34.f;
 		float IntroDuration = 4.6f;
+		/** False for the plain arena: it has no intro sound cue of its own. */
+		bool bCue = true;
 	};
 
 	WS2CORE_API bool Validate(FString* OutError = nullptr);
 	WS2CORE_API const FMood* Find(const FString& ArenaId);
 	WS2CORE_API const FMood& FindOrFallback(const FString& ArenaId);
 	WS2CORE_API int32 IndexFor(const FString& ArenaId);
-	WS2CORE_API const TCHAR* MotifKey(EMotif Motif);
+	WS2CORE_API bool HasCue(int32 Slot);
 	WS2CORE_API FString BuildMoodLine(const FMood& Mood);
 	WS2CORE_API FString BuildMoodLine(const FString& ArenaId);
 	WS2CORE_API FString BuildIntroTitle(const FString& ArenaName, const FString& MoodLabel);

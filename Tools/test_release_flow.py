@@ -1038,6 +1038,7 @@ class ReleaseAllTests(unittest.TestCase):
         text = ("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
                 "StoreVersion=26\n")
         self.assertEqual(release_all.store_version_from_text(text), 26)
+        self.assertEqual(release_all.store_version_from_text("\ufeff" + text), 26)
         self.assertIsNone(release_all.store_version_from_text("[X]\nStoreVersion=abc\n"))
 
     def test_version_pattern_rejects_build_metadata(self):

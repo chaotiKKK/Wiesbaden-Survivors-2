@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Android ARM64 acceptance check for the published 1.1.67 APK.
+"""Android ARM64 acceptance check for the published 1.1.69 APK.
 
 This check is the physical-device acceptance gate. It does not install or build
 anything, but it clears logcat, launches the installed app and observes it.
@@ -41,8 +41,8 @@ ABI = "arm64-v8a"
 PACKAGE = "de.wiesbadensurvivors.ws2"
 SPLASH_ACTIVITY = "com.epicgames.unreal.SplashActivity"
 GAME_ACTIVITY = "com.epicgames.unreal.GameActivity"
-DEFAULT_VERSION = "1.1.67"
-DEFAULT_VERSION_CODE = "84"
+DEFAULT_VERSION = "1.1.69"
+DEFAULT_VERSION_CODE = "86"
 DEFAULT_APK = Path("Dist") / f"WiesbadenSurvivors2-{DEFAULT_VERSION}-Android-arm64.apk"
 PERF_JSON_PATH = (
     "files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2/Perf.json"

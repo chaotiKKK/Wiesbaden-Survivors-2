@@ -6,6 +6,7 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/UnrealType.h"
 #include "WS2Arena.h"
+#include "WS2ArenaRules.h"
 #include "WS2ArenaProgression.h"
 #include "WS2Crowd.h"
 #include "WS2Data.h"
@@ -39,6 +40,7 @@ struct FWS2RunProgressTestAccess
 		Mode.AddInstanceComponent(Mode.Director);
 		Mode.State.Materials = Mode.StartingMaterials;
 	}
+	static int32 StartingMaterials(const AWS2GameMode& Mode) { return Mode.StartingMaterials; }
 	static void SetArenaId(AWS2GameMode& Mode, const FString& Id, const FString& Name)
 	{
 		Mode.ArenaId = Id;
@@ -691,6 +693,12 @@ bool FW2RunProgressRestartTest::RunTest(const FString&)
 	TestTrue(TEXT("restart clears the finished outcome"), Restarted.Outcome == EWS2RunOutcome::InProgress);
 	TestEqual(TEXT("restart clears the cleared wave count"), Restarted.WavesCleared, 0);
 	TestEqual(TEXT("restart reinitializes the wave target"), Restarted.WaveTarget, 20);
+	TestEqual(TEXT("restart keeps the arena rule line"), Restarted.ArenaRuleLine,
+		WS2ArenaRules::BuildRuleLine(TEXT("warmerdamm")));
+	TestTrue(TEXT("restart keeps the arena rule name"), Restarted.ArenaRuleLine.Contains(TEXT("Abendgold")));
+	TestEqual(TEXT("restart keeps the arena start-material bonus"), Restarted.Materials,
+		FWS2RunProgressTestAccess::StartingMaterials(*Fixture.Mode) + 12);
+	TestEqual(TEXT("restart keeps the arena free rerolls"), Restarted.FreeRerolls, 0);
 	TestEqual(TEXT("restart starts at wave one"), Restarted.Wave, 1);
 	TestEqual(TEXT("restart keeps the director aligned at wave one"), Director->GetWave(), 1);
 	TestEqual(TEXT("restart clears the best wave before"), Restarted.RunBestWaveBefore, 0);

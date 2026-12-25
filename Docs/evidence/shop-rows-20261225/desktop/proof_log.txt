@@ -1,0 +1,28 @@
+LogInit: Command Line: L_Arena?autostart=1?arena=kurpark?hero=leonidas -game -RenderOffscreen -dx12 -sm6 -WARP -AllowSoftwareRendering -NoVSync -ForceRes -ResX=1280 -ResY=720 -nosplash -nosound -nop4 -unattended -nopause -ws2nofocuspause -ws2noupdate -ws2autoquality=0 -ws2hero=leonidas -ws2arena=kurpark -ws2invuln=1 -ws2noboss=1 -ws2shot=-1 -ws2quit=120 -ws2full=1 -ws2proof=shoprows -ws2proofdir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/shots -ExecCmds=DisableAllScreenMessages -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/user -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/engine.log
+[2026.12.25-05.04.41:630][  0]LogViewport: Display: Viewport MouseLockMode Changed, DoNotLock -> LockOnCapture
+[2026.12.25-05.04.41:675][  0]LogViewport: Display: Viewport MouseLockMode Changed, LockOnCapture -> LockInFullscreen
+[2026.12.25-05.04.45:851][  1]LogViewport: Display: Viewport MouseLockMode Changed, LockInFullscreen -> LockOnCapture
+[2026.12.25-05.04.45:931][  2]LogWS2: Display: SHOP ROWS PROOF SETUP buyer=WS2PlayerPawn_0 tall=0 offers=4 targetRows=4 costs=130,20,122,128 materials=999
+[2026.12.25-05.04.45:932][  2]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF BEGIN layout=desktop viewport=1280x720
+[2026.12.25-05.04.45:951][  3]LogViewport: Display: Viewport MouseLockMode Changed, LockOnCapture -> DoNotLock
+[2026.12.25-05.04.47:267][  6]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF normal layout=desktop viewport=1280x720 rows=4,2,3,3 limit=0.0 minrow=517.4 desired=486.8,399.2,427.3,517.4 scale=0.666 root=0.666 rel=1.000 panel=247.1,24.6,785.9,672.8 region=279.0,188.9,721.9,345.2 row=279.0,188.9,721.9,344.6 cards=279.0,188.9,174.5,344.6;461.5,188.9,174.5,344.6;644.0,188.9,174.5,344.6;826.5,188.9,174.5,344.6
+[2026.12.25-05.04.48:721][  6]LogCore: Display: Tracing Screenshot "shoprows_desktop_normal" taken with size: 1280 x 720
+[2026.12.25-05.04.48:806][  7]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF shot layout=desktop name=normal path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/shots/shoprows_desktop_normal.png
+[2026.12.25-05.04.48:806][  7]LogWS2: Display: SHOP ROWS PROOF SETUP buyer=WS2PlayerPawn_0 tall=1 offers=4 targetRows=8 costs=130,20,122,128 materials=999
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF tall layout=desktop rows=8,2,3,3 limit=517.4 minrow=517.4 desired=637.9,399.2,427.3,517.4 scale=0.666 root=0.666 rel=1.000 panel=247.1,25.2,785.9,672.1 region=279.0,189.5,721.9,344.6 row=279.0,189.5,714.0,424.9 cards=279.0,189.5,172.5,424.9;459.5,189.5,172.5,344.6;640.0,189.5,172.5,344.6;820.5,189.5,172.5,344.6
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=0 text="Schaden: 0 % → 25 % (+25 %)" rect=293.7,359.1,143.2,28.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=1 text="Krit. Chance: 5 % → 15 % (+10 %)" rect=293.7,387.8,143.2,28.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=2 text="Tempo: 8 % → 16 % (+8 %)" rect=293.7,416.4,143.2,14.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=3 text="Max. Leben: 110 → 130 (+20)" rect=293.7,431.1,143.2,14.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=4 text="Angriffstempo: 10 % → 16 % (+6 %)" rect=293.7,445.8,143.2,28.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=5 text="Rüstung: 4 → 6 (+2)" rect=293.7,474.4,143.2,14.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=6 text="Reichweite: 15 % → 20 % (+5 %)" rect=293.7,489.1,143.2,28.0
+[2026.12.25-05.04.50:482][ 13]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF row layout=desktop index=7 text="Lebensraub: 0 % → 2 % (+2 %)" rect=293.7,517.8,143.2,28.0
+[2026.12.25-05.04.51:532][ 13]LogCore: Display: Tracing Screenshot "shoprows_desktop_top" taken with size: 1280 x 720
+[2026.12.25-05.04.51:613][ 14]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF shot layout=desktop name=top path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/shots/shoprows_desktop_top.png
+[2026.12.25-05.04.52:207][ 19]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF scrolled layout=desktop offset=121.6 max=121.6 region=279.0,189.5,721.9,344.6 row7=293.7,436.8,143.2,28.0 moved=81.0 inside=1
+[2026.12.25-05.04.52:207][ 19]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF scrollbar layout=desktop found=1 rect=994.3,190.9,5.3,341.9 hovered=1
+[2026.12.25-05.04.53:534][ 20]LogCore: Display: Tracing Screenshot "shoprows_desktop_scrolled" taken with size: 1280 x 720
+[2026.12.25-05.04.53:610][ 21]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF shot layout=desktop name=scrolled path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_rows_proof/final/desktop/shots/shoprows_desktop_scrolled.png
+[2026.12.25-05.04.53:610][ 21]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF DONE layout=desktop result=PASS fails=0 shots=3
+[2026.12.25-05.04.54:187][ 26]LogWS2ReleaseUiProof: Display: SHOP ROWS PROOF QUIT layout=desktop fails=0

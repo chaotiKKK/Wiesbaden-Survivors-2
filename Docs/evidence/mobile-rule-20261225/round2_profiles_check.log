@@ -1,0 +1,21 @@
+right_100_130_intro: OK card=(1409, 199, 1588, 365) size=180x167 bands=7 min_margin=16 pad=8.7
+right_100_130_wave: OK card=(1374, 132, 1587, 327) size=214x196 bands=7 min_margin=18 pad=10.4
+right_135_130_intro: OK card=(1146, 140, 1349, 365) size=204x226 bands=7 min_margin=8 pad=9.9
+right_135_130_wave: OK card=(1115, 14, 1348, 265) size=234x252 bands=7 min_margin=15 pad=11.3
+left_100_130_intro: OK card=(1122, 213, 1335, 408) size=214x196 bands=7 min_margin=18 pad=10.4
+left_100_130_wave: OK card=(1122, 132, 1335, 327) size=214x196 bands=7 min_margin=18 pad=10.4
+left_135_130_intro: OK card=(1102, 155, 1335, 406) size=234x252 bands=7 min_margin=16 pad=11.3
+left_135_130_wave: OK card=(1102, 14, 1335, 265) size=234x252 bands=7 min_margin=16 pad=11.3
+oneR_100_130_intro: OK card=(1409, 199, 1588, 365) size=180x167 bands=7 min_margin=16 pad=8.7
+oneR_100_130_wave: OK card=(1374, 132, 1587, 327) size=214x196 bands=7 min_margin=18 pad=10.4
+oneR_135_130_intro: OK card=(1146, 140, 1349, 365) size=204x226 bands=7 min_margin=8 pad=9.9
+oneR_135_130_wave: OK card=(1115, 14, 1348, 265) size=234x252 bands=7 min_margin=15 pad=11.3
+oneL_100_130_intro: OK card=(1374, 213, 1587, 408) size=214x196 bands=7 min_margin=18 pad=10.4
+oneL_100_130_wave: OK card=(1374, 132, 1587, 327) size=214x196 bands=7 min_margin=18 pad=10.4
+oneL_135_130_intro: OK card=(1115, 155, 1348, 406) size=234x252 bands=7 min_margin=15 pad=11.3
+oneL_135_130_wave: OK card=(1115, 14, 1348, 265) size=234x252 bands=7 min_margin=15 pad=11.3
+right_100_100_intro: OK card=(1374, 213, 1587, 408) size=214x196 bands=7 min_margin=18 pad=10.4
+right_100_100_wave: OK card=(1374, 132, 1587, 327) size=214x196 bands=7 min_margin=18 pad=10.4
+right_135_100_intro: OK card=(1115, 155, 1348, 406) size=234x252 bands=7 min_margin=15 pad=11.3
+right_135_100_wave: OK card=(1115, 14, 1348, 265) size=234x252 bands=7 min_margin=15 pad=11.3
+PROFILE_CHECK_OK

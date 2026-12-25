@@ -8643,7 +8643,10 @@ void AWS2Crowd::OnRep_NetSnapshot()
 
 void AWS2Crowd::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location)
 {
-	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.42f);
+	const WS2Audio::ESfx Cue = static_cast<WS2Audio::ESfx>(Sfx);
+	// Non-boss danger cues play louder only while the enemy danger option is on.
+	const float Volume = WS2Audio::CrowdSfxVolume(Cue, WS2InterfaceStyle::EnemyDangerMarkersEnabled());
+	WS2Audio::Play(GetWorld(), Cue, Location, Volume);
 }
 
 void AWS2Crowd::MulticastDamageNumber_Implementation(FVector WorldLocation, float Amount, bool bCrit, float Radius)

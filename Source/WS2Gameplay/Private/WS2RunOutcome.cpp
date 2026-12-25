@@ -7,6 +7,7 @@
 #include "Misc/Paths.h"
 #include "WS2Arena.h"
 #include "WS2ArenaProgression.h"
+#include "WS2ArenaRules.h"
 #include "WS2RunReport.h"
 #include "WS2Audio.h"
 #include "WS2CoopSignals.h"
@@ -370,7 +371,7 @@ void AWS2GameMode::RestartFinishedRun()
 	State.ArenaName = ArenaName;
 	State.ArenaMods = ArenaMods;
 	State.ShopRevision = ContinuingShopRevision;
-	State.Materials = StartingMaterials;
+	WS2ArenaRules::ApplyToRunState(State, ArenaId, StartingMaterials, true, true);
 	ShopPicks.Reset();
 	ShopEvents.Reset();
 	OfferedWeaponIds.Reset();

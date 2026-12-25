@@ -17,8 +17,13 @@
 #include "WS2InterfaceStyle.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "WS2Hud.h"
+#include "WS2Progression.h"
 #include "WS2RunState.h"
+#include "WS2SaveGame.h"
 #include "WS2UpgradeFeel.h"
+#include "WS2WeaponFusion.h"
 
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
@@ -594,6 +599,219 @@ bool FWS2UpgradeFeelGameplayTest::RunTest(const FString&)
 		HasNetProperty(AWS2GameState::StaticClass(), TEXT("UpgradeBannerTime")));
 	TestTrue(TEXT("game state replicates the upgrade banner duration"),
 		HasNetProperty(AWS2GameState::StaticClass(), TEXT("UpgradeBannerDuration")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ShopClarityGameplayTest,
+	"WS2.Feel.UpgradeFeel.ShopClarityGameplay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ShopClarityGameplayTest::RunTest(const FString&)
+{
+	if (!TestTrue(TEXT("game data loads"), WS2::FDatabase::Get().EnsureLoaded()))
+	{
+		return false;
+	}
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("test world"), World))
+	{
+		return false;
+	}
+	FUpgradeTestWorldCleanup WorldCleanup{ World };
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	World->SetGameInstance(GameInstance);
+	World->GetWorldSettings()->DefaultGameMode = AWS2GameMode::StaticClass();
+	World->SetGameMode(FURL());
+	AWS2GameMode* Mode = World->GetAuthGameMode<AWS2GameMode>();
+	AWS2GameState* Net = World->SpawnActor<AWS2GameState>();
+	AWS2PlayerController* PC = World->SpawnActor<AWS2PlayerController>();
+	AWS2PlayerPawn* Pawn = World->SpawnActor<AWS2PlayerPawn>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
+	AWS2Crowd* Crowd = World->SpawnActor<AWS2Crowd>();
+	const WS2::FArenaDef* ArenaDef = WS2::FDatabase::Get().FindArena(TEXT("innenstadt"));
+	if (!TestTrue(TEXT("game mode, state, controller, pawn, arena and crowd exist"),
+		Mode && Net && PC && Pawn && Arena && Crowd && ArenaDef))
+	{
+		return false;
+	}
+	World->SetGameState(Net);
+	Arena->Configure(*ArenaDef);
+	Crowd->Init(Arena, Pawn, Mode);
+	for (UWS2WeaponComponent* Slot : Pawn->Weapons)
+	{
+		if (Slot) Slot->SetAutoFireEnabled(false);
+	}
+	PC->Possess(Pawn);
+	Pawn->HeroId = TEXT("sylvia");
+	Pawn->ApplyHeroStats(TEXT("sylvia"));
+	Pawn->BuildVisual();
+	Mode->NetState = Net;
+	Mode->Crowd = Crowd;
+	Mode->Arena = Arena;
+	Mode->PlayerPawn = Pawn;
+	Mode->PlayerPawns = { Pawn };
+	Mode->ControllerPawns.Add(PC, Pawn);
+	Mode->bWorldReady = true;
+	Mode->Director = NewObject<UWS2WaveDirector>(Mode);
+	Mode->AddInstanceComponent(Mode->Director);
+	Mode->State.Materials = Mode->StartingMaterials;
+	Mode->bWeaponFusionEnabled = true;
+	// Isolated test profile: bSkipProfileStorage keeps the real WS2Profile slot untouched.
+	Mode->Profile = NewObject<UWS2SaveGame>(Mode);
+	Mode->bSkipProfileStorage = true;
+	Mode->StartRun();
+	Mode->OpenShop(false);
+	if (!TestTrue(TEXT("real shop is open"), Mode->IsShopOpen()) || !TestNotNull(TEXT("test profile exists"), Mode->Profile))
+	{
+		return false;
+	}
+
+	// Fusion collection: a real recipe fusion is stored in the profile and reaches the HUD state.
+	UWS2WeaponComponent* Base = nullptr;
+	for (UWS2WeaponComponent* Slot : Pawn->Weapons)
+	{
+		if (Slot && Slot->GetWeaponId() == TEXT("dart"))
+		{
+			Base = Slot;
+			break;
+		}
+	}
+	if (!Base) Base = Pawn->AddOrUpgradeWeapon(TEXT("dart"), 0);
+	UWS2WeaponComponent* Donor = Pawn->AddOrUpgradeWeapon(TEXT("flamer"), 0);
+	if (!TestTrue(TEXT("base and donor weapons exist"), Base != nullptr && Donor != nullptr))
+	{
+		return false;
+	}
+	const int32 BaseSlot = Pawn->GetWeaponSlot(Base);
+	const int32 DonorSlot = Pawn->GetWeaponSlot(Donor);
+	const int32 FusionRevision = Mode->PersonalShops.FindChecked(Pawn).Revision;
+	const WS2::FWeaponTier BaseTierBefore = Base && Base->GetDef() ? Base->GetDef()->GetTier(Base->GetTier()) : WS2::FWeaponTier();
+	// The real HUD reads the replicated game state and shows the preview before the fusion is confirmed.
+	Mode->UpdateNetState();
+	TSharedPtr<FWS2RunState> ShopModel = MakeShared<FWS2RunState>();
+	Mode->NetState->BuildHudState(Mode->ResolvePlayerSlot(Pawn), *ShopModel);
+	TSharedRef<SWS2Hud> ShopHud = SNew(SWS2Hud).State(ShopModel).MobileLayout(false);
+	ShopHud->SetPendingFusionForTest(BaseSlot, DonorSlot);
+	const FString PreviewBeforeFusion = ShopHud->GetFusionPreviewTextForTest();
+	TestTrue(TEXT("real fusion succeeds"), BaseSlot != INDEX_NONE && DonorSlot != INDEX_NONE
+		&& Mode->FuseShopWeapons(BaseSlot, DonorSlot, Pawn, FusionRevision));
+	// Exact check against the real weapon object: the gains shown before the fusion are
+	// computed from the fused weapon's base tier and its effective tier after the merge.
+	const WS2::FWeaponTier EffectiveTier = Base ? Base->GetEffectiveTier() : WS2::FWeaponTier();
+	const FString AppliedGains = WS2WeaponFusion::DescribeGains(BaseTierBefore, EffectiveTier);
+	TestTrue(TEXT("pre-fusion HUD preview matches the gains the real fusion applied"),
+		PreviewBeforeFusion.Contains(TEXT("Wird: Glutpfeile")) && !AppliedGains.IsEmpty()
+		&& PreviewBeforeFusion.EndsWith(FString(TEXT("Danach: ")) + AppliedGains));
+	TestTrue(TEXT("fused weapon object carries the applied donor"),
+		Base && Base->GetFusionDonors().Num() == 1 && Base->GetFusionDonors().ContainsByPredicate(
+			[](const FWS2FusionIngredient& Donor) { return Donor.Id == TEXT("flamer"); }));
+	TestTrue(TEXT("applied effective tier matches the preview numbers"),
+		BaseTierBefore.Damage > 0.f
+		&& FMath::IsNearlyEqual(EffectiveTier.Damage / BaseTierBefore.Damage, 1.10f, 0.01f)
+		&& EffectiveTier.Element == TEXT("fire")
+		&& EffectiveTier.Burn > BaseTierBefore.Burn + 0.5f
+		&& PreviewBeforeFusion.Contains(TEXT("+10 % Schaden"))
+		&& PreviewBeforeFusion.Contains(TEXT("+Feuer-Effekt"))
+		&& PreviewBeforeFusion.Contains(TEXT("+Brand")));
+	TestEqual(TEXT("HUD weapon slot reports the same gains as the weapon object"),
+		Pawn->DescribeShopWeaponSlot(BaseSlot).FusionGains, AppliedGains);
+	auto& FusedPersonal = Mode->PersonalShops.FindChecked(Pawn);
+	bool bFusedRowsFresh = FusedPersonal.Offers.Num() > 0;
+	for (const FWS2ShopOffer& Offer : FusedPersonal.Offers)
+	{
+		bFusedRowsFresh &= Offer.Revision == FusedPersonal.Revision && Offer.Compare.Num() > 0;
+	}
+	TestTrue(TEXT("fusion refresh links every card and rebuilds compare rows"), bFusedRowsFresh);
+	TestTrue(TEXT("fusion records the recipe in the profile"), Mode->Profile->DiscoveredFusions.Contains(TEXT("dart_glut")));
+	TestTrue(TEXT("fusion collection reaches the host HUD state"), Mode->GetState().DiscoveredFusions.Contains(TEXT("dart_glut")));
+	TestEqual(TEXT("fusion collection holds only real recipes"),
+		WS2WeaponFusion::CountDiscoveredRecipes(Mode->Profile->DiscoveredFusions), Mode->Profile->DiscoveredFusions.Num());
+
+	// Compare rows: every seeded offer has rows; buying refreshes the remaining cards.
+	auto& Personal = Mode->PersonalShops.FindChecked(Pawn);
+	bool bAllComparable = Personal.Offers.Num() > 0;
+	for (const FWS2ShopOffer& Offer : Personal.Offers) bAllComparable &= Offer.Compare.Num() > 0;
+	TestTrue(TEXT("every shop offer ships comparison rows"), bAllComparable);
+	TestTrue(TEXT("test seed raises damage inside its ceiling"), Pawn->ApplyStat(TEXT("dmgP"), 10.f));
+	FWS2ShopOffer CurseOffer;
+	CurseOffer.Kind = TEXT("item");
+	CurseOffer.Id = TEXT("c_zorn"); // dmgP +60, crit +20, maxHp -45, dodge -10
+	CurseOffer.Label = TEXT("Fluch des Zorns");
+	CurseOffer.Cost = 0;
+	CurseOffer.bAvailable = true;
+	CurseOffer.Revision = Personal.Revision;
+	FWS2ShopOffer DamageOffer;
+	DamageOffer.Kind = TEXT("stat");
+	DamageOffer.Id = TEXT("dmgP");
+	DamageOffer.Label = TEXT("Schaden");
+	DamageOffer.Amount = 10.f;
+	DamageOffer.Cost = 0;
+	DamageOffer.bAvailable = true;
+	DamageOffer.Revision = Personal.Revision;
+	if (!TestTrue(TEXT("shop board has room for the probe cards"), Personal.Offers.Num() >= 2))
+	{
+		return false;
+	}
+	Personal.Offers[0] = CurseOffer;
+	Personal.Offers[1] = DamageOffer;
+	const float DamageBefore = Pawn->GetStatValue(TEXT("dmgP"));
+	const float HealthBefore = Pawn->GetStatValue(TEXT("maxHp"));
+	const float ExpectedDamage = DamageBefore + WS2::Progression::ClampGain(TEXT("dmgP"), DamageBefore, 60.f);
+	TestTrue(TEXT("real item purchase succeeds"), Mode->PickShop(0, Pawn, Personal.Revision));
+	TestTrue(TEXT("item purchase raises damage"), FMath::IsNearlyEqual(Pawn->GetStatValue(TEXT("dmgP")), ExpectedDamage) && ExpectedDamage > DamageBefore);
+	TestTrue(TEXT("item purchase lowers max health"), FMath::IsNearlyEqual(Pawn->GetStatValue(TEXT("maxHp")), HealthBefore - 45.f));
+	if (TestTrue(TEXT("stat card stays on the board with one row"), Personal.Offers.Num() > 1 && Personal.Offers[1].Compare.Num() == 1))
+	{
+		const FWS2OfferCompareRow& Row = Personal.Offers[1].Compare[0];
+		const float ExpectedAfter = ExpectedDamage + WS2::Progression::ClampGain(TEXT("dmgP"), ExpectedDamage, 10.f);
+		TestTrue(TEXT("remaining card compares against the refreshed stat"),
+			FMath::IsNearlyEqual(Row.Before, ExpectedDamage) && FMath::IsNearlyEqual(Row.After, ExpectedAfter));
+	}
+	// The frame sync copies the refreshed board into the replicated state the HUD reads.
+	TestTrue(TEXT("host shop view carries the refreshed compare"),
+		Mode->ShopOffers.Num() > 1 && Mode->ShopOffers[1].Compare.Num() == 1
+		&& FMath::IsNearlyEqual(Mode->ShopOffers[1].Compare[0].Before, ExpectedDamage));
+	Mode->UpdateState(0.f);
+	Mode->UpdateNetState();
+	if (TestTrue(TEXT("frame state carries the refreshed compare"),
+		Mode->GetState().ShopOffers.Num() > 1 && Mode->GetState().ShopOffers[1].Compare.Num() == 1))
+	{
+		TestTrue(TEXT("host HUD sees the new before value"),
+			FMath::IsNearlyEqual(Mode->GetState().ShopOffers[1].Compare[0].Before, ExpectedDamage));
+	}
+	TestTrue(TEXT("replicated shop offers carry the refreshed compare"),
+		Mode->NetState && Mode->NetState->ShopOffers.Num() > 1 && Mode->NetState->ShopOffers[1].Compare.Num() == 1
+		&& FMath::IsNearlyEqual(Mode->NetState->ShopOffers[1].Compare[0].Before, ExpectedDamage));
+
+	// Recycling and the partner gift refresh through the same shared helper.
+	UWS2WeaponComponent* Pistol = Pawn->AddOrUpgradeWeapon(TEXT("pistol"), 0);
+	const int32 PistolSlot = Pistol ? Pawn->GetWeaponSlot(Pistol) : INDEX_NONE;
+	const int32 RecycleRevisionBefore = Personal.Revision;
+	TestTrue(TEXT("secondary weapon can be recycled through the shop"), PistolSlot > 0
+		&& Mode->RecycleShopWeapon(PistolSlot, Pawn, Personal.Revision));
+	TestTrue(TEXT("recycle bumps the revision and refreshes every card"),
+		Personal.Revision > RecycleRevisionBefore && Personal.Offers[1].Revision == Personal.Revision
+		&& Personal.Offers[1].Compare.Num() == 1
+		&& FMath::IsNearlyEqual(Personal.Offers[1].Compare[0].Before, ExpectedDamage));
+	Personal.Offers[1].Compare[0].Before = -999.f;
+	const int32 GiftRevision = Personal.Revision;
+	TestTrue(TEXT("partner fusion gift succeeds"), Mode->GrantProofFusionPartner(Pawn));
+	TestTrue(TEXT("partner gift refreshes the stale compare row through the shared path"),
+		Personal.Revision == GiftRevision
+		&& FMath::IsNearlyEqual(Personal.Offers[1].Compare[0].Before, ExpectedDamage)
+		&& Pawn->GetOwnedWeaponTier(TEXT("tesla")) >= 0);
+
+	// Restart persistence: the profile object with its collection survives a save-slot round trip.
+	const FString Slot = TEXT("WS2ShopClarityFusionTest");
+	TestTrue(TEXT("test profile saves"), UGameplayStatics::SaveGameToSlot(Mode->Profile, Slot, 0));
+	UWS2SaveGame* Reloaded = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+	if (TestNotNull(TEXT("test profile reloads"), Reloaded))
+	{
+		TestTrue(TEXT("reloaded profile keeps the discovered fusion"), Reloaded->DiscoveredFusions.Contains(TEXT("dart_glut")));
+		TestEqual(TEXT("reloaded profile counts one real recipe"),
+			WS2WeaponFusion::CountDiscoveredRecipes(Reloaded->DiscoveredFusions), 1);
+	}
+	UGameplayStatics::DeleteGameInSlot(Slot, 0);
 	return true;
 }
 #endif

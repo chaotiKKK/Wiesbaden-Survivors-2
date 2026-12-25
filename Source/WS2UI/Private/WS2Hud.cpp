@@ -1,6 +1,7 @@
 ﻿#include "WS2Hud.h"
 #include "WS2AbilityTuning.h"
 #include "WS2ArenaAtmosphere.h"
+#include "WS2ArenaRules.h"
 #include "WS2BossAbilities.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2HudLayout.h"
@@ -18,6 +19,7 @@
 #include "WS2RunModes.h"
 #include "WS2RunProgress.h"
 #include "WS2UpgradeFeel.h"
+#include "WS2WeaponFusion.h"
 
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/GameViewportClient.h"
@@ -145,7 +147,7 @@ namespace
 	constexpr float ShopDesktopWidth = 1180.f;
 	constexpr float ShopPanelInset = 48.f;
 	constexpr float ShopMobilePanelInset = 16.f;
-	constexpr float ShopMobileVerticalInset = 5.f;
+	constexpr float ShopMobileVerticalInset = 3.f;
 	constexpr float ShopCardGap = 12.f;
 	constexpr float ShopCardTextInset = 16.f;
 
@@ -208,6 +210,49 @@ namespace
 		bool bSwipeTracking = false;
 	};
 
+	/** Bright phase-switch ticks painted on top of the boss health bar. */
+	class SWS2BossPhaseMarks final : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2BossPhaseMarks) {}
+			SLATE_ATTRIBUTE(TArray<float>, Marks)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs)
+		{
+			Marks = InArgs._Marks;
+			ForceVolatile(true);
+		}
+
+	private:
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			const TArray<float> Values = Marks.Get();
+			const FVector2D Size = Geometry.GetLocalSize();
+			if (Values.IsEmpty() || Size.X <= 0.f || Size.Y <= 0.f) return Layer;
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const float BarHeight = static_cast<float>(Size.Y) + 2.f;
+			int32 Painted = Layer;
+			for (const float At : Values)
+			{
+				if (!(At > 0.f && At < 1.f)) continue;
+				const float X = static_cast<float>(Size.X) * At;
+				FSlateDrawElement::MakeBox(DrawElements, ++Painted,
+					Geometry.ToPaintGeometry(FVector2f(6.f, BarHeight), FSlateLayoutTransform(FVector2f(X - 3.f, -1.f))),
+					White, ESlateDrawEffect::None, FLinearColor(0.03f, 0.04f, 0.06f, 0.92f));
+				FSlateDrawElement::MakeBox(DrawElements, ++Painted,
+					Geometry.ToPaintGeometry(FVector2f(2.f, BarHeight), FSlateLayoutTransform(FVector2f(X - 1.f, -1.f))),
+					White, ESlateDrawEffect::None, FLinearColor(1.f, 0.93f, 0.62f, 1.f));
+			}
+			return Painted;
+		}
+
+		TAttribute<TArray<float>> Marks;
+	};
+
 	FString FormatCooldown(float Cooldown)
 	{
 		FString Seconds = FString::Printf(TEXT("%.2f"), Cooldown);
@@ -222,12 +267,24 @@ namespace
 		return FString::Printf(TEXT("%d,%d s"), Tenths / 10, Tenths % 10);
 	}
 
-	FString FormatGermanFloat(float Value, int32 Decimals)
+	/**
+	 * Single German number formatter for the HUD. Fixed decimals keep the card
+	 * texts unchanged; trimming turns "0.65" into "0,65" and "10.00" into "10"
+	 * for the shop comparison rows.
+	 */
+	FString FormatGermanFloat(float Value, int32 Decimals, bool bTrimTrailingZeros = false)
 	{
+		const int32 Places = FMath::Clamp(Decimals, 0, 2);
 		FString Text;
-		if (Decimals <= 0) Text = FString::Printf(TEXT("%.0f"), Value);
-		else if (Decimals == 1) Text = FString::Printf(TEXT("%.1f"), Value);
+		if (Places <= 0) Text = FString::Printf(TEXT("%.0f"), Value);
+		else if (Places == 1) Text = FString::Printf(TEXT("%.1f"), Value);
 		else Text = FString::Printf(TEXT("%.2f"), Value);
+		if (bTrimTrailingZeros)
+		{
+			while (Text.EndsWith(TEXT("0"))) Text.LeftChopInline(1);
+			if (Text.EndsWith(TEXT("."))) Text.LeftChopInline(1);
+			if (Text == TEXT("-0")) Text = TEXT("0");
+		}
 		Text.ReplaceInline(TEXT("."), TEXT(","));
 		return Text;
 	}
@@ -1157,66 +1214,228 @@ FString WS2HudStyle::MobileFusionRecipeLine(const FWS2FusionRecipeView& Recipe)
 	return FString::Printf(TEXT("%s · %s"), *Head, *Recipe.Formula);
 }
 
-FString WS2HudStyle::FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
-	const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled)
+float WS2HudStyle::MobileRecipeGainsWrapWidth(float ShopPanelWidth)
 {
+	// Panel insets (2 x 16), recipe border (2 x 8), slot padding (2 x 5),
+	// the row padding (2 x 10) and a small safety margin stay outside the text.
+	return FMath::Max(160.f, ShopPanelWidth - 100.f);
+}
+
+#if !UE_BUILD_SHIPPING
+static FVector2D GWS2TestLogicalViewport(0.0, 0.0);
+#endif
+
+namespace
+{
+	TArray<WS2WeaponFusion::FSlot> OfferFusionSlots(const TArray<FWS2ShopWeaponSlot>& Slots)
+	{
+		TArray<WS2WeaponFusion::FSlot> Result;
+		for (const FWS2ShopWeaponSlot& View : Slots)
+		{
+			if (View.WeaponId.IsEmpty())
+			{
+				continue;
+			}
+			WS2WeaponFusion::FSlot& Slot = Result.AddDefaulted_GetRef();
+			Slot.Base.Id = View.WeaponId;
+			Slot.Base.Tier = View.Tier != INDEX_NONE ? View.Tier : 0;
+			for (int32 DonorIndex = 0; DonorIndex < View.DonorIds.Num(); ++DonorIndex)
+			{
+				FWS2FusionIngredient& Donor = Slot.Donors.AddDefaulted_GetRef();
+				Donor.Id = View.DonorIds[DonorIndex];
+				Donor.Tier = View.DonorTiers.IsValidIndex(DonorIndex) ? View.DonorTiers[DonorIndex] : 0;
+			}
+		}
+		return Result;
+	}
+
+	bool OfferFusionOwned(const TArray<WS2WeaponFusion::FSlot>& Slots, const FString& WeaponId)
+	{
+		for (const WS2WeaponFusion::FSlot& Slot : Slots)
+		{
+			if (Slot.Base.Id == WeaponId)
+			{
+				return true;
+			}
+			for (const FWS2FusionIngredient& Donor : Slot.Donors)
+			{
+				if (Donor.Id == WeaponId)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	bool OfferFusionOwnsBase(const TArray<WS2WeaponFusion::FSlot>& Slots, const FString& BaseId)
+	{
+		return Slots.ContainsByPredicate([&BaseId](const WS2WeaponFusion::FSlot& Slot)
+		{
+			return Slot.Base.Id == BaseId;
+		});
+	}
+
+	// The inventory after buying the offer: an owned weapon upgrades its slot
+	// tier, anything else fills a free slot or opens a new one.
+	TArray<WS2WeaponFusion::FSlot> OfferFusionAfterBuy(const TArray<WS2WeaponFusion::FSlot>& Owned,
+		const FString& OfferId, int32 OfferTier)
+	{
+		TArray<WS2WeaponFusion::FSlot> After = Owned;
+		for (WS2WeaponFusion::FSlot& Slot : After)
+		{
+			if (Slot.Base.Id == OfferId)
+			{
+				Slot.Base.Tier = FMath::Max(Slot.Base.Tier, FMath::Max(0, OfferTier));
+				return After;
+			}
+		}
+		WS2WeaponFusion::FSlot Fresh;
+		Fresh.Base.Id = OfferId;
+		Fresh.Base.Tier = FMath::Max(0, OfferTier);
+		for (WS2WeaponFusion::FSlot& Slot : After)
+		{
+			if (Slot.Base.Id.IsEmpty())
+			{
+				Slot = Fresh;
+				return After;
+			}
+		}
+		After.Add(Fresh);
+		return After;
+	}
+}
+
+WS2HudStyle::FWS2OfferFusionInfo WS2HudStyle::DescribeOfferFusion(const FString& OfferId, int32 OfferTier,
+	const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled, const FString& GoalRecipeId)
+{
+	FWS2OfferFusionInfo Info;
 	if (!bFusionEnabled || OfferId.IsEmpty())
 	{
-		return FString();
+		return Info;
 	}
-	TArray<FString> Owned;
-	for (const FWS2ShopWeaponSlot& Slot : Slots)
+	const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
+	if (Recipes.IsEmpty())
 	{
-		if (!Slot.WeaponId.IsEmpty())
+		return Info;
+	}
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	const auto NameOf = [&Db](const FString& Id)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Id);
+		return Def ? Def->Name : Id;
+	};
+	const TArray<WS2WeaponFusion::FSlot> Owned = OfferFusionSlots(Slots);
+	const TArray<WS2WeaponFusion::FSlot> After = OfferFusionAfterBuy(Owned, OfferId, OfferTier);
+	struct FCandidate
+	{
+		const WS2WeaponFusion::FRecipe* Recipe = nullptr;
+		bool bGoal = false;
+		bool bWithOwnedWeapon = false;
+		bool bReady = false;
+		bool bOfferIsBase = false;
+		TArray<FString> Missing;
+		int32 Order = 0;
+	};
+	TArray<FCandidate> Candidates;
+	for (int32 Order = 0; Order < Recipes.Num(); ++Order)
+	{
+		const WS2WeaponFusion::FRecipe& Recipe = Recipes[Order];
+		const bool bOfferIsBase = Recipe.Base == OfferId;
+		const bool bOfferIsRequired = Recipe.Requires.Contains(OfferId);
+		if (!bOfferIsBase && !bOfferIsRequired)
 		{
-			Owned.AddUnique(Slot.WeaponId);
-			for (const FString& Donor : Slot.DonorIds)
+			continue;
+		}
+		const bool bOwnsBase = OfferFusionOwnsBase(Owned, Recipe.Base);
+		const bool bGoal = !GoalRecipeId.IsEmpty() && Recipe.Id == GoalRecipeId;
+		// An ingredient offer only matters when its base is already held; a
+		// pinned goal recipe still points at its missing ingredient.
+		if (bOfferIsRequired && !bOwnsBase && !bGoal)
+		{
+			continue;
+		}
+		FCandidate Candidate;
+		Candidate.Recipe = &Recipe;
+		Candidate.Order = Order;
+		Candidate.bGoal = bGoal;
+		Candidate.bOfferIsBase = bOfferIsBase;
+		if (!bOfferIsBase && !bOwnsBase)
+		{
+			Candidate.Missing.Add(Recipe.Base);
+		}
+		for (const FString& Required : Recipe.Requires)
+		{
+			if (Required == OfferId)
 			{
-				Owned.AddUnique(Donor);
+				continue; // Comes with this purchase.
+			}
+			if (!OfferFusionOwned(After, Required))
+			{
+				Candidate.Missing.Add(Required);
 			}
 		}
+		Candidate.bReady = Candidate.Missing.IsEmpty();
+		const bool bOwnsPartner = Recipe.Requires.ContainsByPredicate([&Owned](const FString& Required)
+		{
+			return OfferFusionOwned(Owned, Required);
+		});
+		Candidate.bWithOwnedWeapon = bOwnsBase || (bOfferIsBase && bOwnsPartner);
+		Candidates.Add(MoveTemp(Candidate));
 	}
-	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	if (Candidates.IsEmpty())
 	{
-		if (Recipe.bReady && (Recipe.BaseId == OfferId || Recipe.Requires.Contains(OfferId)))
-		{
-			return FString::Printf(TEXT("FUSION-BEREIT · %s"), *Recipe.Name);
-		}
+		return Info;
 	}
-	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	// Goal recipe first, then offers that fuse with a held weapon, ready
+	// fusions, fewer missing partners and the more specific recipe.
+	Candidates.Sort([](const FCandidate& A, const FCandidate& B)
 	{
-		if (Recipe.bNearlyReady && (Recipe.BaseId == OfferId || Recipe.Requires.Contains(OfferId)))
-		{
-			return FString::Printf(TEXT("FUSION GLEICH SO WEIT · %s"), *Recipe.Name);
-		}
-	}
-	for (const FWS2FusionRecipeView& Recipe : Recipes)
+		if (A.bGoal != B.bGoal) return A.bGoal;
+		if (A.bWithOwnedWeapon != B.bWithOwnedWeapon) return A.bWithOwnedWeapon;
+		if (A.bReady != B.bReady) return A.bReady;
+		if (A.Missing.Num() != B.Missing.Num()) return A.Missing.Num() < B.Missing.Num();
+		if (A.Recipe->Requires.Num() != B.Recipe->Requires.Num()) return A.Recipe->Requires.Num() > B.Recipe->Requires.Num();
+		return A.Order < B.Order;
+	});
+	const FCandidate& Best = Candidates[0];
+	const WS2WeaponFusion::FRecipe& Recipe = *Best.Recipe;
+	Info.bMatched = true;
+	Info.RecipeId = Recipe.Id;
+	Info.bReady = Best.bReady;
+	Info.bWithOwnedWeapon = Best.bWithOwnedWeapon;
+	Info.bMatchesGoal = Best.bGoal;
+	if (Best.bWithOwnedWeapon)
 	{
-		if (Recipe.BaseId == OfferId)
-		{
-			bool bHasIngredient = false;
-			for (const FString& Required : Recipe.Requires)
-			{
-				if (Owned.Contains(Required)) { bHasIngredient = true; break; }
-			}
-			if (bHasIngredient)
-			{
-				return FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe.Name);
-			}
-		}
-		else if (Recipe.Requires.Contains(OfferId) && Owned.Contains(Recipe.BaseId))
-		{
-			return FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe.Name);
-		}
+		Info.Tag = TEXT("FUSION MIT DEINER WAFFE");
 	}
-	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	else if (Best.bOfferIsBase)
 	{
-		if (Recipe.BaseId == OfferId)
-		{
-			return FString::Printf(TEXT("FUSIONS-BASIS · %s"), *Recipe.Name);
-		}
+		Info.Tag = TEXT("FUSIONSBASIS");
 	}
-	return FString();
+	else
+	{
+		Info.Tag = TEXT("FUSIONSZUTAT");
+	}
+	const FString Gains = WS2WeaponFusion::PreviewRecipeGains(Recipe, After);
+	Info.Preview = Gains.IsEmpty()
+		? FString::Printf(TEXT("Wird %s"), *Recipe.Name)
+		: FString::Printf(TEXT("Wird %s · Danach: %s"), *Recipe.Name, *Gains);
+	if (Best.Missing.Num() == 1)
+	{
+		Info.Missing = FString::Printf(TEXT("Fehlt nur noch: %s"), *NameOf(Best.Missing[0]));
+	}
+	else if (Best.Missing.Num() > 1)
+	{
+		TArray<FString> Names;
+		for (const FString& Id : Best.Missing)
+		{
+			Names.Add(NameOf(Id));
+		}
+		Info.Missing = FString::Printf(TEXT("Fehlt: %s"), *FString::Join(Names, TEXT(", ")));
+	}
+	return Info;
 }
 
 int32 WS2HudStyle::DamageNumberDrawLimit()
@@ -1327,12 +1546,120 @@ WS2HudStyle::FLevelOfferGuide WS2HudStyle::EvaluateLevelOffer(const FString& Sta
 FString WS2HudStyle::ShopBuildHelp(bool bFusionEnabled)
 {
 	return bFusionEnabled
-		? FString(TEXT("BUILD-TIPP · Basis + Zutaten ergeben eine Fusion. Die Basis bestimmt den Angriff, die Reihenfolge zählt. Passende Angebote sind mit FUSION-BASIS oder FUSION-ZUTAT markiert."))
+		? FString(TEXT("BUILD-TIPP · Basis + Zutaten ergeben eine Fusion. Die Basis bestimmt den Angriff, die Reihenfolge zählt. Passende Angebote sind mit FUSION MIT DEINER WAFFE oder FUSIONSBASIS markiert; die Karte zeigt die entstehende Fusion und fehlende Partner."))
 		: FString(TEXT("BUILD-TIPP · Waffen mit höherer Stufe machen mehr Schaden; eine Zweitwaffe kämpft automatisch mit."));
+}
+
+namespace
+{
+	FString CompareUnitSuffix(const FString& Unit)
+	{
+		if (Unit == TEXT("%")) return FString(TEXT(" %"));
+		if (Unit == TEXT("s")) return FString(TEXT(" s"));
+		return FString();
+	}
+
+	const WS2::FBossDef* HudBossDefByName(const FString& BossName)
+	{
+		if (BossName.IsEmpty()) return nullptr;
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		Db.EnsureLoaded();
+		for (const WS2::FBossDef& Boss : Db.Bosses)
+		{
+			if (Boss.Name == BossName) return &Boss;
+		}
+		return nullptr;
+	}
+
+	TArray<float> HudBossPhaseThresholds(const WS2::FBossDef& Boss)
+	{
+		TArray<float> Thresholds;
+		Thresholds.Reserve(Boss.Phases.Num());
+		for (const WS2::FBossPhase& Phase : Boss.Phases) Thresholds.Add(Phase.At);
+		return Thresholds;
+	}
+}
+
+FString WS2HudStyle::FormatOfferCompareLine(const FWS2OfferCompareRow& Row)
+{
+	const FString Suffix = CompareUnitSuffix(Row.Unit);
+	const auto Show = [&Suffix](float Value) { return FormatGermanFloat(Value, 2, true) + Suffix; };
+	if (!Row.bHasBefore)
+	{
+		return FString::Printf(TEXT("%s: – → %s"), *Row.Label, *Show(Row.After));
+	}
+	const FString Text = FString::Printf(TEXT("%s: %s → %s"), *Row.Label, *Show(Row.Before), *Show(Row.After));
+	if (Row.bUnchanged)
+	{
+		return Text + TEXT(" (unverändert)");
+	}
+	const float Delta = Row.After - Row.Before;
+	const TCHAR* Sign = Delta > 0.f ? TEXT("+") : TEXT("−");
+	return FString::Printf(TEXT("%s (%s%s%s)"), *Text, Sign, *FormatGermanFloat(FMath::Abs(Delta), 2, true), *Suffix);
+}
+
+int32 WS2HudStyle::OfferCompareKind(const FWS2OfferCompareRow& Row)
+{
+	if (!Row.bHasBefore) return 0;
+	if (Row.bUnchanged) return 3;
+	const bool bDecreased = Row.After < Row.Before;
+	const bool bDrawback = Row.bLowerIsBetter ? !bDecreased : bDecreased;
+	return bDrawback ? 2 : 1;
+}
+
+TArray<float> WS2HudStyle::BossPhaseMarksForThresholds(const TArray<float>& PhaseAt, int32 BossPhase)
+{
+	TArray<float> Marks;
+	const int32 Active = FMath::Max(1, BossPhase);
+	for (int32 Index = Active; Index < PhaseAt.Num(); ++Index)
+	{
+		const float At = PhaseAt[Index];
+		if (At > 0.f && At < 1.f) Marks.Add(At);
+	}
+	return Marks;
+}
+
+FString WS2HudStyle::BossPhaseCaptionForThresholds(const TArray<float>& PhaseAt, int32 BossPhase)
+{
+	if (PhaseAt.Num() <= 1) return FString();
+	const int32 Active = FMath::Clamp(BossPhase, 1, PhaseAt.Num());
+	if (Active >= PhaseAt.Num()) return FString(TEXT("LETZTE PHASE"));
+	const float NextAt = PhaseAt[Active];
+	if (!(NextAt > 0.f && NextAt < 1.f)) return FString();
+	return FString::Printf(TEXT("NÄCHSTER PHASENWECHSEL · PHASE %d BEI %d %%"), Active + 1, FMath::RoundToInt(NextAt * 100.f));
+}
+
+TArray<float> WS2HudStyle::BossPhaseMarksFor(const FWS2RunState& State)
+{
+	const WS2::FBossDef* Boss = HudBossDefByName(State.BossName);
+	return Boss ? BossPhaseMarksForThresholds(HudBossPhaseThresholds(*Boss), State.BossPhase) : TArray<float>();
+}
+
+FString WS2HudStyle::BossPhaseCaptionFor(const FWS2RunState& State)
+{
+	const WS2::FBossDef* Boss = HudBossDefByName(State.BossName);
+	return Boss ? BossPhaseCaptionForThresholds(HudBossPhaseThresholds(*Boss), State.BossPhase) : FString();
+}
+
+FString WS2HudStyle::FusionCollectionSummary(const TArray<FWS2FusionRecipeView>& Recipes, const TArray<FString>& DiscoveredIds)
+{
+	return FString::Printf(TEXT("SAMMLUNG · %d von %d entdeckt"),
+		WS2WeaponFusion::CountDiscoveredRecipes(DiscoveredIds), Recipes.Num());
+}
+
+bool WS2HudStyle::IsFusionRecipeDiscovered(const FWS2FusionRecipeView& Recipe, const TArray<FString>& DiscoveredIds)
+{
+	return WS2WeaponFusion::IsRecipeDiscovered(Recipe.Id, DiscoveredIds);
 }
 
 FVector2D SWS2Hud::LogicalViewportSize() const
 {
+#if !UE_BUILD_SHIPPING
+	if (GWS2TestLogicalViewport.X > 1.0 && GWS2TestLogicalViewport.Y > 1.0)
+	{
+		return GWS2TestLogicalViewport;
+	}
+#endif
 	// The HUD lives in the Slate local layer below the game viewport DPI scaler.
 	// Its persistent host geometry gives the correct logical size even on the
 	// first frame after the HUD was rebuilt.
@@ -1374,7 +1701,25 @@ float SWS2Hud::ResponsiveMobileWidth(float Preferred, float Fraction) const
 float SWS2Hud::ResponsiveMobileShopWidth() const
 {
 	const FVector2D View = LogicalViewportSize();
-	return WS2HudLayout::ShopWidthForViewport(FMath::RoundToInt(View.X), FMath::RoundToInt(View.Y), true);
+	const float BaseWidth = WS2HudLayout::ShopWidthForViewport(FMath::RoundToInt(View.X), FMath::RoundToInt(View.Y), true);
+	// Fusion tag/preview/missing rows add card height. At 100 % text the normal
+	// canvas is already capped by the viewport aspect; widen it moderately so
+	// the extra rows neither shrink the shop below the documented widthShare
+	// threshold (0.80) nor pull the inventory panel out of its 0.94..0.97 height
+	// band. Large text already uses the 1.30 boost in ShopWidthForViewport.
+	if (WS2InterfaceStyle::TextPercent() <= 110 && State.IsValid() && State->bShopOpen)
+	{
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			const FShopCard* Card = GetShopCard(Index);
+			if (Card && (!Card->FusionTag.IsEmpty() || !Card->FusionPreview.IsEmpty()
+				|| !Card->FusionMissing.IsEmpty()))
+			{
+				return FMath::Min(BaseWidth * 1.12f, WS2HudLayout::Constants::ShopMobileMaxWidth * 1.12f);
+			}
+		}
+	}
+	return BaseWidth;
 }
 
 void SWS2Hud::SetLanChatCornerVisible(bool bVisible)
@@ -1385,6 +1730,131 @@ void SWS2Hud::SetLanChatCornerVisible(bool bVisible)
 	}
 	bLanChatCornerVisible = bVisible;
 	Invalidate(EInvalidateWidgetReason::Layout);
+}
+
+void SWS2Hud::SetMobileTouchHudParams(const WS2HudLayout::FMobileTouchHudParams& Params)
+{
+	if (MobileTouchParams == Params)
+	{
+		return;
+	}
+	MobileTouchParams = Params;
+	Invalidate(EInvalidateWidgetReason::Layout);
+}
+
+float SWS2Hud::MobileTouchTopLeftShift() const
+{
+	if (!bMobileLayout || !MobileTouchParams.bActive)
+	{
+		return 0.f;
+	}
+	// Shop waiting keeps its centered cards; the run clusters are hidden there.
+	if (State.IsValid() && State->bShopOpen)
+	{
+		return 0.f;
+	}
+	const FVector2D View = LogicalViewportSize();
+	if (View.X <= 1.f || View.Y <= 1.f)
+	{
+		return 0.f;
+	}
+	const WS2HudLayout::FMobileTouchHudParams& P = MobileTouchParams;
+	const float BandBottom = 0.58f * View.Y;
+	bool bHasCluster = false;
+	float ClusterLeft = 0.f, ClusterRight = 0.f, ClusterTop = 0.f;
+	const auto AddCluster = [&](float X, float Y, float W, float H)
+	{
+		if (!bHasCluster)
+		{
+			ClusterLeft = X; ClusterRight = X + W; ClusterTop = Y;
+			bHasCluster = true;
+			return;
+		}
+		ClusterLeft = FMath::Min(ClusterLeft, X);
+		ClusterRight = FMath::Max(ClusterRight, X + W);
+		ClusterTop = FMath::Min(ClusterTop, Y);
+	};
+	if (!P.bLeftHanded)
+	{
+		if (!P.bOneHand)
+		{
+			AddCluster(P.Margin + P.DPadOffsetX, BandBottom - 3.f * P.Cell + P.DPadOffsetY,
+				3.f * P.Cell, 3.f * P.Cell);
+		}
+	}
+	else if (P.bOneHand)
+	{
+		AddCluster(P.Margin + P.FaceOffsetX, BandBottom - 3.f * P.Face + P.FaceOffsetY,
+			5.f * P.Face, 3.f * P.Face);
+		AddCluster(P.Margin + 5.f * P.Face + P.DPadOffsetX, BandBottom - 3.f * P.Cell + P.DPadOffsetY,
+			3.f * P.Cell, 3.f * P.Cell);
+	}
+	else
+	{
+		AddCluster(P.Margin + P.FaceOffsetX, BandBottom - 3.f * P.Face + P.FaceOffsetY,
+			5.f * P.Face, 3.f * P.Face);
+	}
+	if (!bHasCluster)
+	{
+		return 0.f;
+	}
+	const float Share = WS2InterfaceStyle::LowVisionEnabled() ? 0.232f : 0.305f;
+	const float CardLeft = 14.f;
+	// The top-left slot starts below the 12-unit overlay padding and keeps 6 units bottom padding.
+	const float CardBottom = 12.f + Share * (View.Y - 12.f) - 6.f;
+	const float CardWidth = FMath::Min(WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopCardMobileMaxWidth),
+		View.X * WS2HudLayout::Constants::TopCardMobileWidthFraction);
+	const float Gap = 10.f;
+	if (ClusterTop >= CardBottom + Gap)
+	{
+		return 0.f;
+	}
+	if (ClusterRight <= CardLeft || ClusterLeft >= CardLeft + CardWidth)
+	{
+		return 0.f;
+	}
+	return FMath::Max(0.f, ClusterRight + Gap - CardLeft);
+}
+
+float SWS2Hud::MobileTouchStackRightInset() const
+{
+	if (!bMobileLayout || !MobileTouchParams.bActive)
+	{
+		return 0.f;
+	}
+	if (State.IsValid() && State->bShopOpen)
+	{
+		// Waiting for peers keeps the top wave card clear of the large Y on the right.
+		return State->bWaitingForShopPeers ? MobileTouchParams.ShopSlapReserve : 0.f;
+	}
+	if (MobileTouchParams.bOneHand)
+	{
+		return 0.f;
+	}
+	// Only the left-handed two-hand layout puts the D-pad in the upper-right band.
+	if (!MobileTouchParams.bLeftHanded)
+	{
+		return 0.f;
+	}
+	const WS2HudLayout::FMobileTouchHudParams& P = MobileTouchParams;
+	// Keep 10 units between the stack and the D-pad; the cards column already keeps 14 to the edge.
+	return FMath::Max(0.f, P.Margin + 3.f * P.Cell + 10.f - 14.f - P.DPadOffsetX);
+}
+
+float SWS2Hud::MobileTouchStackReserve() const
+{
+	const float Base = WS2InterfaceStyle::LowVisionEnabled()
+		? WS2HudLayout::Constants::MobileTopStackBottomReserveLowVision
+		: WS2HudLayout::Constants::MobileTopStackBottomReserve;
+	if (!bMobileLayout || !MobileTouchParams.bActive)
+	{
+		return Base;
+	}
+	if (State.IsValid() && State->bShopOpen)
+	{
+		return Base;
+	}
+	return FMath::Max(Base, MobileTouchParams.MenuBottom + MobileTouchParams.MenuHeight + 10.f);
 }
 
 void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
@@ -1921,6 +2391,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 {
 	State = InArgs._State;
 	bMobileLayout = InArgs._MobileLayout;
+	// Desktop opens the fusion view without the recipe list so the cards keep
+	// their readable scale; the Rezepte button in the fusion row toggles it.
+	// Mobile keeps the paged recipe panel visible in fusion selection.
+	bShowFusionRecipes = bMobileLayout;
 	AbilityShortcut = InArgs._AbilityShortcut;
 	EvadeShortcut = InArgs._EvadeShortcut;
 	MovementShortcut = InArgs._MovementShortcut;
@@ -1938,6 +2412,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnSaveCopyRunReport = InArgs._OnSaveCopyRunReport;
 	ShopPurchaseButtons.SetNum(ShopSlotCount);
 	ShopReservationButtons.SetNum(ShopSlotCount);
+	ShopCardFrames.SetNum(ShopSlotCount);
 	ShopInventoryButtons.SetNum(FWS2ShopWeaponSlot::Count);
 	ShopFusionGoalButtons.SetNum(8);
 
@@ -1963,6 +2438,46 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				[ Label ];
 		}
 		return Label;
+	};
+
+				// High-text mobile cards use the wider 360 card so the fitted rule text
+		// stays at least as large as the 100 % rule text after the stack scale.
+		const auto MobileWaveCardWidth = [this]() -> float
+		{
+			return WS2InterfaceStyle::TextPercent() > 100
+				? 360.f : WS2HudLayout::Constants::WaveCardMobileWidth;
+		};
+
+		// Measure mobile wave rule rows directly so a scaled TopStack never clips
+		// the centered rule label (nested ScaleToFitX boxes under-scale there).
+		const auto FitMobileRuleFont = [this, MobileWaveCardWidth](float BasePoints) -> FSlateFontInfo
+	{
+		const FSlateFontInfo BaseFont = WS2InterfaceStyle::HudFont(BasePoints, true);
+		if (!bMobileLayout || !FSlateApplication::IsInitialized())
+		{
+			return BaseFont;
+		}
+		const FString Rule = ArenaRuleText().ToString();
+		const FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
+		if (Rule.IsEmpty() || !Renderer)
+		{
+			return BaseFont;
+		}
+		TArray<FString> Lines;
+		Rule.ParseIntoArray(Lines, TEXT("\n"), false);
+		const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+		float Widest = 0.f;
+		for (const FString& Line : Lines)
+		{
+			Widest = FMath::Max(Widest, static_cast<float>(Measure->Measure(Line, BaseFont).X));
+		}
+		// Card width minus 2 x 16 card padding and 12 safety.
+		const float Available = WS2InterfaceStyle::HudMetric(MobileWaveCardWidth()) - 44.f;
+		if (Widest <= Available || Widest <= 0.f)
+		{
+			return BaseFont;
+		}
+		return WS2InterfaceStyle::HudFont(BasePoints * Available / Widest, true);
 	};
 
 	// Long preview lines (boss and arena events) shrink to one line on desktop
@@ -2469,6 +2984,20 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
 			[
+				SNew(SBox)
+				.WidthOverride_Lambda([this]() -> FOptionalSize
+				{
+					// Mobile high-text mode places the stack beside the stat card.
+					// Only one-hand-left needs a capped intro card: its top-left card
+					// sits right next to the stack. Other profiles keep the natural
+					// width so the subline does not wrap and the stack stays taller.
+					const bool bTightTopLeft = bMobileLayout && MobileTouchParams.bActive
+						&& MobileTouchParams.bLeftHanded && MobileTouchParams.bOneHand;
+					return bMobileLayout && WS2InterfaceStyle::TextPercent() > 100 && bTightTopLeft
+						? FOptionalSize(WS2InterfaceStyle::HudMetric(550.f))
+						: FOptionalSize();
+				})
+				[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor_Lambda([this]
@@ -2502,16 +3031,35 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Text_Lambda([this] { return ArenaIntroTitle(); })
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, true); })
 							.ColorAndOpacity_Lambda([this] { return FSlateColor(ArenaIntroColor()); })
+							.AutoWrapText(TAttribute<bool>::CreateLambda([this] { return bMobileLayout && WS2InterfaceStyle::TextPercent() > 100; }))
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(STextBlock)
 							.Text_Lambda([this] { return ArenaIntroSubline(); })
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 11.f, false); })
+							.AutoWrapText(TAttribute<bool>::CreateLambda([this] { return bMobileLayout && WS2InterfaceStyle::TextPercent() > 100; }))
 							.ColorAndOpacity_Lambda([this]
 							{
 								FLinearColor Color = ArenaIntroColor();
 								Color.A *= 0.86f;
+								return FSlateColor(Color);
+							})
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return ArenaIntroRule(); })
+							.Visibility_Lambda([this]
+							{
+								return ArenaIntroRule().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+							})
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 15.f : 10.f, true); })
+							.AutoWrapText(true)
+							.ColorAndOpacity_Lambda([this]
+							{
+								FLinearColor Color = ArenaIntroColor();
+								Color.A *= 0.94f;
 								return FSlateColor(Color);
 							})
 						]
@@ -2522,9 +3070,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 				]
 			]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign)
 			[
-									SAssignNew(LayoutWaveCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 330.f : 360.f))
+									SAssignNew(LayoutWaveCard, SBox).WidthOverride_Lambda([this, MobileWaveCardWidth]() -> FOptionalSize
+						{
+							return FOptionalSize(WS2InterfaceStyle::HudMetric(
+								bMobileLayout ? MobileWaveCardWidth() : 360.f));
+						})
 						.Visibility_Lambda([this] { return State.IsValid() && State->bShopOpen && !State->bWaitingForShopPeers
 							? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 			[
@@ -2543,6 +3096,20 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.Visibility_Lambda([this] { return ArenaMoodText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 16.f : 10.f, false); })
 						.ColorAndOpacity_Lambda([this] { return FSlateColor(ArenaMoodColor()); }))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
+					[
+						FitMobileCenterLabel(SNew(STextBlock)
+						.Text_Lambda([this] { return ArenaRuleText(); })
+						.Visibility_Lambda([this] { return ArenaRuleText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+						.Justification(ETextJustify::Center)
+						.Font_Lambda([this, FitMobileRuleFont] { return bMobileLayout ? FitMobileRuleFont(14.f) : WS2InterfaceStyle::HudFont(9.f, true); })
+						.ColorAndOpacity_Lambda([this]
+						{
+							FLinearColor Color = ArenaMoodColor();
+							Color.A *= 0.88f;
+							return FSlateColor(Color);
+						}))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
 					[
@@ -2863,13 +3430,40 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
 						[
-							SNew(SBox).HeightOverride(7.f)
+							SNew(SBox).HeightOverride(10.f)
 							[
-								SNew(SProgressBar)
-								.FillImage(WS2InterfaceStyle::ProgressFill())
-								.Percent_Lambda([this] { return BossPercent(); })
-								.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
+								// Phase-switch ticks sit on top of the health bar; reached
+								// thresholds drop out as soon as BossPhase advances.
+								SNew(SOverlay)
+								+ SOverlay::Slot()
+								[
+									SNew(SProgressBar)
+									.FillImage(WS2InterfaceStyle::ProgressFill())
+									.Percent_Lambda([this] { return BossPercent(); })
+									.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
+								]
+								+ SOverlay::Slot()
+								[
+									SNew(SWS2BossPhaseMarks)
+									.Marks(TAttribute<TArray<float>>::CreateLambda([this]
+									{
+										return State.IsValid() && State->bBossAlive
+											? WS2HudStyle::BossPhaseMarksFor(*State) : TArray<float>();
+									}))
+								]
 							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this]
+							{
+								return State.IsValid() && State->bBossAlive && !BossPhaseMarkText().IsEmpty()
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+							})
+							.Text_Lambda([this] { return BossPhaseMarkText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 12.f); })
+							.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.55f, 1.f))
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
 						[
@@ -2978,17 +3572,34 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				]
 			];
 	const TSharedRef<SWidget> CardsBody = bMobileLayout
-		? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
+		? StaticCastSharedRef<SWidget>(SNew(SOverlay)
 			.Visibility(EVisibility::SelfHitTestInvisible)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)
 			[
 				StatCardWidget
 			]
-			+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Fill)
-			.Padding(0.f, WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopStackGap), 0.f,
-				WS2InterfaceStyle::LowVisionEnabled()
-					? WS2HudLayout::Constants::MobileTopStackBottomReserveLowVision
-					: WS2HudLayout::Constants::MobileTopStackBottomReserve)
+			+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+			.Padding(TAttribute<FMargin>::CreateLambda([this, StatCardWidget]() -> FMargin
+			{
+				const bool bStatVisible = !(State.IsValid() && State->bShopOpen)
+					&& !(bMobileLayout && WS2InterfaceStyle::LowVisionEnabled());
+				const float Gap = WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopStackGap);
+				const float Reserve = MobileTouchStackReserve();
+				// From 115/135 % text the stack sits beside the stat card and uses
+				// the full height down to the touch reserve, so the intro/wave cards
+				// do not shrink below the 100 % rule-text size.
+				if (bStatVisible && WS2InterfaceStyle::TextPercent() > 100)
+				{
+					const FVector2D StatDesired = StatCardWidget->GetDesiredSize();
+					const float RightPad = FMath::Max(MobileTouchStackRightInset(),
+						StatDesired.X + WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::MinTopCardGap));
+					// Extra 10 logical keeps a clear gap above the touch menu button
+					// for the right/one-hand-right intro stack.
+					return FMargin(0.f, 0.f, RightPad, Reserve + WS2InterfaceStyle::HudMetric(10.f));
+				}
+				const float StatH = bStatVisible ? StatCardWidget->GetDesiredSize().Y : 0.f;
+				return FMargin(0.f, StatH + Gap, MobileTouchStackRightInset(), Reserve);
+			}))
 			[
 				TopStackWidget
 			])
@@ -3005,7 +3616,29 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	const TSharedRef<SWidget> Cards = SNew(SOverlay)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(bMobileLayout ? VAlign_Fill : VAlign_Top)
-		.Padding(bMobileLayout ? FMargin(14.f, 12.f, 0.f, 0.f) : FMargin(24.f, 20.f))
+		.Padding(TAttribute<FMargin>::CreateLambda([this]() -> FMargin
+		{
+			if (!bMobileLayout)
+			{
+				return FMargin(24.f, 20.f);
+			}
+			const FVector2D View = LogicalViewportSize();
+			const float Left = 14.f + MobileTouchTopLeftShift();
+			float Right = 0.f;
+			if (View.X > 1.f)
+			{
+				const float PreviewWidth = ResponsiveMobileWidth(
+					WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::PreviewCardMobileMaxWidth),
+					WS2HudLayout::Constants::PreviewCardMobileWidthFraction);
+				const float StackLeft = View.X - 14.f - MobileTouchStackRightInset() - PreviewWidth;
+				const float Limit = StackLeft - WS2HudLayout::Constants::MinTopCardGap;
+				if (Limit > Left + 1.f)
+				{
+					Right = FMath::Max(0.f, View.X - Limit);
+				}
+			}
+			return FMargin(Left, 12.f, Right, 0.f);
+		}))
 		[
 			TopLeftSlot
 		]
@@ -3068,7 +3701,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 						]
 
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return State.IsValid() && State->FreeRerolls > 0
@@ -3078,7 +3711,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 17.f, true); })
 							.ColorAndOpacity(RewardColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 3.f : 8.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 8.f, 0.f, 0.f)
 						[
 							SAssignNew(LayoutShopPreview, SBorder)
 							.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -3133,7 +3766,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								]
 							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(SHorizontalBox)
 							.Visibility_Lambda([this] { return IsGuidedFirstStepsShopVisible()
@@ -3166,7 +3799,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								]
 							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							// Mobile keeps the shop cards dominant; the compact header and
@@ -3179,7 +3812,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 16.f); })
 							.ColorAndOpacity(AccentColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return !bMobileLayout && !BuildSummaryText().IsEmpty()
@@ -3190,7 +3823,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 15.f, false); })
 							.ColorAndOpacity(ValueColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 0.f : 2.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return bMobileLayout || FusionOverviewText().IsEmpty()
@@ -3201,7 +3834,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 0.f : 2.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return !bMobileLayout && State.IsValid() && State->bShopOpen && !State->bLevelUp && !State->bWaitingForShopPeers
@@ -3212,7 +3845,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 13.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->ShopHint.IsEmpty()
@@ -3224,7 +3857,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 16.f); })
 							.ColorAndOpacity(LabelColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 3.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return State.IsValid() && State->bWaitingForShopPeers
@@ -3236,7 +3869,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return ToastText().IsEmpty()
@@ -3247,7 +3880,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 23.f : 17.f); })
 							.ColorAndOpacity(RewardColor)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 2.f, 0.f, 0.f)
 						[
 							SNew(SVerticalBox)
 							.Visibility_Lambda([this] { return UpgradeBannerText().IsEmpty()
@@ -3272,30 +3905,75 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity_Lambda([this] { return UpgradeBannerColor(); })
 							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 2.f : 13.f, 0.f, bMobileLayout ? 2.f : 12.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 13.f, 0.f, bMobileLayout ? 1.f : 12.f)
 						[
-							SAssignNew(LayoutShopCardsRow, SHorizontalBox)
-							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !State->ShopOffers.IsEmpty()
-								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(0) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(1) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(2) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f, 0.f, 0.f)[ ShopOfferCard(3) ]
-							+ SHorizontalBox::Slot().AutoWidth()
+							SNew(SBox)
+							.MaxDesiredHeight_Lambda([this]() -> FOptionalSize
+							{
+								// No extra compare rows: leave the natural card height untouched.
+								if (!HasShopCardsWithExtraRows()) return FOptionalSize();
+								// First frame before the measured four-row equivalent exists:
+								// use a conservative cap so the shop never opens heavily scaled.
+								const float Limit = ShopCardsHeightLimit > 1.f ? ShopCardsHeightLimit
+									: (bMobileLayout ? 300.f : 310.f);
+								return FOptionalSize(Limit);
+							})
 							[
-								SNew(SSpacer).Size_Lambda([this]() -> FVector2D
-								{
-									return bMobileLayout && bLanChatCornerVisible && State.IsValid() && State->bLevelUp
-										? FVector2D(WS2HudLayout::Constants::LanChatShopReserve, 1.f) : FVector2D::ZeroVector;
-								})
+								SAssignNew(LayoutShopCardsScroll, SScrollBox)
+								.ScrollBarAlwaysVisible(false)
+								+ SScrollBox::Slot()
+								[
+									SAssignNew(LayoutShopCardsRow, SHorizontalBox)
+									.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !State->ShopOffers.IsEmpty()
+										? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+									// VAlign Top plus the measured row minimum keeps the normal cards
+									// exactly as tall as in a shop without extra rows: a tall card
+									// scrolls inside the capped region instead of stretching them.
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Top).Padding(0.f, 0.f, ShopCardGap * 0.5f, 0.f)
+									[
+										SAssignNew(ShopCardFrames[0], SBox).MinDesiredHeight_Lambda([this]() -> FOptionalSize
+										{
+											return ShopCardsRowMinHeight > 1.f ? FOptionalSize(ShopCardsRowMinHeight) : FOptionalSize();
+										})[ ShopOfferCard(0) ]
+									]
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Top).Padding(ShopCardGap * 0.5f, 0.f)
+									[
+										SAssignNew(ShopCardFrames[1], SBox).MinDesiredHeight_Lambda([this]() -> FOptionalSize
+										{
+											return ShopCardsRowMinHeight > 1.f ? FOptionalSize(ShopCardsRowMinHeight) : FOptionalSize();
+										})[ ShopOfferCard(1) ]
+									]
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Top).Padding(ShopCardGap * 0.5f, 0.f)
+									[
+										SAssignNew(ShopCardFrames[2], SBox).MinDesiredHeight_Lambda([this]() -> FOptionalSize
+										{
+											return ShopCardsRowMinHeight > 1.f ? FOptionalSize(ShopCardsRowMinHeight) : FOptionalSize();
+										})[ ShopOfferCard(2) ]
+									]
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Top).Padding(ShopCardGap * 0.5f, 0.f, 0.f, 0.f)
+									[
+										SAssignNew(ShopCardFrames[3], SBox).MinDesiredHeight_Lambda([this]() -> FOptionalSize
+										{
+											return ShopCardsRowMinHeight > 1.f ? FOptionalSize(ShopCardsRowMinHeight) : FOptionalSize();
+										})[ ShopOfferCard(3) ]
+									]
+									+ SHorizontalBox::Slot().AutoWidth()
+									[
+										SNew(SSpacer).Size_Lambda([this]() -> FVector2D
+										{
+											return bMobileLayout && bLanChatCornerVisible && State.IsValid() && State->bLevelUp
+												? FVector2D(WS2HudLayout::Constants::LanChatShopReserve, 1.f) : FVector2D::ZeroVector;
+										})
+									]
+								]
 							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 2.f : 10.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 1.f : 10.f)
 						[
 							SAssignNew(LayoutShopInventory, SVerticalBox)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && State->bCanSkipShop
 								&& !State->ShopWeaponSlots.IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, bMobileLayout ? 2.f : 8.f)
+							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, bMobileLayout ? 1.f : 8.f)
 							[
 								SAssignNew(LayoutShopFusionInfoRow, SHorizontalBox)
 								.Visibility_Lambda([this]
@@ -3353,7 +4031,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity(AccentColor)
 							]
 						]
-							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 6.f)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 0.f : 6.f)
 							[
 								bMobileLayout ? StaticCastSharedRef<SWidget>(SNullWidget::NullWidget) : ShopFuseControl()
 							]
@@ -4753,9 +5431,25 @@ FText SWS2Hud::ArenaIntroTitle() const
 		State->ArenaName, FString(State->ArenaMoodLabel)));
 }
 
-FText SWS2Hud::ArenaIntroSubline() const
+	FText SWS2Hud::ArenaIntroSubline() const
 {
 	return State.IsValid() ? FText::FromString(State->ArenaMoodTagline) : FText::GetEmpty();
+}
+
+FText SWS2Hud::ArenaIntroRule() const
+{
+	if (!State.IsValid() || State->ArenaRuleLine.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	// The stored rule line is one line; both cards show the rule header and its
+	// effect on separate lines (the wave card keeps its scale guard for large text).
+	return FText::FromString(WS2ArenaRules::BuildRuleCardText(State->ArenaRuleLine));
+}
+
+FText SWS2Hud::ArenaRuleText() const
+{
+	return ArenaIntroRule();
 }
 
 bool SWS2Hud::ArenaIntroVisible() const
@@ -5456,22 +6150,22 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 		return nullptr;
 	}
 
-	FString GuideKey;
-	if (State->bLevelUp)
+	FString GuideKey = State->bLevelUp ? TEXT("levelup") : TEXT("shop");
+	GuideKey += State->bWeaponFusionEnabled ? TEXT("|f1") : TEXT("|f0");
+	GuideKey += TEXT("|goal:") + FusionGoalId;
+	// Fusion tags depend on the recipe progress and the owned slots in every
+	// shop, so the cards rebuild whenever those inputs change.
+	for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
 	{
-		GuideKey = TEXT("levelup");
-		for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+		GuideKey += FString::Printf(TEXT("|%s:%d/%d:%d%d%d"), *Recipe.Id, Recipe.Progress, Recipe.Total,
+			Recipe.bReady ? 1 : 0, Recipe.bNearlyReady ? 1 : 0, Recipe.bActive ? 1 : 0);
+	}
+	for (const FWS2ShopWeaponSlot& Slot : State->ShopWeaponSlots)
+	{
+		GuideKey += FString::Printf(TEXT("|%s:%d"), *Slot.WeaponId, Slot.Tier);
+		for (const FString& Donor : Slot.DonorIds)
 		{
-			GuideKey += FString::Printf(TEXT("|%s:%d/%d:%d%d%d"), *Recipe.Id, Recipe.Progress, Recipe.Total,
-				Recipe.bReady ? 1 : 0, Recipe.bNearlyReady ? 1 : 0, Recipe.bActive ? 1 : 0);
-		}
-		for (const FWS2ShopWeaponSlot& Slot : State->ShopWeaponSlots)
-		{
-			GuideKey += FString::Printf(TEXT("|%s:%d"), *Slot.WeaponId, Slot.Tier);
-			for (const FString& Donor : Slot.DonorIds)
-			{
-				GuideKey += FString::Printf(TEXT("+%s"), *Donor);
-			}
+			GuideKey += FString::Printf(TEXT("+%s"), *Donor);
 		}
 	}
 	if (CachedShopRows != State->ShopOffers || CachedGuideKey != GuideKey)
@@ -5492,6 +6186,11 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			Card.bAvailable = Offer.bAvailable;
 			Card.bAlreadyEquipped = Offer.bAlreadyEquipped;
 			Card.bReserved = Offer.bReserved;
+			for (const FWS2OfferCompareRow& Row : Offer.Compare)
+			{
+				Card.CompareLines.Add(FText::FromString(WS2HudStyle::FormatOfferCompareLine(Row)));
+				Card.CompareKinds.Add(WS2HudStyle::OfferCompareKind(Row));
+			}
 
 			if (Offer.Kind == TEXT("weapon"))
 			{
@@ -5536,6 +6235,14 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 					Card.BuildTag = FText::FromString(Guide.Tag);
 					Card.bWeak = Guide.bWeak;
 				}
+			}
+			if (State->bWeaponFusionEnabled)
+			{
+				const WS2HudStyle::FWS2OfferFusionInfo Fusion = WS2HudStyle::DescribeOfferFusion(
+					Offer.Id, Offer.Tier, State->ShopWeaponSlots, State->bWeaponFusionEnabled, FusionGoalId);
+				Card.FusionTag = FText::FromString(Fusion.Tag);
+				Card.FusionPreview = FText::FromString(Fusion.Preview);
+				Card.FusionMissing = FText::FromString(Fusion.Missing);
 			}
 		}
 	}
@@ -5627,6 +6334,199 @@ TSharedRef<SWidget> SWS2Hud::ShopHeaderWidget()
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Title ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Materials ];
+}
+
+/**
+ * Data-driven comparison rows of one shop card. The child list is rebuilt when
+ * the card's rows or kinds change, so an item with any number of changed values
+ * shows every line; cards with up to four rows keep the old spacing.
+ */
+class SWS2ShopCompareBox final : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SWS2ShopCompareBox) {}
+		SLATE_ARGUMENT(TFunction<void(const TArray<FText>*&, const TArray<int32>*&)>, GetRows)
+		SLATE_ARGUMENT(TFunction<FSlateFontInfo()>, RowFont)
+		SLATE_ARGUMENT(FLinearColor, ValueColor)
+		SLATE_ARGUMENT(FLinearColor, ImprovementColor)
+		SLATE_ARGUMENT(FLinearColor, DrawbackColor)
+		SLATE_ARGUMENT(FLinearColor, NeutralColor)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs)
+	{
+		GetRows = InArgs._GetRows;
+		RowFont = InArgs._RowFont;
+		ValueColor = InArgs._ValueColor;
+		ImprovementColor = InArgs._ImprovementColor;
+		DrawbackColor = InArgs._DrawbackColor;
+		NeutralColor = InArgs._NeutralColor;
+		ChildSlot[ SAssignNew(Box, SVerticalBox) ];
+		SyncRows();
+	}
+
+	/** Rebuilds the row widgets only when the card's compare rows changed. */
+	void SyncRows()
+	{
+		if (!GetRows || !Box.IsValid()) return;
+		const TArray<FText>* SourceText = nullptr;
+		const TArray<int32>* SourceKinds = nullptr;
+		GetRows(SourceText, SourceKinds);
+		static const TArray<FText> NoText;
+		static const TArray<int32> NoKinds;
+		const TArray<FText>& Lines = SourceText ? *SourceText : NoText;
+		const TArray<int32>& Kinds = SourceKinds ? *SourceKinds : NoKinds;
+		bool bSame = CachedLines.Num() == Lines.Num() && CachedKinds == Kinds;
+		if (bSame)
+		{
+			for (int32 Index = 0; Index < Lines.Num(); ++Index)
+			{
+				if (!CachedLines[Index].EqualTo(Lines[Index]))
+				{
+					bSame = false;
+					break;
+				}
+			}
+		}
+		if (bSame) return;
+		CachedLines = Lines;
+		CachedKinds = Kinds;
+		RowWidgets.Reset();
+		Box->ClearChildren();
+		for (int32 Row = 0; Row < CachedLines.Num(); ++Row)
+		{
+			const int32 Kind = CachedKinds.IsValidIndex(Row) ? CachedKinds[Row] : 0;
+			const FLinearColor Color = Kind == 3 ? NeutralColor : (Kind == 2 ? DrawbackColor : (Kind == 1 ? ImprovementColor : ValueColor));
+			TSharedPtr<STextBlock> RowText;
+			// Each comparison row stays one line and shrinks only inside its row when
+			// the text size grows. Wrapped rows would stack the cards to double height
+			// at 135 % text on a 100 % HUD and push the whole shop below the readable width.
+			Box->AddSlot().AutoHeight().Padding(0.f, Row == 0 ? 0.f : RowGap, 0.f, 0.f)
+			[
+				SNew(SScaleBox)
+				.Stretch(EStretch::ScaleToFitX)
+				.StretchDirection(EStretchDirection::DownOnly)
+				[
+					SAssignNew(RowText, STextBlock)
+					.Text(CachedLines[Row])
+					.Font_Lambda([this] { return RowFont ? RowFont() : FSlateFontInfo(); })
+					.ColorAndOpacity(Color)
+				]
+			];
+			RowWidgets.Add(MoveTemp(RowText));
+		}
+		Invalidate(EInvalidateWidgetReason::Layout);
+	}
+
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override
+	{
+		SyncRows();
+	}
+
+	/** One row gap between consecutive comparison lines. */
+	static constexpr float RowGap = 1.f;
+
+	/** The real row widgets built for the card, not a copy of the model data. */
+	int32 GetRowCount() const { return RowWidgets.Num(); }
+	int32 GetRowCountForTest() const { return GetRowCount(); }
+	/** Height of all rows after VisibleRows, including their gaps. */
+	float GetExtraHeightBeyondRows(int32 VisibleRows) const
+	{
+		float Extra = 0.f;
+		for (int32 Row = VisibleRows; Row < RowWidgets.Num(); ++Row)
+		{
+			if (RowWidgets[Row].IsValid())
+			{
+				Extra += static_cast<float>(RowWidgets[Row]->GetDesiredSize().Y) + RowGap;
+			}
+		}
+		return Extra;
+	}
+	TSharedPtr<STextBlock> GetRowWidgetForTest(int32 Row) const
+	{
+		return RowWidgets.IsValidIndex(Row) ? RowWidgets[Row] : nullptr;
+	}
+	FString GetLineForTest(int32 Row) const
+	{
+		return RowWidgets.IsValidIndex(Row) && RowWidgets[Row].IsValid() ? RowWidgets[Row]->GetText().ToString() : FString();
+	}
+
+private:
+	TFunction<void(const TArray<FText>*&, const TArray<int32>*&)> GetRows;
+	TFunction<FSlateFontInfo()> RowFont;
+	FLinearColor ValueColor = FLinearColor::White;
+	FLinearColor ImprovementColor = FLinearColor::White;
+	FLinearColor DrawbackColor = FLinearColor::White;
+	FLinearColor NeutralColor = FLinearColor::White;
+	TSharedPtr<SVerticalBox> Box;
+	TArray<TSharedPtr<STextBlock>> RowWidgets;
+	TArray<FText> CachedLines;
+	TArray<int32> CachedKinds;
+};
+
+FText SWS2Hud::ShopCardAccessibleText(int32 Index) const
+{
+	const FShopCard* Card = GetShopCard(Index);
+	if (!Card)
+	{
+		return FText::GetEmpty();
+	}
+	FString Description = FString::Printf(TEXT("%s. %s. %s. %s"),
+		*Card->Kind.ToString(), *Card->Title.ToString(), *Card->Effect.ToString(), *ShopPriceText(Index).ToString());
+		if (!Card->BuildTag.IsEmpty())
+	{
+		Description += TEXT(". ") + Card->BuildTag.ToString();
+	}
+	else
+	{
+		for (const FText* FusionLine : { &Card->FusionTag, &Card->FusionPreview, &Card->FusionMissing })
+		{
+			if (!FusionLine->IsEmpty())
+			{
+				Description += TEXT(". ") + FusionLine->ToString();
+			}
+		}
+	}
+	// Every comparison row speaks, no matter how many the card carries.
+	for (const FText& Compare : Card->CompareLines)
+	{
+		Description += TEXT(". ") + Compare.ToString();
+	}
+	const FText Shortage = ShopShortageText(Index);
+	if (!Shortage.IsEmpty())
+	{
+		Description += TEXT(". ") + Shortage.ToString();
+	}
+	return FText::FromString(MoveTemp(Description));
+}
+
+TSharedRef<SWidget> SWS2Hud::ShopCompareWidget(int32 Index)
+{
+	ShopCompareBoxes.SetNum(FMath::Max(ShopCompareBoxes.Num(), Index + 1));
+	const auto GetRows = [this, Index](const TArray<FText>*& Lines, const TArray<int32>*& Kinds)
+	{
+		const FShopCard* Card = GetShopCard(Index);
+		Lines = Card ? &Card->CompareLines : nullptr;
+		Kinds = Card ? &Card->CompareKinds : nullptr;
+	};
+	return SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		.BorderBackgroundColor(ShopPanel)
+		.Padding(FMargin(6.f, 3.f))
+		.Visibility_Lambda([this, Index]
+		{
+			const FShopCard* Card = GetShopCard(Index);
+			return Card && !Card->CompareLines.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+		})
+		[
+			SAssignNew(ShopCompareBoxes[Index], SWS2ShopCompareBox)
+			.GetRows(GetRows)
+			.RowFont([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 15.5f : 12.f, false); })
+			.ValueColor(ValueColor)
+			.ImprovementColor(RewardColor)
+			.DrawbackColor(ShortageColor)
+			.NeutralColor(LabelColor)
+		];
 }
 
 TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
@@ -5747,21 +6647,16 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 				})
 				.ColorAndOpacity(ValueColor)
 				.WrapTextAt_Lambda([TextWidth] { return FMath::Max(80.f, TextWidth() - 8.f); })
-				.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping)
+									.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping)
+				]
 			]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 3.f)
+		[
+			ShopCompareWidget(Index)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 		[
-			SNew(STextBlock).AutoWrapText(true)
-			.Visibility_Lambda([this, Index] { return FusionOfferTag(Index).IsEmpty()
-				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-			.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
-			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(21.f); })
-			.ColorAndOpacity_Lambda([this, Index]
-			{
-				const FShopCard* Card = GetShopCard(Index);
-				return FSlateColor(Card && Card->bWeak ? ShortageColor : AccentColor);
-			})
+			FusionOfferTagWidget(Index, 20.f, 17.f, [TextWidth] { return TextWidth(); })
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
@@ -5777,10 +6672,14 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 				[
-					SAssignNew(ShopPriceTexts[Index], STextBlock)
-					.Text_Lambda([this, Index] { return ShopPriceText(Index); })
-					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(23.f); })
-					.ColorAndOpacity_Lambda([this, Index] { return ShopPriceColor(Index); })
+					SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+					.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+					[
+						SAssignNew(ShopPriceTexts[Index], STextBlock)
+						.Text_Lambda([this, Index] { return ShopPriceText(Index); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(23.f); })
+						.ColorAndOpacity_Lambda([this, Index] { return ShopPriceColor(Index); })
+					]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
 				[
@@ -5800,26 +6699,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 				const FShopCard* Card = GetShopCard(Index);
 				return Card && Card->bAvailable && Card->Cost >= 0 && Card->Cost <= State->Materials && OnPickShop.IsBound();
 			})
-			.AccessibleText_Lambda([this, Index]
-			{
-				const FShopCard* Card = GetShopCard(Index);
-				if (!Card)
-				{
-					return FText::GetEmpty();
-				}
-				FString Description = FString::Printf(TEXT("%s. %s. %s. %s"),
-					*Card->Kind.ToString(), *Card->Title.ToString(), *Card->Effect.ToString(), *ShopPriceText(Index).ToString());
-				if (!Card->BuildTag.IsEmpty())
-				{
-					Description += TEXT(". ") + Card->BuildTag.ToString();
-				}
-				const FText Shortage = ShopShortageText(Index);
-				if (!Shortage.IsEmpty())
-				{
-					Description += TEXT(". ") + Shortage.ToString();
-				}
-				return FText::FromString(MoveTemp(Description));
-			})
+			.AccessibleText_Lambda([this, Index] { return ShopCardAccessibleText(Index); })
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.OnClicked_Lambda([this, Index] { OnPickShop.ExecuteIfBound(Index); return FReply::Handled(); })
 		]
@@ -5864,6 +6744,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 
 TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 {
+	ShopCardWidgets.SetNum(FMath::Max(ShopCardWidgets.Num(), Index + 1));
 	if (bMobileLayout)
 	{
 		return ShopOfferCardMobile(Index);
@@ -5904,26 +6785,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				const FShopCard* Card = GetShopCard(Index);
 				return Card && Card->bAvailable && Card->Cost >= 0 && Card->Cost <= State->Materials && OnPickShop.IsBound();
 			})
-			.AccessibleText_Lambda([this, Index]
-			{
-				const FShopCard* Card = GetShopCard(Index);
-				if (!Card)
-				{
-					return FText::GetEmpty();
-				}
-				FString Description = FString::Printf(TEXT("%s. %s. %s. %s"),
-					*Card->Kind.ToString(), *Card->Title.ToString(), *Card->Effect.ToString(), *ShopPriceText(Index).ToString());
-				if (!Card->BuildTag.IsEmpty())
-				{
-					Description += TEXT(". ") + Card->BuildTag.ToString();
-				}
-				const FText Shortage = ShopShortageText(Index);
-				if (!Shortage.IsEmpty())
-				{
-					Description += TEXT(". ") + Shortage.ToString();
-				}
-				return FText::FromString(MoveTemp(Description));
-			})
+			.AccessibleText_Lambda([this, Index] { return ShopCardAccessibleText(Index); })
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.OnClicked_Lambda([this, Index] { OnPickShop.ExecuteIfBound(Index); return FReply::Handled(); })
 		]
@@ -6053,18 +6915,14 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping)
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 6.f)
 			[
-				SNew(STextBlock).AutoWrapText(true)
-				.Visibility_Lambda([this, Index] { return FusionOfferTag(Index).IsEmpty()
-					? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-				.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
-				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 22.f : 14.f); })
-				.ColorAndOpacity_Lambda([this, Index]
-				{
-					const FShopCard* Card = GetShopCard(Index);
-					return FSlateColor(Card && Card->bWeak ? ShortageColor : AccentColor);
-				})
+				ShopCompareWidget(Index)
+			]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+			[
+				FusionOfferTagWidget(Index, bMobileLayout ? 20.f : 13.f, bMobileLayout ? 17.f : 11.5f,
+					[TextWidth] { return TextWidth(); })
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			[
@@ -6096,7 +6954,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				]
 			]
 		];
-	return SNew(SVerticalBox)
+	return SAssignNew(ShopCardWidgets[Index], SVerticalBox)
 		.Visibility_Lambda([this, Index] { return GetShopCard(Index) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 		+ SVerticalBox::Slot().FillHeight(1.f)[ Purchase ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
@@ -6319,6 +7177,13 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipePanel()
 				return State.IsValid() && State->bWeaponFusionEnabled && IsShopInventoryOpen() && bShowFusionRecipes && bFusionSelection
 					? EVisibility::Visible : EVisibility::Collapsed;
 			})
+			+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 0.f)
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this] { return FusionCollectionText(); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
+				.ColorAndOpacity(RewardColor)
+			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 1.f)
 			[
 				SNew(SWS2RecipeSwipePanel)
@@ -6342,12 +7207,19 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipePanel()
 			return State.IsValid() && State->bWeaponFusionEnabled && IsShopInventoryOpen() && bShowFusionRecipes
 				? EVisibility::Visible : EVisibility::Collapsed;
 		})
-		+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 4.f)
+		+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 2.f)
 		[
 			SNew(STextBlock)
 			.Text(FText::FromString(TEXT("REZEPTE · Basis zuerst, dann Zutaten")))
 			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(15.f); })
 			.ColorAndOpacity(LabelColor)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 4.f)
+		[
+			SNew(STextBlock)
+			.Text_Lambda([this] { return FusionCollectionText(); })
+			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
+			.ColorAndOpacity(RewardColor)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -6385,8 +7257,9 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 					{
 						if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FText::GetEmpty();
 						const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
-						return FText::FromString(FString::Printf(TEXT("%s  ·  %s  %d/%d"),
-							*Recipe.Name, *Recipe.Status, Recipe.Progress, Recipe.Total));
+						return FText::FromString(FString::Printf(TEXT("%s  ·  %s  %d/%d%s"),
+							*Recipe.Name, *Recipe.Status, Recipe.Progress, Recipe.Total,
+							WS2HudStyle::IsFusionRecipeDiscovered(Recipe, State->DiscoveredFusions) ? TEXT("  ·  ENTDECKT") : TEXT("")));
 					})
 					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 24.f : 16.f); })
 					.ColorAndOpacity_Lambda([this, Index]
@@ -6419,6 +7292,22 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 					})
 					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 22.f : 14.f, false); })
 					.ColorAndOpacity(LabelColor)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Visibility_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							&& !State->FusionRecipes[Index].PreviewGains.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+					})
+					.Text_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							? FText::FromString(FString(TEXT("Danach: ")) + State->FusionRecipes[Index].PreviewGains) : FText::GetEmpty();
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 13.f, false); })
+					.ColorAndOpacity(RewardColor)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -6544,7 +7433,11 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRowMobile()
 		const bool bPinned = Recipe && FusionGoalId == Recipe->Id;
 		return FText::FromString(bPinned ? TEXT("ZIEL LÖSEN") : TEXT("ZIEL"));
 	};
-			return SNew(SBorder)
+	const auto GainsWrapWidth = [this]
+	{
+		return WS2HudStyle::MobileRecipeGainsWrapWidth(ResponsiveMobileShopWidth());
+	};
+	return SNew(SBorder)
 		.BorderImage(White)
 		.BorderBackgroundColor(ShopPanel)
 		.Padding(FMargin(8.f, 1.f))
@@ -6554,116 +7447,139 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRowMobile()
 				&& GetMobileRecipeCount() > 0 ? EVisibility::Visible : EVisibility::Collapsed;
 		})
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SAssignNew(ShopFusionPrevButton, SWS2FocusButton)
-				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(FMargin(10.f, 1.f))
-				.AccessibleText(FText::FromString(TEXT("Vorheriges Rezept")))
-				.IsEnabled_Lambda([this] { return ClampMobileRecipePage() > 0; })
-				.OnClicked_Lambda([this] { StepMobileRecipePage(-1); return FReply::Handled(); })
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("‹")))
-					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(16.f); })
-					.ColorAndOpacity(AccentColor)
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
-			[
-				SAssignNew(ShopRecipePageText, STextBlock)
-				.Text_Lambda([this]
-				{
-					return FText::FromString(FString::Printf(TEXT("%d/%d"), ClampMobileRecipePage() + 1, FMath::Max(1, GetMobileRecipeCount())));
-				})
-				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
-				.ColorAndOpacity(LabelColor)
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(10.f, 0.f, 10.f, 0.f)
-			[
-				// The formula and its effect share one line when they fit and wrap
-				// as whole blocks at 135 % text or on narrow phones. No ScaleBox
-				// clipping: every word stays inside the row and the arrows stay put.
-				SNew(SWrapBox).HAlign(HAlign_Left).UseAllottedSize(true)
-				+ SWrapBox::Slot().VAlign(VAlign_Center)
-				[
-					SAssignNew(ShopRecipeFormulaText, STextBlock).AutoWrapText(false)
-					.Text_Lambda([RecipeAt]
-					{
-						const FWS2FusionRecipeView* Recipe = RecipeAt();
-						return Recipe ? FText::FromString(WS2HudStyle::MobileFusionRecipeLine(*Recipe)) : FText::GetEmpty();
-					})
-					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
-					.ColorAndOpacity_Lambda([RecipeAt]
-					{
-						const FWS2FusionRecipeView* Recipe = RecipeAt();
-						if (Recipe && (Recipe->bReady || Recipe->bActive)) return RewardColor;
-						if (Recipe && Recipe->bNearlyReady) return FLinearColor(1.f, 0.78f, 0.35f, 1.f);
-						return ValueColor;
-					})
-				]
-				+ SWrapBox::Slot().VAlign(VAlign_Center)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					SAssignNew(ShopFusionPrevButton, SWS2FocusButton)
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.ContentPadding(FMargin(10.f, 1.f))
+					.AccessibleText(FText::FromString(TEXT("Vorheriges Rezept")))
+					.IsEnabled_Lambda([this] { return ClampMobileRecipePage() > 0; })
+					.OnClicked_Lambda([this] { StepMobileRecipePage(-1); return FReply::Handled(); })
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("  —  ")))
-						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(13.f, false); })
-						.ColorAndOpacity(LabelColor)
+						.Text(FText::FromString(TEXT("‹")))
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(16.f); })
+						.ColorAndOpacity(AccentColor)
 					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
+				[
+					SAssignNew(ShopRecipePageText, STextBlock)
+					.Text_Lambda([this]
+					{
+						return FText::FromString(FString::Printf(TEXT("%d/%d"), ClampMobileRecipePage() + 1, FMath::Max(1, GetMobileRecipeCount())));
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
+					.ColorAndOpacity(LabelColor)
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(10.f, 0.f, 10.f, 0.f)
+				[
+					// The formula and its effect share one line when they fit and wrap
+					// as whole blocks at 135 % text or on narrow phones. No ScaleBox
+					// clipping: every word stays inside the row and the arrows stay put.
+					SNew(SWrapBox).HAlign(HAlign_Left).UseAllottedSize(true)
+					+ SWrapBox::Slot().VAlign(VAlign_Center)
 					[
-						SAssignNew(ShopRecipeDescriptionText, STextBlock).AutoWrapText(false)
+						SAssignNew(ShopRecipeFormulaText, STextBlock).AutoWrapText(false)
 						.Text_Lambda([RecipeAt]
 						{
 							const FWS2FusionRecipeView* Recipe = RecipeAt();
-							return FText::FromString(Recipe ? Recipe->Description : FString());
+							return Recipe ? FText::FromString(WS2HudStyle::MobileFusionRecipeLine(*Recipe)) : FText::GetEmpty();
 						})
-						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(13.f, false); })
-						.ColorAndOpacity(LabelColor)
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
+						.ColorAndOpacity_Lambda([RecipeAt]
+						{
+							const FWS2FusionRecipeView* Recipe = RecipeAt();
+							if (Recipe && (Recipe->bReady || Recipe->bActive)) return RewardColor;
+							if (Recipe && Recipe->bNearlyReady) return FLinearColor(1.f, 0.78f, 0.35f, 1.f);
+							return ValueColor;
+						})
 					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					+ SWrapBox::Slot().VAlign(VAlign_Center)
 					[
-						SNew(SSpacer).Size(FVector2D(8.f, 1.f))
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("  —  ")))
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(13.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SAssignNew(ShopRecipeDescriptionText, STextBlock).AutoWrapText(false)
+							.Text_Lambda([RecipeAt]
+							{
+								const FWS2FusionRecipeView* Recipe = RecipeAt();
+								return FText::FromString(Recipe ? Recipe->Description : FString());
+							})
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(13.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SNew(SSpacer).Size(FVector2D(8.f, 1.f))
+						]
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SAssignNew(ShopFusionNextButton, SWS2FocusButton)
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.ContentPadding(FMargin(10.f, 1.f))
+					.AccessibleText(FText::FromString(TEXT("Nächstes Rezept")))
+					.IsEnabled_Lambda([this] { return ClampMobileRecipePage() + 1 < GetMobileRecipeCount(); })
+					.OnClicked_Lambda([this] { StepMobileRecipePage(1); return FReply::Handled(); })
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("›")))
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(16.f); })
+						.ColorAndOpacity(AccentColor)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+				[
+					SAssignNew(ShopFusionGoalButtons[0], SWS2FocusButton)
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.ContentPadding(FMargin(8.f, 3.f))
+					.AccessibleText_Lambda(GoalLabel)
+					.OnClicked_Lambda([this, RecipeAt]
+					{
+						const FWS2FusionRecipeView* Recipe = RecipeAt();
+						if (!Recipe) return FReply::Handled();
+						FusionGoalId = FusionGoalId == Recipe->Id ? FString() : Recipe->Id;
+						return FReply::Handled();
+					})
+					[
+						SNew(STextBlock)
+						.Text_Lambda(GoalLabel)
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f); })
+						.ColorAndOpacity(AccentColor)
 					]
 				]
 			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			+ SVerticalBox::Slot().AutoHeight().Padding(10.f, 0.f, 10.f, 0.f)
 			[
-				SAssignNew(ShopFusionNextButton, SWS2FocusButton)
-				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(FMargin(10.f, 1.f))
-				.AccessibleText(FText::FromString(TEXT("Nächstes Rezept")))
-				.IsEnabled_Lambda([this] { return ClampMobileRecipePage() + 1 < GetMobileRecipeCount(); })
-				.OnClicked_Lambda([this] { StepMobileRecipePage(1); return FReply::Handled(); })
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("›")))
-					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(16.f); })
-					.ColorAndOpacity(AccentColor)
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
-			[
-				SAssignNew(ShopFusionGoalButtons[0], SWS2FocusButton)
-				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(FMargin(8.f, 3.f))
-				.AccessibleText_Lambda(GoalLabel)
-				.OnClicked_Lambda([this, RecipeAt]
+				// Own full-width wrapping row: on narrow phones the preview wraps at
+				// its bound width instead of clipping at the row edge.
+				SAssignNew(ShopRecipeGainsText, STextBlock).AutoWrapText(true)
+				.WrapTextAt_Lambda(GainsWrapWidth)
+				.Visibility_Lambda([RecipeAt]
 				{
 					const FWS2FusionRecipeView* Recipe = RecipeAt();
-					if (!Recipe) return FReply::Handled();
-					FusionGoalId = FusionGoalId == Recipe->Id ? FString() : Recipe->Id;
-					return FReply::Handled();
+					return Recipe && !Recipe->PreviewGains.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 				})
-				[
-					SNew(STextBlock)
-					.Text_Lambda(GoalLabel)
-					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f); })
-					.ColorAndOpacity(AccentColor)
-				]
+				.Text_Lambda([RecipeAt]
+				{
+					const FWS2FusionRecipeView* Recipe = RecipeAt();
+					return Recipe ? FText::FromString(FString(TEXT("Danach: ")) + Recipe->PreviewGains) : FText::GetEmpty();
+				})
+				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(13.f, false); })
+				.ColorAndOpacity(RewardColor)
 			]
 		];
 }
@@ -6718,6 +7634,17 @@ FText SWS2Hud::FusionGoalText() const
 	return FusionGoalMemoText;
 }
 
+FText SWS2Hud::BossPhaseMarkText() const
+{
+	return State.IsValid() ? FText::FromString(WS2HudStyle::BossPhaseCaptionFor(*State)) : FText::GetEmpty();
+}
+
+FText SWS2Hud::FusionCollectionText() const
+{
+	if (!State.IsValid()) return FText::GetEmpty();
+	return FText::FromString(WS2HudStyle::FusionCollectionSummary(State->FusionRecipes, State->DiscoveredFusions));
+}
+
 FText SWS2Hud::FusionPreviewText() const
 {
 	if (!State.IsValid() || !bFusionSelection || PendingFusionRevision != State->ShopRevision) return FText::GetEmpty();
@@ -6730,6 +7657,29 @@ FText SWS2Hud::FusionPreviewText() const
 	TArray<FString> Donors = Target.DonorIds;
 	Donors.Add(Source.WeaponId);
 	Donors.Append(Source.DonorIds);
+	// "Danach" comes from the same merge and tier build the shop fusion applies.
+	TArray<WS2WeaponFusion::FSlot> Slots;
+	for (const FWS2ShopWeaponSlot& SlotView : State->ShopWeaponSlots)
+	{
+		WS2WeaponFusion::FSlot& Slot = Slots.AddDefaulted_GetRef();
+		Slot.Base.Id = SlotView.WeaponId;
+		Slot.Base.Tier = SlotView.Tier != INDEX_NONE ? SlotView.Tier : 0;
+		for (int32 DonorIndex = 0; DonorIndex < SlotView.DonorIds.Num(); ++DonorIndex)
+		{
+			FWS2FusionIngredient& Donor = Slot.Donors.AddDefaulted_GetRef();
+			Donor.Id = SlotView.DonorIds[DonorIndex];
+			Donor.Tier = SlotView.DonorTiers.IsValidIndex(DonorIndex) ? SlotView.DonorTiers[DonorIndex] : 0;
+		}
+	}
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const auto Allowed = [&Db](const FWS2FusionIngredient& Ingredient)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Ingredient.Id);
+		return Def && Def->Tiers.IsValidIndex(Ingredient.Tier);
+	};
+	const FString Gains = WS2WeaponFusion::PreviewFusionGains(Slots, PendingFusionTarget, PendingFusionSource,
+		State->bWeaponFusionEnabled, Allowed);
+	const FString GainsSuffix = Gains.IsEmpty() ? FString() : FString::Printf(TEXT("  ·  Danach: %s"), *Gains);
 	for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
 	{
 		if (Recipe.BaseId != Target.WeaponId) continue;
@@ -6738,31 +7688,77 @@ FText SWS2Hud::FusionPreviewText() const
 		{
 			if (!Donors.Contains(Required)) { bAll = false; break; }
 		}
-		if (bAll) return FText::FromString(FString::Printf(TEXT("Wird: %s · %s"), *Recipe.Name, *Recipe.Description));
+		if (bAll) return FText::FromString(FString::Printf(TEXT("Wird: %s · %s%s"), *Recipe.Name, *Recipe.Description, *GainsSuffix));
 	}
-	return FText::FromString(FString::Printf(TEXT("Wird: Experiment · %d Zutaten, keine Rezeptwirkung"), Donors.Num() + 1));
+	return FText::FromString(FString::Printf(TEXT("Wird: Experiment · %d Zutaten, keine Rezeptwirkung%s"), Donors.Num() + 1, *GainsSuffix));
+}
+
+TSharedRef<SWidget> SWS2Hud::FusionOfferTagWidget(int32 Index, float TagSize, float DetailSize, TFunction<float()> WrapWidth)
+{
+	ShopFusionTagTexts.SetNum(FMath::Max(ShopFusionTagTexts.Num(), Index + 1));
+	ShopFusionPreviewTexts.SetNum(FMath::Max(ShopFusionPreviewTexts.Num(), Index + 1));
+	ShopFusionMissingTexts.SetNum(FMath::Max(ShopFusionMissingTexts.Num(), Index + 1));
+	const auto WrapAt = [WrapWidth]() { return FMath::Max(80.f, WrapWidth() - 6.f); };
+	return SNew(SVerticalBox)
+		.Visibility_Lambda([this, Index] { return FusionOfferTag(Index).IsEmpty()
+			? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SAssignNew(ShopFusionTagTexts[Index], STextBlock)
+			.AutoWrapText(true)
+			.WrapTextAt_Lambda(WrapAt)
+			.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
+			.Font_Lambda([this, TagSize] { return WS2InterfaceStyle::HudFont(TagSize); })
+			.ColorAndOpacity_Lambda([this, Index]
+			{
+				const FShopCard* Card = GetShopCard(Index);
+				return FSlateColor(Card && Card->bWeak ? ShortageColor : AccentColor);
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 0.f)
+		[
+			SAssignNew(ShopFusionPreviewTexts[Index], STextBlock)
+			.AutoWrapText(true)
+			.WrapTextAt_Lambda(WrapAt)
+			.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			.Visibility_Lambda([this, Index] { return FusionOfferPreview(Index).IsEmpty()
+				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			.Text_Lambda([this, Index] { return FusionOfferPreview(Index); })
+			.Font_Lambda([this, DetailSize] { return WS2InterfaceStyle::HudFont(DetailSize, false); })
+			.ColorAndOpacity(RewardColor)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 0.f)
+		[
+			SAssignNew(ShopFusionMissingTexts[Index], STextBlock)
+			.AutoWrapText(true)
+			.WrapTextAt_Lambda(WrapAt)
+			.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			.Visibility_Lambda([this, Index] { return FusionOfferMissing(Index).IsEmpty()
+				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			.Text_Lambda([this, Index] { return FusionOfferMissing(Index); })
+			.Font_Lambda([this, DetailSize] { return WS2InterfaceStyle::HudFont(DetailSize, false); })
+			.ColorAndOpacity(ShortageColor)
+		];
 }
 
 FText SWS2Hud::FusionOfferTag(int32 Index) const
 {
-	if (!State.IsValid() || !State->ShopOffers.IsValidIndex(Index)) return FText::GetEmpty();
-	if (const FShopCard* Card = GetShopCard(Index); Card && !Card->BuildTag.IsEmpty())
-	{
-		return Card->BuildTag;
-	}
-	const FString& Id = State->ShopOffers[Index].Id;
-	if (!FusionGoalId.IsEmpty())
-	{
-		const FWS2FusionRecipeView* Recipe = State->FusionRecipes.FindByPredicate(
-			[this](const FWS2FusionRecipeView& Entry) { return Entry.Id == FusionGoalId; });
-		if (Recipe)
-		{
-			if (Id == Recipe->BaseId) return FText::FromString(FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe->Name));
-			if (Recipe->Requires.Contains(Id)) return FText::FromString(FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe->Name));
-		}
-	}
-	const FString Hint = WS2HudStyle::FusionOfferHint(Id, State->FusionRecipes, State->ShopWeaponSlots, State->bWeaponFusionEnabled);
-	return FText::FromString(Hint);
+	const FShopCard* Card = GetShopCard(Index);
+	if (!Card) return FText::GetEmpty();
+	return Card->BuildTag.IsEmpty() ? Card->FusionTag : Card->BuildTag;
+}
+
+FText SWS2Hud::FusionOfferPreview(int32 Index) const
+{
+	const FShopCard* Card = GetShopCard(Index);
+	return Card && Card->BuildTag.IsEmpty() ? Card->FusionPreview : FText::GetEmpty();
+}
+
+FText SWS2Hud::FusionOfferMissing(int32 Index) const
+{
+	const FShopCard* Card = GetShopCard(Index);
+	return Card && Card->BuildTag.IsEmpty() ? Card->FusionMissing : FText::GetEmpty();
 }
 
 FText SWS2Hud::ToastText() const
@@ -7048,6 +8044,16 @@ FString SWS2Hud::GetArenaIntroSublineForTest() const
 	return ArenaIntroSubline().ToString();
 }
 
+FString SWS2Hud::GetArenaIntroRuleForTest() const
+{
+	return ArenaIntroRule().ToString();
+}
+
+FString SWS2Hud::GetArenaRuleLineForTest() const
+{
+	return ArenaRuleText().ToString();
+}
+
 FLinearColor SWS2Hud::GetArenaIntroColorForTest() const
 {
 	return ArenaIntroColor();
@@ -7132,6 +8138,207 @@ FString SWS2Hud::GetResultSummaryDisplayTextForTest() const
 {
 	return ResultSummaryDisplayText();
 }
+
+TArray<float> SWS2Hud::GetBossPhaseMarksForTest() const
+{
+	return State.IsValid() ? WS2HudStyle::BossPhaseMarksFor(*State) : TArray<float>();
+}
+
+FString SWS2Hud::GetBossPhaseMarkTextForTest() const
+{
+	return BossPhaseMarkText().ToString();
+}
+
+FString SWS2Hud::GetFusionPreviewTextForTest() const
+{
+	return FusionPreviewText().ToString();
+}
+
+void SWS2Hud::SetPendingFusionForTest(int32 Target, int32 Source)
+{
+	bFusionSelection = true;
+	PendingFusionTarget = Target;
+	PendingFusionSource = Source;
+	PendingFusionRevision = State.IsValid() ? State->ShopRevision : INDEX_NONE;
+}
+
+FString SWS2Hud::GetFusionCollectionSummaryForTest() const
+{
+	return FusionCollectionText().ToString();
+}
+
+int32 SWS2Hud::GetShopCompareRowCountForTest(int32 Index) const
+{
+	if (ShopCompareBoxes.IsValidIndex(Index) && ShopCompareBoxes[Index].IsValid())
+	{
+		ShopCompareBoxes[Index]->SyncRows();
+		return ShopCompareBoxes[Index]->GetRowCountForTest();
+	}
+	const FShopCard* Card = GetShopCard(Index);
+	return Card ? Card->CompareLines.Num() : 0;
+}
+
+FString SWS2Hud::GetShopCompareLineForTest(int32 Index, int32 Row) const
+{
+	if (ShopCompareBoxes.IsValidIndex(Index) && ShopCompareBoxes[Index].IsValid())
+	{
+		ShopCompareBoxes[Index]->SyncRows();
+		return ShopCompareBoxes[Index]->GetLineForTest(Row);
+	}
+	const FShopCard* Card = GetShopCard(Index);
+	return Card && Card->CompareLines.IsValidIndex(Row) ? Card->CompareLines[Row].ToString() : FString();
+}
+
+FString SWS2Hud::GetShopCardAccessibleTextForTest(int32 Index) const
+{
+	return ShopCardAccessibleText(Index).ToString();
+}
+
+FString SWS2Hud::GetMobileRecipeGainsTextForTest() const
+{
+	return ShopRecipeGainsText.IsValid() ? ShopRecipeGainsText->GetText().ToString() : FString();
+}
+
+bool SWS2Hud::MobileRecipeGainsWrapEnabledForTest() const
+{
+	return ShopRecipeGainsText.IsValid() && ShopRecipeGainsText->GetAutoWrapText();
+}
+
+FString SWS2Hud::GetShopFusionTagForTest(int32 Index) const
+{
+	return FusionOfferTag(Index).ToString();
+}
+
+FString SWS2Hud::GetShopFusionPreviewForTest(int32 Index) const
+{
+	return FusionOfferPreview(Index).ToString();
+}
+
+FString SWS2Hud::GetShopFusionMissingForTest(int32 Index) const
+{
+	return FusionOfferMissing(Index).ToString();
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetShopFusionTagWidgetForTest(int32 Index) const
+{
+	return ShopFusionTagTexts.IsValidIndex(Index) ? ShopFusionTagTexts[Index] : nullptr;
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetShopFusionPreviewWidgetForTest(int32 Index) const
+{
+	return ShopFusionPreviewTexts.IsValidIndex(Index) ? ShopFusionPreviewTexts[Index] : nullptr;
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetShopFusionMissingWidgetForTest(int32 Index) const
+{
+	return ShopFusionMissingTexts.IsValidIndex(Index) ? ShopFusionMissingTexts[Index] : nullptr;
+}
+
+void SWS2Hud::SetLogicalViewportForTest(const FVector2D& Size)
+{
+	GWS2TestLogicalViewport = Size;
+}
+#endif
+
+bool SWS2Hud::HasShopCardsWithExtraRows() const
+{
+	if (!State.IsValid() || !State->bShopOpen || State->bWaitingForShopPeers) return false;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		const FShopCard* Card = GetShopCard(Index);
+		if (Card && Card->CompareLines.Num() > 4) return true;
+	}
+	return false;
+}
+
+void SWS2Hud::UpdateShopCardsScrollLimit()
+{
+	if (!State.IsValid() || !State->bShopOpen || State->bWaitingForShopPeers || !LayoutShopCardsRow.IsValid())
+	{
+		if (ShopCardsHeightLimit != 0.f || ShopCardsRowMinHeight != 0.f)
+		{
+			ShopCardsHeightLimit = 0.f;
+			ShopCardsRowMinHeight = 0.f;
+			Invalidate(EInvalidateWidgetReason::Layout);
+			for (const TSharedPtr<SWidget>& Frame : ShopCardFrames)
+			{
+				if (Frame.IsValid()) Frame->Invalidate(EInvalidateWidgetReason::Layout);
+			}
+		}
+		return;
+	}
+	float Limit = 0.f;
+	float MaxCardHeight = 0.f;
+	bool bHasExtraRows = false;
+	const int32 CardCount = FMath::Min(ShopCardWidgets.Num(), 4);
+	for (int32 Index = 0; Index < CardCount; ++Index)
+	{
+		if (!GetShopCard(Index) || !ShopCardWidgets[Index].IsValid()) continue;
+		const float CardHeight = static_cast<float>(ShopCardWidgets[Index]->GetDesiredSize().Y);
+		if (CardHeight < 1.f) continue;
+		MaxCardHeight = FMath::Max(MaxCardHeight, CardHeight);
+		float ExtraHeight = 0.f;
+		if (ShopCompareBoxes.IsValidIndex(Index) && ShopCompareBoxes[Index].IsValid()
+			&& ShopCompareBoxes[Index]->GetRowCount() > 4)
+		{
+			bHasExtraRows = true;
+			ExtraHeight = ShopCompareBoxes[Index]->GetExtraHeightBeyondRows(4);
+		}
+		Limit = FMath::Max(Limit, CardHeight - ExtraHeight);
+	}
+	if (!bHasExtraRows)
+	{
+		Limit = 0.f;
+	}
+	// Without extra rows all cards keep the old equal row height (the tallest
+	// card). With extra rows every card keeps the height it has with four
+	// rows, so the cards next to a tall card stay visually unchanged.
+	const float MinHeight = bHasExtraRows ? Limit : MaxCardHeight;
+	if (FMath::Abs(Limit - ShopCardsHeightLimit) > 0.5f || FMath::Abs(MinHeight - ShopCardsRowMinHeight) > 0.5f)
+	{
+		ShopCardsHeightLimit = Limit;
+		ShopCardsRowMinHeight = MinHeight;
+		Invalidate(EInvalidateWidgetReason::Layout);
+		// The minimum lives on the card frames; mark them dirty so the bound
+		// MinDesiredHeight attribute is polled again.
+		for (const TSharedPtr<SWidget>& Frame : ShopCardFrames)
+		{
+			if (Frame.IsValid()) Frame->Invalidate(EInvalidateWidgetReason::Layout);
+		}
+	}
+}
+
+#if !UE_BUILD_SHIPPING
+void SWS2Hud::UpdateShopCardsScrollLimitForTest()
+{
+	UpdateShopCardsScrollLimit();
+	Invalidate(EInvalidateWidgetReason::Layout);
+}
+
+TSharedPtr<SScrollBox> SWS2Hud::GetShopCardsRegionWidgetForTest() const
+{
+	return LayoutShopCardsScroll;
+}
+
+TSharedPtr<SWidget> SWS2Hud::GetShopCardsRowWidgetForTest() const
+{
+	return LayoutShopCardsRow;
+}
+
+TSharedPtr<SWidget> SWS2Hud::GetShopCardWidgetForTest(int32 Index) const
+{
+	return ShopCardWidgets.IsValidIndex(Index) ? ShopCardWidgets[Index] : nullptr;
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetShopCompareRowWidgetForTest(int32 Index, int32 Row) const
+{
+	if (ShopCompareBoxes.IsValidIndex(Index) && ShopCompareBoxes[Index].IsValid())
+	{
+		ShopCompareBoxes[Index]->SyncRows();
+		return ShopCompareBoxes[Index]->GetRowWidgetForTest(Row);
+	}
+	return nullptr;
+}
 #endif
 
 FText SWS2Hud::FlowText() const
@@ -7186,6 +8393,7 @@ void SWS2Hud::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime
 	}
 	RebuildSynergyHintRows();
 	RebuildWeaponRows();
+	UpdateShopCardsScrollLimit();
 	AdvanceOnboardingHint(InDeltaTime);
 }
 

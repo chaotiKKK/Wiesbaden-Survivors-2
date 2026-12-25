@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
+#include "WS2HudLayout.h"
 #include "WS2RunState.h"
 
 namespace WS2 { struct FWeaponDef; }
@@ -13,6 +14,8 @@ class SBorder;
 class SButton;
 class SEditableTextBox;
 class SHorizontalBox;
+class SWS2ShopCompareBox;
+class SScrollBox;
 class STextBlock;
 class SVerticalBox;
 class UTexture2D;
@@ -94,9 +97,26 @@ namespace WS2HudStyle
 	WS2UI_API FString FusionOverview(const TArray<FWS2FusionRecipeView>& Recipes, bool bFusionEnabled);
 	/** Mobile recipe strip line; names missing partners in every open state. */
 	WS2UI_API FString MobileFusionRecipeLine(const FWS2FusionRecipeView& Recipe);
-	/** Fusion fit tag for a shop offer based on the owned weapons, empty when nothing fits. */
-	WS2UI_API FString FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
-		const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled);
+	/** Wrap width for the mobile "Danach:" row: full panel width minus insets and row padding. */
+	WS2UI_API float MobileRecipeGainsWrapWidth(float ShopPanelWidth);
+	/** Fusion decision help for one shop offer, derived from the real recipes and owned slots. */
+	struct WS2UI_API FWS2OfferFusionInfo
+	{
+		/** Headline: "FUSION MIT DEINER WAFFE", "FUSIONSBASIS" or "FUSIONSZUTAT". */
+		FString Tag;
+		/** "Wird <Name> · Danach: <gains>" from the same recipe preview as the real fusion. */
+		FString Preview;
+		/** "Fehlt nur noch: <Name>" or "Fehlt: <Name, Name>"; empty when the fusion is ready. */
+		FString Missing;
+		FString RecipeId;
+		bool bMatched = false;
+		bool bReady = false;
+		bool bWithOwnedWeapon = false;
+		bool bMatchesGoal = false;
+	};
+	WS2UI_API FWS2OfferFusionInfo DescribeOfferFusion(const FString& OfferId, int32 OfferTier,
+		const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled,
+		const FString& GoalRecipeId = FString());
 	/** Build guidance for a level-up card: what it strengthens, what is weak now. */
 	struct WS2UI_API FLevelOfferGuide
 	{
@@ -109,6 +129,22 @@ namespace WS2HudStyle
 	WS2UI_API int32 DamageNumberDrawLimit();
 	/** Short build tip shown in the shop header. */
 	WS2UI_API FString ShopBuildHelp(bool bFusionEnabled);
+	/** One "aktuell → nach dem Kauf" line: "Schaden: 20 % → 30 % (+10 %)" / "(unverändert)". */
+	WS2UI_API FString FormatOfferCompareLine(const FWS2OfferCompareRow& Row);
+	/** 0 neutral/new, 1 improvement, 2 drawback, 3 unchanged. */
+	WS2UI_API int32 OfferCompareKind(const FWS2OfferCompareRow& Row);
+	/** Upcoming boss phase-switch HP fractions (0..1) not reached yet. */
+	WS2UI_API TArray<float> BossPhaseMarksForThresholds(const TArray<float>& PhaseAt, int32 BossPhase);
+	/** Caption under the boss bar: next switch threshold or "LETZTE PHASE". */
+	WS2UI_API FString BossPhaseCaptionForThresholds(const TArray<float>& PhaseAt, int32 BossPhase);
+	/** Upcoming switch marks of the active boss named in the HUD state. */
+	WS2UI_API TArray<float> BossPhaseMarksFor(const FWS2RunState& State);
+	/** Caption of the active boss named in the HUD state. */
+	WS2UI_API FString BossPhaseCaptionFor(const FWS2RunState& State);
+	/** "SAMMLUNG · x von y entdeckt"; y is the number of real recipes shown. */
+	WS2UI_API FString FusionCollectionSummary(const TArray<FWS2FusionRecipeView>& Recipes, const TArray<FString>& DiscoveredIds);
+	/** True when the profile has built this recipe. */
+	WS2UI_API bool IsFusionRecipeDiscovered(const FWS2FusionRecipeView& Recipe, const TArray<FString>& DiscoveredIds);
 }
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
@@ -149,6 +185,8 @@ public:
 	float GetTopHudStackBottomFraction() const;
 	/** Keeps the right footer end clear while the viewport LAN chat button is offered. */
 	void SetLanChatCornerVisible(bool bVisible);
+	/** Tells the mobile HUD where the active touch profile sits so cards stay clear. */
+	void SetMobileTouchHudParams(const WS2HudLayout::FMobileTouchHudParams& Params);
 	/** Number of fusion recipe pages in the mobile pager (runtime, also in Shipping). */
 	int32 GetMobileRecipeCount() const;
 	/** Visibility rules of the saved HUD profile (Full / Compact / Minimal). */
@@ -236,6 +274,8 @@ public:
 	bool IsArenaIntroVisible() const;
 	FString GetArenaIntroTitleForTest() const;
 	FString GetArenaIntroSublineForTest() const;
+	FString GetArenaIntroRuleForTest() const;
+	FString GetArenaRuleLineForTest() const;
 	FLinearColor GetArenaIntroColorForTest() const;
 	FString GetArenaMoodLineForTest() const;
 	FLinearColor GetArenaMoodColorForTest() const;
@@ -250,6 +290,39 @@ public:
 	/** Wrapped result strings exactly as the result panel renders them. */
 	FString GetResultProgressDisplayTextForTest() const;
 	FString GetResultSummaryDisplayTextForTest() const;
+	/** Boss phase marks and caption painted on the boss bar. */
+	TArray<float> GetBossPhaseMarksForTest() const;
+	FString GetBossPhaseMarkTextForTest() const;
+	/** Fusion preview with the currently pending selection. */
+	FString GetFusionPreviewTextForTest() const;
+	void SetPendingFusionForTest(int32 Target, int32 Source);
+	FString GetFusionCollectionSummaryForTest() const;
+	/** Rendered "aktuell → nach Kauf" lines of the real card widget (desktop, mobile and screenreader). */
+	int32 GetShopCompareRowCountForTest(int32 Index) const;
+	FString GetShopCompareLineForTest(int32 Index, int32 Row) const;
+	FString GetShopCardAccessibleTextForTest(int32 Index) const;
+	/** Mobile recipe row: "Danach:" text and whether it wraps instead of clipping. */
+	FString GetMobileRecipeGainsTextForTest() const;
+	bool MobileRecipeGainsWrapEnabledForTest() const;
+	/** Shop card fusion lines (headline, preview, missing) and the real widgets behind them. */
+	FString GetShopFusionTagForTest(int32 Index) const;
+	FString GetShopFusionPreviewForTest(int32 Index) const;
+	FString GetShopFusionMissingForTest(int32 Index) const;
+	TSharedPtr<STextBlock> GetShopFusionTagWidgetForTest(int32 Index) const;
+	TSharedPtr<STextBlock> GetShopFusionPreviewWidgetForTest(int32 Index) const;
+	TSharedPtr<STextBlock> GetShopFusionMissingWidgetForTest(int32 Index) const;
+	/** Real Slate widgets and viewport override for geometry layout tests. */
+	static void SetLogicalViewportForTest(const FVector2D& Size);
+	TSharedPtr<SWidget> GetShopPanelWidgetForTest() const { return ShopPanelWidget; }
+	TSharedPtr<SScrollBox> GetShopCardsRegionWidgetForTest() const;
+	TSharedPtr<SWidget> GetShopCardsRowWidgetForTest() const;
+	TSharedPtr<SWidget> GetShopCardWidgetForTest(int32 Index) const;
+	TSharedPtr<STextBlock> GetShopCompareRowWidgetForTest(int32 Index, int32 Row) const;
+	TSharedPtr<SWidget> GetMobileRecipeGainsWidgetForTest() const { return ShopRecipeGainsText; }
+	TSharedPtr<SWidget> GetMobileRecipePanelWidgetForTest() const { return LayoutShopRecipePanel; }
+	void UpdateShopCardsScrollLimitForTest();
+	float GetShopCardsHeightLimitForTest() const { return ShopCardsHeightLimit; }
+	float GetShopCardsRowMinHeightForTest() const { return ShopCardsRowMinHeight; }
 #endif
 	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
 	void ClearMaterialFlights();
@@ -296,6 +369,9 @@ private:
 	int32 PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
 	void WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const;
 	FVector2D LogicalViewportSize() const;
+	float MobileTouchTopLeftShift() const;
+	float MobileTouchStackRightInset() const;
+	float MobileTouchStackReserve() const;
 	float ResponsiveMobileWidth(float Preferred, float Fraction) const;
 	float ResponsiveMobileShopWidth() const;
 	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
@@ -340,6 +416,11 @@ private:
 	TSharedPtr<SBox> LayoutShopHeader;
 	TSharedPtr<SBorder> LayoutShopPreview;
 	TSharedPtr<SWidget> LayoutShopCardsRow;
+	TSharedPtr<SScrollBox> LayoutShopCardsScroll;
+	/** Local design height where the cards region scrolls; 0 leaves cards uncapped. */
+	float ShopCardsHeightLimit = 0.f;
+	/** Minimum height of every shop card: the normal row height, or the four-row equivalent once extra rows cap the region. */
+	float ShopCardsRowMinHeight = 0.f;
 	TSharedPtr<SWidget> LayoutShopInventory;
 	TSharedPtr<SWidget> LayoutShopFusionInfoRow;
 	TSharedPtr<SWidget> LayoutShopRecipePanel;
@@ -372,11 +453,18 @@ private:
 	TSharedPtr<SButton> ShopFusionNextButton;
 	TSharedPtr<STextBlock> ShopRecipeFormulaText;
 	TSharedPtr<STextBlock> ShopRecipeDescriptionText;
+	TSharedPtr<STextBlock> ShopRecipeGainsText;
 	TSharedPtr<STextBlock> ShopRecipePageText;
-	TArray<TSharedPtr<STextBlock>> ShopEffectTexts;
+		TArray<TSharedPtr<STextBlock>> ShopEffectTexts;
 	TArray<TSharedPtr<STextBlock>> ShopTitleTexts;
 	TArray<TSharedPtr<STextBlock>> ShopPriceTexts;
+	TArray<TSharedPtr<STextBlock>> ShopFusionTagTexts;
+	TArray<TSharedPtr<STextBlock>> ShopFusionPreviewTexts;
+	TArray<TSharedPtr<STextBlock>> ShopFusionMissingTexts;
 	TArray<TSharedPtr<SWidget>> ShopCardWidgets;
+	/** SBox wrapper of each shop card that applies the measured row minimum height. */
+	TArray<TSharedPtr<SWidget>> ShopCardFrames;
+	TArray<TSharedPtr<SWS2ShopCompareBox>> ShopCompareBoxes;
 	TSharedPtr<SButton> RestartRunButton;
 	TSharedPtr<SButton> LeaveRunButton;
 	TSharedPtr<SButton> SaveReportButton;
@@ -395,7 +483,14 @@ private:
 		bool bReserved = false;
 		bool bShowFullEffect = false;
 		FText BuildTag;
+		/** Fusion lines computed from the recipe data and owned slots. */
+		FText FusionTag;
+		FText FusionPreview;
+		FText FusionMissing;
 		bool bWeak = false;
+		/** "Aktuell → nach dem Kauf" lines for this card. */
+		TArray<FText> CompareLines;
+		TArray<int32> CompareKinds;
 	};
 	FText WaveText() const;
 	FText TimerText() const;
@@ -412,6 +507,8 @@ private:
 	FLinearColor ArenaMoodColor() const;
 	FText ArenaIntroTitle() const;
 	FText ArenaIntroSubline() const;
+	FText ArenaIntroRule() const;
+	FText ArenaRuleText() const;
 	FLinearColor ArenaIntroColor() const;
 	bool ArenaIntroVisible() const;
 	FText FlowCalloutText() const;
@@ -527,7 +624,16 @@ private:
 	EVisibility CompactSecondaryUpgradeBadgeVisibility() const;
 	FText FusionGoalText() const;
 	FText FusionPreviewText() const;
+	FText BossPhaseMarkText() const;
+	FText FusionCollectionText() const;
+	TSharedRef<SWidget> ShopCompareWidget(int32 Index);
+	FText ShopCardAccessibleText(int32 Index) const;
+	bool HasShopCardsWithExtraRows() const;
+	void UpdateShopCardsScrollLimit();
 	FText FusionOfferTag(int32 Index) const;
+	FText FusionOfferPreview(int32 Index) const;
+	FText FusionOfferMissing(int32 Index) const;
+	TSharedRef<SWidget> FusionOfferTagWidget(int32 Index, float TagSize, float DetailSize, TFunction<float()> WrapWidth);
 	TSharedRef<SWidget> FusionRecipePanel();
 	TSharedRef<SWidget> FusionRecipeRow(int32 Index);
 	TSharedRef<SWidget> FusionRecipeRowMobile();
@@ -609,6 +715,7 @@ private:
 	TAttribute<FText> EvadeShortcut;
 	TAttribute<FText> MovementShortcut;
 	bool bMobileLayout = false;
+	WS2HudLayout::FMobileTouchHudParams MobileTouchParams;
 	mutable FString CachedResultSummarySource;
 	mutable FString CachedResultSummaryDisplay;
 	mutable int32 CachedResultSummaryPercent = -1;

@@ -100,6 +100,31 @@ namespace
 		return NearestStep(Clamped, OffsetSteps, static_cast<int32>(UE_ARRAY_COUNT(OffsetSteps)));
 	}
 
+	// Glyph above label, shrunk together when larger text settings exceed the fixed button cell.
+	TSharedRef<SWidget> ButtonFace(const TCHAR* Glyph, const TCHAR* Label, float GlyphFont, float LabelFont,
+		bool bBoldLabel, float LabelGap)
+	{
+		return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+			.HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Glyph))
+					.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
+					.ColorAndOpacity(WS2InterfaceStyle::Text)
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(LabelGap, 0.f)
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Label))
+					.Font_Lambda([LabelFont, bBoldLabel] { return WS2InterfaceStyle::Font(LabelFont, bBoldLabel); })
+					.ColorAndOpacity(WS2InterfaceStyle::Text)
+				]
+			];
+	}
+
 	TSharedRef<SWidget> TouchButton(WS2Touch::EAction Action, const TCHAR* Glyph, float Cell,
 		const TSharedPtr<WS2Touch::FHandlers>& Handlers, bool bPrimary)
 	{
@@ -133,27 +158,9 @@ namespace
 					}
 				})
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(Glyph))
-						.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
-						.ColorAndOpacity(WS2InterfaceStyle::Text)
-					]
-									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(2.f, 0.f)
-				[
-					SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
-					.HAlign(HAlign_Center).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(WS2Touch::ActionLabel(Action)))
-						.Font_Lambda([LabelFont] { return WS2InterfaceStyle::Font(LabelFont, false); })
-						.ColorAndOpacity(WS2InterfaceStyle::Text)
-					]
+					ButtonFace(Glyph, WS2Touch::ActionLabel(Action), GlyphFont, LabelFont, false, 2.f)
 				]
-			]
-		];
+			];
 	}
 
 	TSharedRef<SWidget> EmptyCell(float Cell)
@@ -193,25 +200,7 @@ namespace
 					}
 				})
 				[
-					SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
-					.Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("Y")))
-							.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
-							.ColorAndOpacity(WS2InterfaceStyle::Text)
-						]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("Schelle")))
-							.Font_Lambda([LabelFont] { return WS2InterfaceStyle::Font(LabelFont); })
-							.ColorAndOpacity(WS2InterfaceStyle::Text)
-						]
-					]
+					ButtonFace(TEXT("Y"), TEXT("Schelle"), GlyphFont, LabelFont, true, 0.f)
 				]
 			];
 	}

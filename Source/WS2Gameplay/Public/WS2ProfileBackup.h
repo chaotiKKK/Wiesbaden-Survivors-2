@@ -25,6 +25,9 @@ struct FWS2ProfileSnapshot
 	int32 FirstStepsMask = 0;
 	bool bFirstStepsDone = false;
 	int32 FirstStepsVersion = 0;
+	TArray<FString> DiscoveredFusions;
+	/** False for old exports without the discoveredFusions line; ApplyTo then keeps the stored collection. */
+	bool bHasDiscoveredFusions = false;
 
 	static FWS2ProfileSnapshot FromSaveGame(const UWS2SaveGame& Save);
 	void ApplyTo(UWS2SaveGame& Save) const;

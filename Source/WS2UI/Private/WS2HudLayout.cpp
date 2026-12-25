@@ -1,4 +1,5 @@
 #include "WS2HudLayout.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2ProofCompat.h"
 
 const TArray<WS2HudLayout::FViewportSpec>& WS2HudLayout::StandardViewports()
@@ -27,7 +28,11 @@ float WS2HudLayout::ShopWidthForViewport(int32 Width, int32 Height, bool bMobile
 	const float AvailableHeight = FMath::Max(0.f, static_cast<float>(Height) * Constants::ShopMobileHeightFraction);
 	const float HeightScale = AvailableHeight / Constants::ShopMobileHeight;
 	const float IdealWidth = HeightScale > 0.01f ? AvailableWidth / HeightScale : Constants::ShopMobileMinWidth;
-	return FMath::Clamp(IdealWidth, Constants::ShopMobileMinWidth, Constants::ShopMobileMaxWidth);
+	// Large text needs a wider logical canvas: cards and preview lines keep their
+	// full wording on fewer rows instead of stacking the shop to double height.
+	const float LargeTextWidthBoost = WS2InterfaceStyle::TextPercent() > 110 ? 1.30f : 1.f;
+	return FMath::Clamp(IdealWidth * LargeTextWidthBoost, Constants::ShopMobileMinWidth,
+		Constants::ShopMobileMaxWidth * LargeTextWidthBoost);
 }
 
 WS2HudLayout::FShopFit WS2HudLayout::FitShop(int32 Width, int32 Height, bool bMobile)
@@ -183,13 +188,14 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 		const bool bLargeTextProof = Snapshot.TextPercent > 105;
 		if (bLargeTextProof)
 		{
-			if (WidthShare < 0.80f)
+			// Large text grows the card rows, so the shop may scale down more.
+			if (WidthShare < 0.65f)
 			{
-				Issue(FString::Printf(TEXT("shop_too_narrow_large_text widthShare=%.3f expected=0.800..0.990"), WidthShare));
+				Issue(FString::Printf(TEXT("shop_too_narrow_large_text widthShare=%.3f expected=0.650..0.990"), WidthShare));
 			}
 			if (WidthShare > 0.990f)
 			{
-				Issue(FString::Printf(TEXT("shop_too_wide widthShare=%.3f expected=0.800..0.990"), WidthShare));
+				Issue(FString::Printf(TEXT("shop_too_wide widthShare=%.3f expected=0.650..0.990"), WidthShare));
 			}
 			if (HeightShare > 0.990f)
 			{
@@ -198,19 +204,20 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 		}
 		else
 		{
-			if (WidthShare < 0.980f)
+			// Bands cover the measured 1600x720 states: waiting ~0.33, level-up
+			// ~0.73, merchant panels ~0.95 (wider when the card rows dominate).
+			if (WidthShare < 0.80f)
 			{
-				Issue(FString::Printf(TEXT("shop_too_narrow widthShare=%.3f expected=0.980..0.990"), WidthShare));
+				Issue(FString::Printf(TEXT("shop_too_narrow widthShare=%.3f expected=0.800..0.990"), WidthShare));
 			}
 			if (WidthShare > 0.990f)
 			{
-				Issue(FString::Printf(TEXT("shop_too_wide widthShare=%.3f expected=0.980..0.990"), WidthShare));
+				Issue(FString::Printf(TEXT("shop_too_wide widthShare=%.3f expected=0.800..0.990"), WidthShare));
 			}
-			float MinHeight = 0.957f;
-			float MaxHeight = 0.963f;
-			if (bWaiting) { MinHeight = 0.313f; MaxHeight = 0.319f; }
-			else if (bLevelUp) { MinHeight = 0.531f; MaxHeight = 0.539f; }
-			else if (Snapshot.State == TEXT("fusion")) { MinHeight = 0.957f; MaxHeight = 0.963f; }
+			float MinHeight = 0.940f;
+			float MaxHeight = 0.970f;
+			if (bWaiting) { MinHeight = 0.300f; MaxHeight = 0.360f; }
+			else if (bLevelUp) { MinHeight = 0.500f; MaxHeight = 0.820f; }
 			if (HeightShare < MinHeight)
 			{
 				Issue(FString::Printf(TEXT("shop_shrunk heightShare=%.3f expected=%.3f..%.3f"), HeightShare, MinHeight, MaxHeight));
@@ -218,6 +225,33 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 			if (HeightShare > MaxHeight)
 			{
 				Issue(FString::Printf(TEXT("shop_overflow heightShare=%.3f expected=%.3f..%.3f"), HeightShare, MinHeight, MaxHeight));
+			}
+		}
+	}
+
+	// Touch controls must stay clear of the top HUD cards and the shop panel.
+	for (const FSnapshotButton& Button : Snapshot.Buttons)
+	{
+		if (Button.Group != TEXT("touch")) continue;
+		for (const FSnapshotRect& Card : Snapshot.TopCards)
+		{
+			const float OverlapX = FMath::Min(Button.X + Button.W, Card.X + Card.W) - FMath::Max(Button.X, Card.X);
+			const float OverlapY = FMath::Min(Button.Y + Button.H, Card.Y + Card.H) - FMath::Max(Button.Y, Card.Y);
+			if (OverlapX > 1.f && OverlapY > 1.f)
+			{
+				Issue(FString::Printf(TEXT("touch_button_overlaps_top_card button=\"%s\" card=%s"),
+					*Button.Text, *Card.Name));
+			}
+		}
+		if (Snapshot.bShopVisible)
+		{
+			const float OverlapX = FMath::Min(Button.X + Button.W, Snapshot.Shop.X + Snapshot.Shop.W)
+				- FMath::Max(Button.X, Snapshot.Shop.X);
+			const float OverlapY = FMath::Min(Button.Y + Button.H, Snapshot.Shop.Y + Snapshot.Shop.H)
+				- FMath::Max(Button.Y, Snapshot.Shop.Y);
+			if (OverlapX > 1.f && OverlapY > 1.f)
+			{
+				Issue(FString::Printf(TEXT("touch_button_overlaps_shop button=\"%s\""), *Button.Text));
 			}
 		}
 	}

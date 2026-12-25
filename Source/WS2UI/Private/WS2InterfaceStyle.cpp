@@ -21,6 +21,7 @@ namespace
 	constexpr TCHAR LowVisionKey[] = TEXT("LowVision");
 	constexpr TCHAR HighContrastKey[] = TEXT("HighContrast");
 	constexpr TCHAR ReduceFlashKey[] = TEXT("ReduceFlash");
+	constexpr TCHAR EnemyDangerMarkersKey[] = TEXT("EnemyDangerMarkers");
 	constexpr TCHAR InterfaceScaleKey[] = TEXT("InterfaceScalePercent");
 	constexpr TCHAR OnboardingHiddenKey[] = TEXT("OnboardingHidden");
 	constexpr TCHAR HudProfileKey[] = TEXT("HudProfile");
@@ -104,6 +105,17 @@ namespace
 		{
 			bool Value = false;
 			if (GConfig) { GConfig->GetBool(InterfaceSection, ReduceFlashKey, Value, GGameUserSettingsIni); }
+			return Value;
+		}();
+		return bEnabled;
+	}
+
+	bool& EnemyDangerMarkersPreference()
+	{
+		static bool bEnabled = []
+		{
+			bool Value = false;
+			if (GConfig) { GConfig->GetBool(InterfaceSection, EnemyDangerMarkersKey, Value, GGameUserSettingsIni); }
 			return Value;
 		}();
 		return bEnabled;
@@ -450,6 +462,7 @@ void WS2InterfaceStyle::ResetPreferences()
 	LowVisionPreference() = false;
 	HighContrastPreference() = false;
 	ReduceFlashPreference() = false;
+	EnemyDangerMarkersPreference() = false;
 	InterfaceScalePreference() = 100;
 	OnboardingHiddenPreference() = false;
 	HudProfilePreference() = 0;
@@ -459,6 +472,7 @@ void WS2InterfaceStyle::ResetPreferences()
 		GConfig->SetBool(InterfaceSection, LowVisionKey, false, GGameUserSettingsIni);
 		GConfig->SetBool(InterfaceSection, HighContrastKey, false, GGameUserSettingsIni);
 		GConfig->SetBool(InterfaceSection, ReduceFlashKey, false, GGameUserSettingsIni);
+		GConfig->SetBool(InterfaceSection, EnemyDangerMarkersKey, false, GGameUserSettingsIni);
 		GConfig->SetInt(InterfaceSection, InterfaceScaleKey, 100, GGameUserSettingsIni);
 		GConfig->SetBool(InterfaceSection, OnboardingHiddenKey, false, GGameUserSettingsIni);
 		GConfig->SetInt(InterfaceSection, HudProfileKey, 0, GGameUserSettingsIni);
@@ -500,6 +514,37 @@ void WS2InterfaceStyle::SetReduceFlashEnabled(bool bEnabled)
 float WS2InterfaceStyle::FlashScale()
 {
 	return ReduceFlashEnabled() ? 0.2f : 1.f;
+}
+
+bool WS2InterfaceStyle::EnemyDangerMarkersEnabled()
+{
+#if !UE_BUILD_SHIPPING
+	static const bool bProof = []()
+	{
+		if (WS2_PROOF_FLAG("ws2dangerproof"))
+		{
+			UE_LOG(LogTemp, Display, WS2_PROOF_TEXT(TEXT("WS2 ENEMY DANGER MARKERS PROOF active=1 (not saved)"), TEXT("")));
+			return true;
+		}
+		return false;
+	}();
+	if (bProof)
+	{
+		return true;
+	}
+#endif
+	return EnemyDangerMarkersPreference();
+}
+
+void WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(bool bEnabled)
+{
+	if (EnemyDangerMarkersPreference() == bEnabled) { return; }
+	EnemyDangerMarkersPreference() = bEnabled;
+	if (GConfig)
+	{
+		GConfig->SetBool(InterfaceSection, EnemyDangerMarkersKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 }
 
 int32 WS2InterfaceStyle::InterfaceScalePercent()

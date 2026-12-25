@@ -124,5 +124,24 @@
   "desc": "Gewaltige offene Fläche unter dem Monopteros.",
   "fieldRow": 5,
   "unlockLevel": 4
+ } ,
+ {
+  "id": "proberaum",
+  "name": "PROBERAUM",
+  "w": 1800.0,
+  "h": 1400.0,
+  "ground": "#3a4654",
+  "grid": "#465564",
+  "accent": "#7fd4ff",
+  "theme": "schlicht",
+  "buildings": 0,
+  "cover": 0,
+  "poison": 0,
+  "speedField": 0,
+  "movingWalls": 0,
+  "desc": "Nur Boden und Rand – keine Gebäude, keine Gegenstände, nichts bewegt sich.",
+  "fieldRow": 0,
+  "unlockLevel": 1,
+  "practice": true
  }
 ]

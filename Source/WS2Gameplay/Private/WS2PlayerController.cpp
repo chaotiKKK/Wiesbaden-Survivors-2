@@ -18,6 +18,7 @@
 #include "WS2UpdateService.h"
 #include "WS2ArenaProgression.h"
 #include "WS2ArenaAtmosphere.h"
+#include "WS2ArenaRules.h"
 #include "WS2AutoQuality.h"
 #include "WS2VideoOptions.h"
 #include "WS2EffectDensitySettings.h"
@@ -107,6 +108,7 @@
 #include "WS2HeroPreview.h"
 #include "WS2HeroGridNavigation.h"
 #include "WS2Hud.h"
+#include "WS2HudLayout.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2LanInviteCode.h"
 #include "WS2LanLobbyRules.h"
@@ -130,6 +132,7 @@
 #include "WS2Progression.h"
 #include "WS2PackageTrace.h"
 #include "WS2SaveGame.h"
+#include "WS2WeaponFusion.h"
 #include "WS2TitleMenu.h"
 #include "WS2TouchControls.h"
 #include "WS2WaveDirector.h"
@@ -2493,6 +2496,23 @@ namespace
 							.ColorAndOpacity(Accent)
 							.AutoWrapText(true)
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Lobby]()
+							{
+								return FText::FromString(WS2ArenaRules::BuildLobbyRuleLine(
+									Lobby->ArenaIds, Lobby->ArenaIndex));
+							})
+							.Visibility_Lambda([Lobby]()
+							{
+								return WS2ArenaRules::BuildLobbyRuleLine(Lobby->ArenaIds, Lobby->ArenaIndex).IsEmpty()
+									? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+							})
+							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
+							.ColorAndOpacity(Value)
+							.AutoWrapText(true)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
@@ -3330,6 +3350,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
 	WS2CameraInputProof::Tick(*this, DeltaSeconds);
 	TickReleaseProof();
+	UpdateDangerMarkerProof();
 #endif
 	ApplyTouchMovement();
 	RefreshHudState();
@@ -3673,6 +3694,10 @@ void AWS2PlayerController::RefreshHudState()
 		// guests keep the replicated value (inactive).
 		HudState->bGuidedFirstStepsActive = ModeState.bGuidedFirstStepsActive;
 		HudState->FirstStepsMask = ModeState.FirstStepsMask;
+		if (const UWS2SaveGame* LocalProfile = GameMode->GetProfile())
+		{
+			HudState->DiscoveredFusions = LocalProfile->DiscoveredFusions;
+		}
 	}
 	else if (NetState && HasRunOutcome())
 	{
@@ -3713,6 +3738,22 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->RunReportSummary = WS2RunReport::BuildSummary(ClientReport);
 		HudState->RunReportPath.Reset();
 		HudState->bRunReportAvailable = !HudState->RunReportSummary.IsEmpty();
+	}
+	if (NetState && !GameMode)
+	{
+		// Remote guest: the fusion collection lives in this machine's own profile.
+		if (CollectionCacheRun != HudState->RunSerial
+			|| (HudState->bShopOpen && CollectionCacheRevision != HudState->ShopRevision))
+		{
+			CollectionCacheRun = HudState->RunSerial;
+			CollectionCacheRevision = HudState->ShopRevision;
+			CollectionCacheIds.Reset();
+			if (const UWS2SaveGame* StoredProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
+			{
+				CollectionCacheIds = StoredProfile->DiscoveredFusions;
+			}
+		}
+		HudState->DiscoveredFusions = CollectionCacheIds;
 	}
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
 	// The unified isometric 2.5D camera never covers the hero like the old
@@ -4157,6 +4198,34 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 	}
 	const bool bShowRunMenu = NetState && NetState->bRunStarted && !bMenuVisible
 		&& !NetState->bShopOpen && !PauseWidget.IsValid() && !HasRunOutcome();
+	if (!bTouchLayoutLoaded)
+	{
+		TouchLayout = WS2Touch::Load();
+		bTouchLayoutLoaded = true;
+	}
+	if (HudWidget.IsValid())
+	{
+		// The HUD clears its top-left card and top-right stack from the active touch profile.
+		const bool bLowVision = WS2InterfaceStyle::LowVisionEnabled();
+		const int32 EffectiveTouchSize = WS2Touch::EffectiveSizePercent(TouchLayout.SizePercent, bLowVision);
+		const WS2Touch::FOverlayMetrics TouchMetrics = WS2Touch::MeasureOverlay(TouchLayout, bLowVision, EffectiveTouchSize);
+		WS2HudLayout::FMobileTouchHudParams TouchHud;
+		TouchHud.bActive = TouchLayout.bEnabled;
+		TouchHud.bLeftHanded = TouchLayout.bLeftHanded;
+		TouchHud.bOneHand = TouchLayout.bOneHand;
+		TouchHud.Cell = TouchMetrics.Cell;
+		TouchHud.Face = TouchMetrics.Face;
+		TouchHud.Margin = TouchMetrics.Margin;
+		TouchHud.DPadOffsetX = TouchLayout.DPadOffsetX * 0.01f * TouchMetrics.Cell;
+		TouchHud.DPadOffsetY = TouchLayout.DPadOffsetY * 0.01f * TouchMetrics.Cell;
+		TouchHud.FaceOffsetX = TouchLayout.FaceOffsetX * 0.01f * TouchMetrics.Face;
+		TouchHud.FaceOffsetY = TouchLayout.FaceOffsetY * 0.01f * TouchMetrics.Face;
+		TouchHud.MenuBottom = TouchLayout.bLeftHanded ? 18.f : (WS2Touch::BottomEdgeInset + 3.f * TouchMetrics.Face + 12.f);
+		TouchHud.MenuHeight = bLowVision ? 70.f : 83.f;
+		// Waiting for peers shows the large Y on the right; the card stack already keeps 14 to the edge.
+		TouchHud.ShopSlapReserve = FMath::Max(0.f, TouchMetrics.Margin + TouchMetrics.ShopCell + 10.f - 14.f);
+		HudWidget->SetMobileTouchHudParams(TouchHud);
+	}
 	if (bShowRunMenu && !MobileMenuWidget.IsValid())
 	{
 		if (!bTouchLayoutLoaded)
@@ -6129,6 +6198,152 @@ void AWS2PlayerController::UpdateBossWarningProof(const AWS2GameState* NetState)
 	FScreenshotRequest::RequestScreenshot(BossWarningScreenshotName, true, false);
 	BossWarningScreenshotName.Reset();
 }
+
+#if !UE_BUILD_SHIPPING
+void AWS2PlayerController::UpdateDangerMarkerProof()
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("ws2dangermarkerproof")))
+	{
+		return;
+	}
+	struct FDangerMarkerProof
+	{
+		int32 Stage = 0;
+		double StartedAt = 0.0;
+		double MarkerSince = 0.0;
+		double At = 0.0;
+		int32 NonBoss = 0;
+		int32 Total = 0;
+		int32 Wave = 0;
+		FString Kinds;
+		FString ShotPath;
+	};
+	static FDangerMarkerProof Proof;
+	const double Now = FPlatformTime::Seconds();
+	const auto QuitAfter = [this, Now](FDangerMarkerProof& P, double Delay)
+	{
+		P.Stage = 90;
+		P.At = Now + Delay;
+	};
+	if (Proof.Stage >= 90)
+	{
+		if (Proof.Stage == 90 && Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			Proof.Stage = 91;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+		return;
+	}
+	if (Proof.Stage == 0)
+	{
+		FString Dir;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2proofdir="), Dir);
+		if (Dir.IsEmpty())
+		{
+			UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=proofdir_missing"));
+			QuitAfter(Proof, 0.2);
+			return;
+		}
+		Proof.ShotPath = FPaths::Combine(Dir, TEXT("danger_markers.png"));
+		Proof.StartedAt = Now;
+		Proof.Stage = 1;
+		return;
+	}
+	if (Proof.Stage == 1)
+	{
+		UWorld* World = GetWorld();
+		const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
+		const bool bReady = World && NetState && NetState->bRunStarted && NetState->bWaveActive
+			&& !NetState->bShopOpen && !bMenuVisible && !PauseWidget.IsValid() && HudWidget.IsValid()
+			&& NetState->Outcome == EWS2RunOutcome::InProgress;
+		if (!bReady)
+		{
+			Proof.MarkerSince = 0.0;
+			if (Now - Proof.StartedAt > 100.0)
+			{
+				UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=run_not_ready elapsed=%.1f"), Now - Proof.StartedAt);
+				QuitAfter(Proof, 0.3);
+			}
+			return;
+		}
+		if (!WS2InterfaceStyle::EnemyDangerMarkersEnabled())
+		{
+			UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=option_disabled"));
+			QuitAfter(Proof, 0.3);
+			return;
+		}
+		AWS2Crowd* Crowd = nullptr;
+		for (TActorIterator<AWS2Crowd> It(World); It; ++It) { Crowd = *It; break; }
+		if (!Crowd)
+		{
+			if (Now - Proof.StartedAt > 20.0)
+			{
+				UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=crowd_missing"));
+				QuitAfter(Proof, 0.3);
+			}
+			return;
+		}
+		TArray<FWS2DangerMarker> Markers;
+		Crowd->GetDangerMarkers(Markers);
+		int32 NonBossCount = 0;
+		TArray<FString> KindNames;
+		for (const FWS2DangerMarker& Marker : Markers)
+		{
+			WS2Danger::EKind Kind = WS2Danger::EKind::Count;
+			if (!WS2Danger::Decode(Marker.Kind, Kind) || !WS2Danger::IsValidKind(Kind) || WS2Danger::Style(Kind).bBoss)
+			{
+				continue;
+			}
+			++NonBossCount;
+			const FString KindName(WS2Danger::CueName(Kind));
+			if (!KindNames.Contains(KindName)) KindNames.Add(KindName);
+		}
+		if (NonBossCount > 0)
+		{
+			if (Proof.MarkerSince <= 0.0) Proof.MarkerSince = Now;
+		}
+		else
+		{
+			Proof.MarkerSince = 0.0;
+		}
+		if (NonBossCount > 0 && Now - Proof.MarkerSince >= 0.10 && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(Proof.ShotPath), true);
+			Proof.NonBoss = NonBossCount;
+			Proof.Total = Markers.Num();
+			Proof.Wave = NetState->Wave;
+			Proof.Kinds = FString::Join(KindNames, TEXT(","));
+			UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF state=markers result=PASS enabled=%d option=AN wave=%d nonboss=%d total=%d kinds=\"%s\" shot=%s"),
+				WS2InterfaceStyle::EnemyDangerMarkersEnabled() ? 1 : 0, Proof.Wave, Proof.NonBoss, Proof.Total, *Proof.Kinds, *Proof.ShotPath);
+			FScreenshotRequest::RequestScreenshot(Proof.ShotPath, true, false);
+			Proof.Stage = 2;
+			Proof.At = Now + 0.8;
+			return;
+		}
+		if (Now - Proof.StartedAt > 100.0)
+		{
+			UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=no_nonboss_marker elapsed=%.1f wave=%d"), Now - Proof.StartedAt, NetState->Wave);
+			QuitAfter(Proof, 0.3);
+		}
+		return;
+	}
+	if (Proof.Stage == 2)
+	{
+		if (Now < Proof.At || FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*Proof.ShotPath))
+		{
+			if (Now - Proof.At > 12.0)
+			{
+				UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF FAIL reason=shot_timeout path=%s"), *Proof.ShotPath);
+				QuitAfter(Proof, 0.3);
+			}
+			return;
+		}
+		UE_LOG(LogWS2Net, Display, TEXT("WS2 DANGER MARKER PROOF DONE result=PASS wave=%d nonboss=%d total=%d kinds=\"%s\" shot=%s"),
+			Proof.Wave, Proof.NonBoss, Proof.Total, *Proof.Kinds, *Proof.ShotPath);
+		QuitAfter(Proof, 0.3);
+	}
+}
+#endif
 
 void AWS2PlayerController::CaptureLocalPlayerMarker(const AWS2GameState* NetState)
 {
@@ -8636,8 +8851,20 @@ void AWS2PlayerController::ShowOptionsMenu()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::EnemyDangerMarkersEnabled()
+					? TEXT("Angriffswarnung für normale Gegner  ·  AN")
+					: TEXT("Angriffswarnung für normale Gegner  ·  AUS"));
+			}), FSimpleDelegate::CreateLambda([]
+			{
+				WS2InterfaceStyle::SetEnemyDangerMarkersEnabled(!WS2InterfaceStyle::EnemyDangerMarkersEnabled());
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken. Das HUD-Profil VOLL zeigt alle Hinweise, KOMPAKT blendet Tipps, FPS-Zeile und die Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste. Spezialgegner tragen ein eigenes Bodensymbol: Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte.")))
+			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken. Das HUD-Profil VOLL zeigt alle Hinweise, KOMPAKT blendet Tipps, FPS-Zeile und die Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste. Spezialgegner tragen ein eigenes Bodensymbol: Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte. ANGRIFFSWARNUNG FÜR NORMALE GEGNER zeigt bei Aktivierung zusätzlich Bodenmarkierungen für Angriffe normaler Gegner und spielt deren Warntöne lauter ab; aus bleibt die aufgeräumte Standardansicht.")))
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
 			.AutoWrapText(true)
@@ -8867,6 +9094,74 @@ void AWS2PlayerController::ShowOptionsMenu()
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
 			.AutoWrapText(true)
 		];
+	const TSharedRef<SWidget> CollectionBody = [bTouch]()
+	{
+		TArray<FString> DiscoveredFusions;
+		if (const UWS2SaveGame* StoredProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
+		{
+			DiscoveredFusions = StoredProfile->DiscoveredFusions;
+		}
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		Db.EnsureLoaded();
+		const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
+		const int32 DiscoveredCount = WS2WeaponFusion::CountDiscoveredRecipes(DiscoveredFusions);
+		TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
+		Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(FString::Printf(TEXT("SAMMLUNG · %d von %d entdeckt"), DiscoveredCount, Recipes.Num())))
+			.Justification(ETextJustify::Center)
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 18.f); })
+			.ColorAndOpacity(WS2InterfaceStyle::Accent)
+			.AutoWrapText(true)
+		];
+		const auto WeaponName = [&Db](const FString& Id)
+		{
+			const WS2::FWeaponDef* Def = Db.FindWeapon(Id);
+			return Def ? Def->Name : Id;
+		};
+		const TArray<WS2WeaponFusion::FSlot> NoSlots;
+		for (const WS2WeaponFusion::FRecipe& Recipe : Recipes)
+		{
+			const bool bDiscovered = WS2WeaponFusion::IsRecipeDiscovered(Recipe.Id, DiscoveredFusions);
+			FString Formula = WeaponName(Recipe.Base);
+			for (const FString& Required : Recipe.Requires)
+			{
+				Formula += TEXT(" + ") + WeaponName(Required);
+			}
+			const FString Gains = WS2WeaponFusion::PreviewRecipeGains(Recipe, NoSlots);
+			FString Headline = FString::Printf(TEXT("%s  ·  %s"), *Recipe.Name, bDiscovered ? TEXT("ENTDECKT") : TEXT("NOCH OFFEN"));
+			if (!Gains.IsEmpty())
+			{
+				Headline += FString::Printf(TEXT("  ·  Danach: %s"), *Gains);
+			}
+			Body->AddSlot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(FText::FromString(Headline)).AutoWrapText(true)
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+					.ColorAndOpacity(bDiscovered ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Text)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(FText::FromString(Formula + TEXT(" — ") + Recipe.Description)).AutoWrapText(true)
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 20.f : 13.f, false); })
+					.ColorAndOpacity(WS2InterfaceStyle::Muted)
+				]
+			];
+		}
+		Body->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Fusionen entstehen im Laden, wenn die Waffenfusion aktiv ist: Basis wählen, dann Zutat verschmelzen. Entdeckte Fusionen bleiben dauerhaft in deinem Spielstand gespeichert.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
+		return Body;
+	}();
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
@@ -8876,6 +9171,8 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[ SettingsCard(TEXT("BEDROHUNGSSTUFE"), ThreatBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("SPIELSTAND"), ProfileBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("FUSIONSSAMMLUNG"), CollectionBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
@@ -9403,6 +9700,13 @@ void AWS2PlayerController::LoadSoloCheckpoint()
 
 void AWS2PlayerController::HideMenu()
 {
+	// A hidden studio intro must not fire its pending title timer later,
+	// for example when the run starts while the intro is still up.
+	GetWorldTimerManager().ClearTimer(StudioIntroTimer);
+	if (UWS2MusicSubsystem* Music = GetWorld() ? GetWorld()->GetSubsystem<UWS2MusicSubsystem>() : nullptr)
+	{
+		Music->SetStudioIntroActive(false);
+	}
 	if (!bMenuVisible)
 	{
 		return;
@@ -11212,6 +11516,34 @@ void AWS2PlayerController::ClientHaptic_Implementation(uint8 Event)
 	{
 		WS2Haptics::Trigger(static_cast<WS2Haptics::EEvent>(Event));
 	}
+}
+
+void AWS2PlayerController::ClientRecordFusionDiscovery_Implementation(const FString& RecipeId)
+{
+	// Remote guest: the fusion collection lives in this machine's own profile, so
+	// the host sends the recipe id once the real fusion succeeded on the server.
+	UWS2SaveGame* LocalProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
+	if (!LocalProfile)
+	{
+		LocalProfile = NewObject<UWS2SaveGame>(this);
+	}
+	if (!WS2WeaponFusion::RecordDiscoveredRecipe(LocalProfile->DiscoveredFusions, RecipeId))
+	{
+		return;
+	}
+	UGameplayStatics::SaveGameToSlot(LocalProfile, TEXT("WS2Profile"), 0);
+	CollectionCacheIds = LocalProfile->DiscoveredFusions;
+	if (HudState.IsValid())
+	{
+		CollectionCacheRun = HudState->RunSerial;
+		CollectionCacheRevision = HudState->ShopRevision;
+		HudState->DiscoveredFusions = CollectionCacheIds;
+	}
+	const FString CollectionMarker = FString::Printf(TEXT("FUSION COLLECTION id=%s discovered=%d/%d guest=1"),
+		*RecipeId, WS2WeaponFusion::CountDiscoveredRecipes(LocalProfile->DiscoveredFusions),
+		WS2WeaponFusion::Recipes().Num());
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *CollectionMarker);
+	WS2PackageTrace::Write(CollectionMarker);
 }
 
 void AWS2PlayerController::RerollShop()

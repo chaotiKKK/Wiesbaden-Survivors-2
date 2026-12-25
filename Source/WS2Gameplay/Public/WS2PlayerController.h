@@ -125,6 +125,9 @@ public:
 	void ClientHaptic(uint8 Event);
 
 	UFUNCTION(Client, Reliable)
+	void ClientRecordFusionDiscovery(const FString& RecipeId);
+
+	UFUNCTION(Client, Reliable)
 	void ClientReceiveLanContinuation(FGuid TransferId, const TArray<uint8>& Bytes);
 
 	UFUNCTION(Server, Reliable)
@@ -323,6 +326,8 @@ private:
 	void CaptureLocalAbilityCue(const AWS2GameState* NetState);
 	void CaptureDartAbility(const AWS2GameState* NetState);
 	void UpdateBossWarningProof(const AWS2GameState* NetState);
+	/** Dev-only: captures real non-boss ground danger markers with -ws2dangerproof (option on). */
+	void UpdateDangerMarkerProof();
 	void CaptureLocalPlayerMarker(const AWS2GameState* NetState);
 	void CaptureShopProof();
 	bool RefreshHiddenCaptureHud();
@@ -361,6 +366,10 @@ private:
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
+	/** Remote guest cache of the local profile's fusion collection. */
+	int32 CollectionCacheRun = INDEX_NONE;
+	int32 CollectionCacheRevision = INDEX_NONE;
+	TArray<FString> CollectionCacheIds;
 	/** Buffered local ability press (last 0.15 s of cooldown). */
 	FWS2AbilityInput AbilityInput;
 	WS2FlowFeel::FCalloutState FlowCallout;

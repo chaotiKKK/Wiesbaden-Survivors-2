@@ -87,4 +87,87 @@ bool FWS2WeaponFusionTest::RunTest(const FString&)
 	TestNull(TEXT("unknown recipes are visibly treated as experiments"), MatchRecipe(TEXT("pistol"), RecipeParts));
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WeaponFusionPreviewTest, "WS2.Mutator.WeaponFusion.PreviewMatchesFusion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2WeaponFusionPreviewTest::RunTest(const FString&)
+{
+	using namespace WS2WeaponFusion;
+	if (!TestTrue(TEXT("game data loads"), WS2::FDatabase::Get().EnsureLoaded())) return false;
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const auto Allowed = [&Db](const FWS2FusionIngredient& Ingredient)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Ingredient.Id);
+		return Def && Def->Tiers.IsValidIndex(Ingredient.Tier) && Def->RequiredHero.IsEmpty();
+	};
+	const auto Slot = [](const TCHAR* Id, int32 Tier)
+	{
+		FSlot S;
+		S.Base.Id = Id;
+		S.Base.Tier = Tier;
+		return S;
+	};
+
+	// Real recipe: dart + flamer -> Glutpfeile. The preview uses the same merge and tier build.
+	const TArray<FSlot> Slots = { Slot(TEXT("dart"), 0), Slot(TEXT("flamer"), 0), Slot(TEXT("tesla"), 1), FSlot{} };
+	const FString Preview = PreviewFusionGains(Slots, 0, 1, true, Allowed);
+	TestTrue(TEXT("recipe preview names damage and fire gain"),
+		Preview.Contains(TEXT("+10 % Schaden")) && Preview.Contains(TEXT("+Feuer-Effekt")));
+	TArray<FSlot> Applied = Slots;
+	if (TestTrue(TEXT("real merge succeeds"), TryFuse(Applied, 0, 1, true, Allowed) == EResult::Success))
+	{
+		const WS2::FWeaponDef* BaseDef = Db.FindWeapon(Applied[0].Base.Id);
+		TArray<WS2::FWeaponTier> DonorTiers;
+		for (const FWS2FusionIngredient& Donor : Applied[0].Donors)
+		{
+			if (const WS2::FWeaponDef* Def = Db.FindWeapon(Donor.Id)) DonorTiers.Add(Def->GetTier(Donor.Tier));
+		}
+		const FRecipe* Recipe = MatchRecipe(Applied[0].Base.Id, Applied[0].Donors);
+		const WS2::FWeaponTier BaseTier = BaseDef ? BaseDef->GetTier(Applied[0].Base.Tier) : WS2::FWeaponTier();
+		const FString Actual = DescribeGains(BaseTier, BuildTier(BaseTier, DonorTiers, Recipe));
+		TestEqual(TEXT("preview equals the gain string the real fusion applies"), Preview, Actual);
+	}
+
+	// Experiment without a named recipe still previews the exact additive gain.
+	const TArray<FSlot> Experiment = { Slot(TEXT("dart"), 0), Slot(TEXT("tesla"), 2), FSlot{} };
+	const FString ExperimentPreview = PreviewFusionGains(Experiment, 0, 1, true, Allowed);
+	TestTrue(TEXT("experiment preview lists the donor gain"),
+		ExperimentPreview.Contains(TEXT("+10 % Schaden")) && ExperimentPreview.Contains(TEXT("Schock")));
+	TestTrue(TEXT("disabled preview is empty"), PreviewFusionGains(Experiment, 0, 1, false, Allowed).IsEmpty());
+	TestTrue(TEXT("same slot preview is empty"), PreviewFusionGains(Experiment, 0, 0, true, Allowed).IsEmpty());
+	TArray<FSlot> Full = { Slot(TEXT("dart"), 0), Slot(TEXT("flamer"), 0), Slot(TEXT("frost"), 0), Slot(TEXT("tesla"), 0), Slot(TEXT("pistol"), 0) };
+	TArray<FSlot> FullCopy = Full;
+	TryFuse(FullCopy, 0, 1, true, Allowed);
+	TryFuse(FullCopy, 0, 2, true, Allowed);
+	TryFuse(FullCopy, 0, 3, true, Allowed);
+	TestTrue(TEXT("limit preview is empty when the merge would exceed four ingredients"),
+		PreviewFusionGains(FullCopy, 0, 4, true, Allowed).IsEmpty());
+	TestTrue(TEXT("preview never mutates the inventory"), FullCopy[0].Donors.Num() == 3 && FullCopy[4].Base.Id == TEXT("pistol"));
+
+	// Recipe list carries gains for every real recipe before any fusion.
+	const TArray<FWS2FusionRecipeView> Views = DescribeRecipes(Slots);
+	TestEqual(TEXT("recipe list covers every real recipe"), Views.Num(), Recipes().Num());
+	for (const FWS2FusionRecipeView& View : Views)
+	{
+		TestFalse(*FString::Printf(TEXT("%s recipe previews its gains"), *View.Id), View.PreviewGains.IsEmpty());
+	}
+
+	// Collection helpers: only real recipes count, once each.
+	TArray<FString> Discovered;
+	TestTrue(TEXT("first discovery changes the list"), RecordDiscoveredRecipe(Discovered, TEXT("dart_glut")));
+	TestFalse(TEXT("second discovery is ignored"), RecordDiscoveredRecipe(Discovered, TEXT("dart_glut")));
+	TestFalse(TEXT("unknown recipe ids are not stored"), RecordDiscoveredRecipe(Discovered, TEXT("kein_rezept")));
+	Discovered.Add(TEXT("dart_glut"));
+	Discovered.Add(TEXT("unbekannt"));
+	TestEqual(TEXT("count ignores duplicates and unknown ids"), CountDiscoveredRecipes(Discovered), 1);
+	Discovered.Add(TEXT("wasser_tesla"));
+	TestEqual(TEXT("two distinct recipes count twice"), CountDiscoveredRecipes(Discovered), 2);
+	TestTrue(TEXT("discovery check matches real ids only"), IsRecipeDiscovered(TEXT("dart_glut"), Discovered)
+		&& !IsRecipeDiscovered(TEXT("dart_frost"), Discovered) && !IsRecipeDiscovered(TEXT("unbekannt"), Discovered));
+	NormalizeDiscoveredRecipes(Discovered);
+	TestTrue(TEXT("normalized collection is unique and real"), Discovered.Num() == 2
+		&& Discovered.Contains(TEXT("dart_glut")) && Discovered.Contains(TEXT("wasser_tesla")));
+	return true;
+}
 #endif

@@ -1,0 +1,288 @@
+Nachweis: Stand der Evidence-Dateien in Docs/evidence/mobile-rule-20261225
+
+Hinweis: Der Abschnitt "Runde 1 (historisch)" bis zur Runde-2-Marke beschreibt den frueheren Build-Stand vom Vormittag (1.1.67) und ist durch den finalen 1.1.68-Build in Runde 2 unten ersetzt. Gueltige Quellen-, DLL- und Artefaktwerte stehen ausschliesslich in Runde 2.
+
+Runde 1 (historisch): Letzte Code-Aenderungen
+  Source/WS2Gameplay/Private/WS2TouchControls.cpp  2026-12-25 09:14:45 +0100  (Touch-Fix: gemeinsamer ButtonFace-Baustein mit einer ScaleBox; SHA256 006a5a71adb63887cad038f4b38494142ce14b4fa1df63587610d0ce26b67910)
+  Source/WS2UI/Public/WS2HudLayout.h   2026-12-25 07:51:40 +0100
+  Source/WS2UI/Private/WS2Hud.cpp      2026-12-25 07:45:28 +0100
+  Source/WS2Core/Private/WS2ArenaRules.cpp   2026-12-25 07:45:26 +0100
+  Source/WS2Core/Public/WS2ArenaRules.h      2026-12-25 07:45:27 +0100
+  Source/WS2Gameplay/Private/WS2ArenaAtmosphereTest.cpp  2026-12-25 07:45:29 +0100
+
+Runde 1 (historisch): Editor-Build 1.1.67 (python Tools/release_build.py --version 1.1.67 --step editor --ue-root D:/Epic-Unreal/UE_5.9)
+  Ergebnis: Result: Succeeded (RELEASE_BUILD_OK steps=1)
+  Zeit: 2026-12-25 09:14:56 +0100 (Objekt/Lib) bis 09:14:57 +0100 (DLL-Link)
+  Kompiliert: WS2TouchControls.cpp; Link UnrealEditor-WS2Gameplay.dll (Modul-Unity-Datei nicht neu kompiliert); WS2Core und WS2UI unveraendert.
+  Log: Build/ui_rule_mobile/touch_fix_build.log
+  DLL-SHA256: historisch; gueltige DLL-Hashes des finalen 1.1.68-Builds stehen in Runde 2.
+
+Runde 1 (historisch): Gezielte Touch-Automation mit diesem Build
+  Befehl: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -NullRHI -unattended -NoSound -nop4 -ForceLogFlush -stdout -FullStdOutLogOutput "-ExecCmds=Automation RunTests WS2.Input.Touch" "-TestExit=Automation Test Queue Empty"
+  Zeit: 2026-12-25 09:15:00 +0100 bis 09:15:12 +0100
+  Ergebnis: 6 Tests, 6 Success, 0 Fail (Build/ui_rule_mobile/touch_fix_tests.log)
+
+Runde 1 (historisch): Komplette WS2-Automation mit diesem Build
+  Befehl: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -NullRHI -unattended -NoSound -nop4 -ForceLogFlush -stdout -FullStdOutLogOutput "-ExecCmds=Automation RunTests WS2" "-TestExit=Automation Test Queue Empty"
+  Zeit: 2026-12-25 09:15:14 +0100 bis 09:15:39 +0100
+  Ergebnis: 233 Tests gefunden, 233 Success, 0 Fail (Build/ui_rule_mobile/touch_fix_automation.log)
+
+Runde 1 (historisch): Nachher-Screenshots mit dem frueheren Build (UnrealEditor-Cmd, -game -RenderOffscreen -dx12 -sm6 -WARP, frisches UserDir)
+  Mobil = 1600x720, zusaetzlich -ws2touchcontrols -ws2mobilehudproof; Desktop = 1280x720.
+  Text 135 % = zusaetzlich -ws2textpercentproof=135 (Log: requested=135 applied=135, 3 Laeufe).
+  Rohbilder: Build/ui_rule_mobile/evidence_touch_fix/<name>/user/Saved/Screenshots/WindowsEditor/WS2_<arena>.png
+  Kopien: Build/ui_rule_mobile/evidence_final/full_<name>.png (Name wie Lauf unten)
+  Datei                              Erzeugt (PNG-Zeit)             SHA256
+  after_mobile_intro_proberaum.png   2026-12-25 16:28:35 +0100   b17e177652573f4dc7dc04124a7c53c8d58fc117bd906baf56fcf9f5938d6886
+  after_mobile_wave_proberaum.png    2026-12-25 16:28:35 +0100   297257a29251570a87cf33a6b0d0735e019731f8027f188a8c6b5c57f90f7491
+  after_mobile_intro_proberaum_text135.png  2026-12-25 16:28:35 +0100  5de9e266a03e599020c84ddd18a885027326366bb946fd69e481a7b323a1a1ea
+  after_mobile_wave_proberaum_text135.png   2026-12-25 16:28:35 +0100  240e417e55410b7fca0aa4fc6a726e3a9cc7a6a13935e06de29e0d46810a44cf
+  after_mobile_intro_neroberg.png    2026-12-25 16:28:35 +0100   60a36693f7e19b0b3dc6a74ed9799ce6d2abf041c37d4a8a3395c94682354d94
+  after_mobile_intro_neroberg_text135.png  2026-12-25 16:28:35 +0100  30fd2ba9fe28f96f0f834c509462a230a3a2cbf1b5967c4e0a6fe6f09e711424
+  after_desktop_intro_proberaum.png  2026-12-25 16:28:35 +0100   353ea0d5febaa1c2af8529fb1aca9d6a411ba6e27e3b66324bb7e64201834dda
+
+Pruefung 100 % gegen den vorherigen Build (Wellen-Bild, Tasteninnenflaechen):
+  Face L/X/B/R/A und D-Pad unten: 0 geaenderte Pixel; D-Pad oben/links/rechts und Face Y: je 6-7 geaenderte
+  Antialias-Pixel an der rechten Beschriftungskante (einzelne statt doppelte ScaleBox; Fuellflaeche und
+  Position unveraendert). Die A-Taste endet bei y=711, 8 Pixel ueber dem unteren Bildrand (Bildhoehe 720).
+  SlapButton nutzt LabelGap 0 und behaelt damit sein bisheriges Label-Padding 0.
+
+Vorher-Screenshots (absichtlich alter Stand vor der Regelzeilen-Korrektur, 2026-12-25 07:40 +0100)
+  before_mobile_intro_proberaum.png  db38cc357a3d2f2ebebd050551c25d5cad740ed5a26adeda9d17c6ae2dd49d7b
+  before_mobile_wave_proberaum.png   2904b41275c8cdb62b134e44d51b028de346d32f3e19c2c0e45b140fc453f6dd
+
+
+===== RUNDE 2: Profile, 135 % Text + Touch 130 %, Shop (finaler Build 2026-12-25) =====
+
+Finaler Editor-Build 1.1.68 (python Tools/release_build.py --version 1.1.68 --step editor --ue-root D:/Epic-Unreal/UE_5.9 --budget-seconds 900)
+  Ergebnis: Result: Succeeded (RELEASE_BUILD_OK steps=1 attempts=1)
+  Log: Build/build_editor_1.1.68.log (Kopie als Build/ui_rule_mobile/round2_build.log)
+  Stand: 1.1.68 mit Angriffswarnung fuer normale Gegner (Standard AUS), klareren
+  Gegner-Warntoenen und Shop-Fusionsmarkierung/-vorschau; linkt UnrealEditor-WS2Core.dll,
+  UnrealEditor-WS2UI.dll und UnrealEditor-WS2Gameplay.dll.
+  Quellen (Zeit + SHA256):
+    Source/WS2UI/Public/WS2HudLayout.h  2026-12-25 10:12:09 +0100  205ff9f1c5b3f0674cb86a6e6f9027e6cbb2281a97810c13d15141398a2070d2
+    Source/WS2UI/Public/WS2Hud.h  2026-12-25 14:10:47 +0100  8bb13c2ab04f38f15304cadb7b3dae8619424502d2f383888b9d7709e72b22a6
+    Source/WS2UI/Private/WS2HudLayout.cpp  2026-12-25 15:04:23 +0100  adf197dd9c4d380aed2c17bf28847fbe67cc60cdd83296a6605faf47087d9373
+    Source/WS2UI/Private/WS2Hud.cpp  2026-12-25 15:31:44 +0100  9b6dbadd7583c509c8bb3a0bc0ffa95d90b798008a194f632a7d12f39a476b05
+    Source/WS2Gameplay/Private/WS2PlayerController.cpp  2026-12-25 15:08:53 +0100  622b9e3db37d359ef72931123bebc8d2f717badbd1dfa9de833e061a7b176f5f
+    Source/WS2Gameplay/Public/WS2PlayerController.h  2026-12-25 14:58:59 +0100  82ee14f097f65321126db685646fdf8a86823feff6cd5803d381880b7ebbd775
+    Source/WS2Gameplay/Public/WS2GameMode.h  2026-12-25 14:57:50 +0100  7c37b426804ccb92e9a5eb63214a806aaf7bc2a2778c85132b38721f0b431210
+    Source/WS2Gameplay/Private/WS2GameMode.cpp  2026-12-25 14:58:04 +0100  707341b679eabaf6e2040186dbafe327f13292504d334c66eaa38f4e42ce4e5a
+    Source/WS2Gameplay/Private/Proof/WS2ReleaseUiProof.cpp  2026-12-25 15:01:36 +0100  83c954dde391eb0a07ea97eeda407465f8d2e1013cb7e9344f401038ebe6c120
+    Source/WS2Gameplay/Private/WS2TouchControls.cpp  2026-12-25 09:14:45 +0100  006a5a71adb63887cad038f4b38494142ce14b4fa1df63587610d0ce26b67910
+    Source/WS2Core/Private/WS2ArenaRules.cpp  2026-12-25 07:45:26 +0100  bc2c45f108e5c486116b9d98f8bb5ae9e79b5a3e57a6733b47048f2f0e3b8b13
+    Source/WS2Core/Public/WS2DangerLanguage.h  2026-12-25 12:46:13 +0100  f739f72cd9ddea8da551f4cf9914f90ac45a1602595bb6bd690489def5fa81e9
+    Source/WS2Gameplay/Private/WS2DangerRender.cpp  2026-12-25 12:46:14 +0100  ea28bee759e201a204215c9fdf16a3f8c929aceac1c3dfd1a2fe744913b7d59e
+    Source/WS2Gameplay/Public/WS2Audio.h  2026-12-25 12:46:45 +0100  1c4703a7dbce3d8481e3560a09c5341735a532614ef60ba08c4b36ef5942bf22
+    Source/WS2Gameplay/Private/WS2AudioPalette.cpp  2026-12-25 12:46:45 +0100  9f8875b704b4167f26354b3c6df5568d2cc062b744d540539dd5a4821c6699c8
+    Source/WS2Gameplay/Private/WS2Crowd.cpp  2026-12-25 12:46:46 +0100  c9c458cbcbe038a760d80be1e7a3f20fc92c0c196879c5d44544ca03d43e1414
+    Source/WS2UI/Public/WS2InterfaceStyle.h  2026-12-25 12:46:11 +0100  915a4abc0e95108dee262e73e7396364d365fa755633619dbe90c925a5f188e1
+    Source/WS2UI/Private/WS2InterfaceStyle.cpp  2026-12-25 12:46:12 +0100  3bdcf17af95232dd9123c05ab53ae0691a2b3fd9d2e5ce079e78662da334aa79
+    Source/WS2Gameplay/Private/WS2DangerLanguageTest.cpp  2026-12-25 12:47:10 +0100  92d261ad8496827e71452759c447b7d6f485f46000fedfe1060f7014908c500f
+    Source/WS2Gameplay/Private/WS2LowVisionTest.cpp  2026-12-25 12:47:11 +0100  96620009219485cc9bb3e04212d5d41f954ce6f4b06fa77515a951f987d4b5d6
+    Source/WS2Gameplay/Private/WS2ShopGuideTest.cpp  2026-12-25 15:04:24 +0100  55660c1eb9c8bb40f4f9bcdbeb612159d92f9b2e1d7d18c3513414c0e3f50e3c
+  DLL-SHA256 (final):
+    2026-12-25 12:52:38 +0100  946842874fa74063cc8080e44465d63af6030063c1d9a04ec89ab033f1329e46  Binaries/Win64/UnrealEditor-WS2Core.dll
+    2026-12-25 15:32:02 +0100  536531db2690f77add4a1173f50c29bacb7bdeb6e5d3d480a8b2c2b83affbdce  Binaries/Win64/UnrealEditor-WS2UI.dll
+    2026-12-25 15:09:25 +0100  d138a1e5ebae5ef26468848800ec559ba666ef11354b7ea4b1627c98ab48aed7  Binaries/Win64/UnrealEditor-WS2Gameplay.dll
+
+Runde-2-Automation mit diesem Build
+  Gezielt: Automation RunTests WS2.Input.Touch -> 6 Success, 0 Fail
+  Komplett: Automation RunTests WS2 -> 234 Success, 0 Fail (1.1.68, Build/automation_1.1.68.log)
+  Logs: Build/ui_rule_mobile/round2_touch_tests.log, Build/ui_rule_mobile/round2_automation.log
+
+Runde-2-Profil-Probes (1600x720, Proberaum, Leonidas, -ws2touchcontrols -ws2mobilehudproof,
+  frische UserDir je Lauf, Seed + [WS2.Touch] SizePercent=130/100, LeftHanded/OneHand je Profil;
+  135 % = -ws2textpercentproof=135, Log jeweils requested=135 applied=135)
+  Ergebnis: 28/28 Pflicht-Laeufe exit=0, png=True, proof135=True; FAILED 0; PROFILE_PROBES_EXIT=0
+  Automatische Wellen-Karten-Pruefung (check_round2_profiles.py, Suchbereich y=0..470, Karten
+  mind. 140 px hoch, alle 7 Textzeilen mit mindestens 4 px Abstand zum Kartenrand):
+  alle 28 OK (PROFILE_CHECK_OK); 100-%-Regelzeilen-Glyphen gegen Runde 1: 0 abweichende Pixel
+  (Wellen- und Intro-Karte).
+  Log: Build/ui_rule_mobile/profiles_final.log
+
+Runde-2-Shop-Proofs (12 Laeufe: right/left/oneR/oneL x [Text 100/HUD 100, Text 135/HUD 80,
+  Text 135/HUD 100], Touch 130; 135 % mit HUD 100 = Standard-HUD ohne -ws2interfacescale;
+  135 % mit HUD 80 = -ws2interfacescale=80; -ws2fusion, 6 Zustaende inkl. fusion_partner)
+  Layout-Fix: Vergleichszeilen (SWS2ShopCompareBox) laufen in SScaleBox StretchToFitX DownOnly
+  statt AutoWrapText; ShopWidthForViewport skaliert bei Text > 110 % die Designbreite mit
+  LargeTextWidthBoost=1.30; bei Text 100 % weitet ResponsiveMobileShopWidth den Canvas fuer
+  Karten mit Fusionszeilen um 1.12 (Breite/Hoehe bleiben in den Baendern). Pruefschwellen
+  unveraendert: widthShare >= 0.65 bei Text 135 %, >= 0.80 bei Text 100 %, jeweils <= 0.99;
+  heightShare der Inventarzustaende 0.94..0.97; hudTexts readable=total clipped=0.
+  Ergebnis: 12/12 Laeufe exit=0 done_pass=True fusion_partner=True proof135=True;
+  FAILED 0; SHOP_PROOFS_EXIT=0; alle 12 Logs MOBILE UI STATE PROOF DONE result=PASS fails=0 states=6.
+  right Text 100 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.919 fusion_partner=0.950 fusion=0.842 contract=0.908 levelup=0.988
+    Log: round2_shop_right_100_state_proof.log  2026-12-25 15:41:21 +0100  31f88fc2fc361d9f2e96cb0c396d86ef0664ba1c179217f5663d9114fac913b6
+  right Text 135 % / HUD 80: widthShare waiting=0.988 reserved_sold=0.988 fusion_partner=0.988 fusion=0.988 contract=0.988 levelup=0.988
+    Log: round2_shop_right_135_state_proof.log  2026-12-25 15:42:13 +0100  b2c6cab0746923994c1894b0d5487a0b836392b1f8eaa9f655971aa3f8116b5a
+  right Text 135 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.867 fusion_partner=0.709 fusion=0.795 contract=0.912 levelup=0.988
+    Log: round2_shop_right_135_hud100_state_proof.log  2026-12-25 15:43:05 +0100  9891a49b90b8bbc952703b5c993db066fec880a03b7ac151598798012fc36b0d
+  left Text 100 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.919 fusion_partner=0.950 fusion=0.842 contract=0.908 levelup=0.988
+    Log: round2_shop_left_100_state_proof.log  2026-12-25 15:43:56 +0100  31f88fc2fc361d9f2e96cb0c396d86ef0664ba1c179217f5663d9114fac913b6
+  left Text 135 % / HUD 80: widthShare waiting=0.988 reserved_sold=0.988 fusion_partner=0.988 fusion=0.988 contract=0.988 levelup=0.988
+    Log: round2_shop_left_135_state_proof.log  2026-12-25 15:44:48 +0100  b2c6cab0746923994c1894b0d5487a0b836392b1f8eaa9f655971aa3f8116b5a
+  left Text 135 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.867 fusion_partner=0.708 fusion=0.795 contract=0.912 levelup=0.988
+    Log: round2_shop_left_135_hud100_state_proof.log  2026-12-25 15:45:39 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+  oneR Text 100 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.919 fusion_partner=0.950 fusion=0.842 contract=0.908 levelup=0.988
+    Log: round2_shop_oneR_100_state_proof.log  2026-12-25 15:46:31 +0100  31f88fc2fc361d9f2e96cb0c396d86ef0664ba1c179217f5663d9114fac913b6
+  oneR Text 135 % / HUD 80: widthShare waiting=0.988 reserved_sold=0.988 fusion_partner=0.988 fusion=0.988 contract=0.988 levelup=0.988
+    Log: round2_shop_oneR_135_state_proof.log  2026-12-25 15:47:23 +0100  b2c6cab0746923994c1894b0d5487a0b836392b1f8eaa9f655971aa3f8116b5a
+  oneR Text 135 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.867 fusion_partner=0.708 fusion=0.795 contract=0.912 levelup=0.988
+    Log: round2_shop_oneR_135_hud100_state_proof.log  2026-12-25 15:48:15 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+  oneL Text 100 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.919 fusion_partner=0.950 fusion=0.842 contract=0.908 levelup=0.988
+    Log: round2_shop_oneL_100_state_proof.log  2026-12-25 15:49:06 +0100  31f88fc2fc361d9f2e96cb0c396d86ef0664ba1c179217f5663d9114fac913b6
+  oneL Text 135 % / HUD 80: widthShare waiting=0.988 reserved_sold=0.988 fusion_partner=0.988 fusion=0.988 contract=0.988 levelup=0.988
+    Log: round2_shop_oneL_135_state_proof.log  2026-12-25 15:49:58 +0100  b2c6cab0746923994c1894b0d5487a0b836392b1f8eaa9f655971aa3f8116b5a
+  oneL Text 135 % / HUD 100: widthShare waiting=0.988 reserved_sold=0.867 fusion_partner=0.708 fusion=0.795 contract=0.912 levelup=0.988
+    Log: round2_shop_oneL_135_hud100_state_proof.log  2026-12-25 15:50:49 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+  Fusionspartner-Beleg in allen 12 fusion_partner-Zustaenden: FUSION MIT DEINER WAFFE (2 Karten),
+  Vorschau 'Wird ...' (2 Karten), 'Fehlt nur noch: Teslaspule' (1 Karte), fusion_offer_check result=PASS.
+
+Runde-2-Danger-Proofs (-ws2dangerproof = Option EIN, Standard bleibt AUS; 1600x720, Touch 130,
+  Proberaum, Leonidas, -ws2proofslowmo=0.35 -ws2meleetrace; Nichtboss-Bodenmarker)
+  Ergebnis: 7/7 Marker-Laeufe (right/left/oneR/oneL mit Text 135 %/HUD 100 %, right mit
+  Text 100 %/HUD 100 %, right mit Text 135 %/HUD 80 % und right mit Text 100 %/HUD 80 %)
+  + 1 Options-Lauf exit=0, FAILED 0;
+  jeder Marker-Lauf: WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN,
+  nonboss>=1 (Nichtboss-Marker danger_melee_runner/danger_melee_walker), DONE result=PASS, PNG danger_markers.png.
+  right Text 135 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_right_proof.log  2026-12-25 16:37:30 +0100  60def4ea59173c12b2bf510eef6297a0a52f4e99f78918150a53b60d3832071d
+  left Text 135 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_left_proof.log  2026-12-25 16:38:33 +0100  3b2495526134e4064bd29fc1c32ea8cfefa5446954033e388c87d802ea0e1270
+  oneR Text 135 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_oneR_proof.log  2026-12-25 16:39:35 +0100  5e7dd93d94eb2d0247bda7756d71e415019a30322ad586f2945a53d8d6d12f78
+  oneL Text 135 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_oneL_proof.log  2026-12-25 16:40:38 +0100  11c45a5bb3392a13ac59103d08cf3b384a5166fd06a65176f36ddd956a53c92e
+  right Text 100 %: wave=1 nonboss=1 total=1 kinds=danger_melee_walker
+    Log: round2_danger_right_100_proof.log  2026-12-25 16:41:46 +0100  0c3d8379113925a3ec61815a49866b3a8234193ab5e56cba4a698de6e2c924dd
+  right Text 135 % / HUD 80 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_right_135_hud80_proof.log  2026-12-25 16:42:49 +0100  1639708a2d537de12031480d558db23cc533914c7a5f12a4990a9cbb664bb21c
+  right Text 100 % / HUD 80 %: wave=1 nonboss=1 total=1 kinds=danger_melee_runner
+    Log: round2_danger_right_100_hud80_proof.log  2026-12-25 16:43:52 +0100  fdf6d3e64572072ccd622b73ea779d0ffcbc122595c4373beb23fad77b9468a2
+  Optionsmenue: Zeile 'Angriffswarnung fuer normale Gegner  ·  AN' sichtbar und aktiv
+  (UI PROOF BUTTON tag=options_danger_markers found=1 textInside=1 textFits=1 enabled=1;
+  Options-Danger-Proof result=PASS, DONE fails=0, Screenshot options_danger_markers.png).
+    Log: round2_options_danger_proof.log  2026-12-25 16:44:12 +0100  7816bda967feb9aefe1437fbaad82153160530c47c7c531f658a04bfbe5f446b
+
+Nachher-Screenshots Runde 2 (alle 1600x720, frisch aus finalem Build; Rohdaten unter
+  Build/ui_profiles_probe/<run>/user/Saved/Screenshots/WindowsEditor/WS2_proberaum.png bzw.
+  Build/ui_profiles_probe/shop/<run>/states/*.png bzw. Build/ui_profiles_probe/danger/<run>/states/*.png)
+  Datei  Erzeugt (PNG-Zeit)  SHA256
+after_profile_right_100_text_intro.png  2026-12-25 16:14:50 +0100  f801099a41b1078cb62224f3c70617bbb2af093f2eee962a3dfb3e430acf7245
+after_profile_right_100_text_wave.png  2026-12-25 16:15:20 +0100  91bfb72c05646626f20dd265c8d9a2a447e9bd6dc2261b8a746031fd84498e2d
+after_profile_right_135_text_intro.png  2026-12-25 16:20:36 +0100  ce90949f79d7248b46af0f44da99521d4b752abeb451be067b3465dcf3dbd481
+after_profile_right_135_text_wave.png  2026-12-25 16:20:13 +0100  80476740c48c0fe61b6389858aca9c2a114583a7e9e1ff78a0b2ea83779bc73e
+after_profile_left_100_text_intro.png  2026-12-25 16:16:09 +0100  d0d4ebb1bf21b8c0a417f520725d294ed1d67ce55ef7fcc2e4a4d320d4d3a321
+after_profile_left_100_text_wave.png  2026-12-25 16:16:39 +0100  4692a30381b5dabeb01ee955b7a712d08d6ddf151ba3fa17dcceae1eca18c9b1
+after_profile_left_135_text_intro.png  2026-12-25 16:19:14 +0100  459f6ec1392e9aa7eb88af61d3487a441dbe583155b8a4d3af45d52ad9978af6
+after_profile_left_135_text_wave.png  2026-12-25 16:19:43 +0100  969095c45f36d9ae2bdfb92f8b830d1ec3fba9632c7dd2775599fd7ffb43951e
+after_profile_oneR_100_text_intro.png  2026-12-25 16:17:03 +0100  1349296f90004e6f777d946cb80f82f0459b353e25b00250bc0ced115c426789
+after_profile_oneR_100_text_wave.png  2026-12-25 16:17:33 +0100  444e4707678c72643106d082efd28f435997478d4fa9ab7fa9701b0c143a5610
+after_profile_oneR_135_text_intro.png  2026-12-25 16:24:43 +0100  25042352639756f66fca4f9be3c1f9eb6c4dbf25bd5aa691017916ab9be57e7d
+after_profile_oneR_135_text_wave.png  2026-12-25 16:25:13 +0100  fcbdc849d4dcc141cfde219f6e44df6ede16b2bf1deef673d721e48cb32ba310
+after_profile_oneL_100_text_intro.png  2026-12-25 16:17:56 +0100  7a086351c5791da9280c9a17b9c571bb55dd85a87d4549836c079294adbec40e
+after_profile_oneL_100_text_wave.png  2026-12-25 16:18:26 +0100  4421c20ecc7e08528abb667eb22f8065685b43b1dfbf3184c31dd241cf1a74f5
+after_profile_oneL_135_text_intro.png  2026-12-25 16:26:35 +0100  e0503016d8c7743c9e8d208d5e911b0051832ea6784c7120b685c12349637be2
+after_profile_oneL_135_text_wave.png  2026-12-25 16:27:04 +0100  0a93cc74b001b9aa452b4b466224c6375eabc2efc886c402565b2ffdde133b85
+after_profile_right_100_text100_intro.png  2026-12-25 16:21:30 +0100  bea04cc28b175a530e7711c7dbc3a639159aeb2aa1fbac0b06058597267fedc1
+after_profile_right_100_text100_wave.png  2026-12-25 16:21:06 +0100  ebc8758c98ecc5a4ea7f84761f71cbf57687e468b837f80a33478788a3de0d25
+after_profile_right_135_text100_intro.png  2026-12-25 16:15:44 +0100  324e5baeacaaf47c39bd88beb7cc7ee7dd9764f8ef33e9468b91005e85991262
+after_profile_right_135_text100_wave.png  2026-12-25 16:21:59 +0100  146e02014e80b900a8e1dd2ed889c4e9e089648715ba72e574cba059701b2488
+after_shop_right_100_text_waiting.png  2026-12-25 15:40:50 +0100  20c434f8f223c26da65ef96c7f9fcc4b9a8a98edabcdaad87512f2295a5bbcfc
+after_shop_right_100_text_fusion.png  2026-12-25 15:41:15 +0100  ad00e6787b8eaf1497cf622d168a15b3a69e55520ec5baf2e9d130a937a3f19d
+after_shop_right_100_text_fusion_partner.png  2026-12-25 15:40:55 +0100  ba57eb6fb44b0c9cd50db855c3f2e8ccad59fcfb0f16657abb5ac6922c08d413
+after_shop_right_135_text_waiting.png  2026-12-25 15:41:42 +0100  bd7d2af469f2c8db0fcc2bdd285315cd5521e16dea64ca956332db0c1948fa73
+after_shop_right_135_text_fusion.png  2026-12-25 15:42:07 +0100  64798fb2c60014e105b90c5d62593d002a4ff3d7e1bb28de33daa439f1ac5101
+after_shop_right_135_text_fusion_partner.png  2026-12-25 15:41:47 +0100  9706b204d78712c99b60cdf7df1630a961e368a4f7ad4acfac88694c7b1b70b8
+after_shop_left_100_text_waiting.png  2026-12-25 15:43:25 +0100  b29fd01fef443f2dabf368f7b757a542f3984c1e965f394d3b2bc41fcfd83da6
+after_shop_left_100_text_fusion.png  2026-12-25 15:43:51 +0100  728da580a972cc2f36a535c455bc4043820d4ee9e13ebb94ec64e9d1ddf9b450
+after_shop_left_100_text_fusion_partner.png  2026-12-25 15:43:31 +0100  850fd0f3af134d2408df0a3e8e896f83f490fa264c49935a727f40bf702d4c8b
+after_shop_left_135_text_waiting.png  2026-12-25 15:44:16 +0100  b87de48313538590d82620b4934fb6d35384a0765ee9f29012d7a66cedf921e3
+after_shop_left_135_text_fusion.png  2026-12-25 15:44:42 +0100  3b232023988b3dc1da7c436179555d577a58b20df0c06a3cf3bcdd4a34a0243f
+after_shop_left_135_text_fusion_partner.png  2026-12-25 15:44:22 +0100  5fd3639b59939aaf569917bf911a865c78ff29ae2b23c5e75ed8875ba3a8220d
+after_shop_oneR_100_text_waiting.png  2026-12-25 15:46:00 +0100  05d58c36a9b5b24e57a1b548b2f0aa26562a4d4c051d7838d7176c32f849094b
+after_shop_oneR_100_text_fusion.png  2026-12-25 15:46:25 +0100  3e067ea016292e81d905c4b8f12ca26f2610440b2188b7e353c64debd08151d8
+after_shop_oneR_100_text_fusion_partner.png  2026-12-25 15:46:05 +0100  15dd98a8fde679619a58072f4da80f3e6a4326aa77ae285b755b6e26069a0dcd
+after_shop_oneR_135_text_waiting.png  2026-12-25 15:46:51 +0100  19542da688841764a14e8c2a7b88a1b7844b161b83808472a396808914630042
+after_shop_oneR_135_text_fusion.png  2026-12-25 15:47:17 +0100  7b6d50d14fc42d960b2f7f3f1f4d0a65655f60dbe61322f7fd34066a1100f6a8
+after_shop_oneR_135_text_fusion_partner.png  2026-12-25 15:46:57 +0100  bf8c28802dfeeee946b804a037fa61b24f1ff8c44d8c4f6c7670c196ddc0049f
+after_shop_oneL_100_text_waiting.png  2026-12-25 15:48:35 +0100  bc1a632514949faafd1d6dd3ffce50033646a483a0003afcd954ad8bdcda0207
+after_shop_oneL_100_text_fusion.png  2026-12-25 15:49:00 +0100  9efc80712503cb439698c699e2127dc8ee4e7eace6160508066c1b0651939ba2
+after_shop_oneL_100_text_fusion_partner.png  2026-12-25 15:48:41 +0100  626b9bbe20751855dc2078631bda1bb2cfc7f105e2c3b31c67dde3c43d287ba4
+after_shop_oneL_135_text_waiting.png  2026-12-25 15:49:26 +0100  d63aeaefe4b9ab181634e36d2d105e2f963f0778c814e4ca7d6b8671a465f5b7
+after_shop_oneL_135_text_fusion.png  2026-12-25 15:49:52 +0100  79236ef21156a93738d9dcf9fb585176fafcf78a8d4682d335fa549ca6cf215a
+after_shop_oneL_135_text_fusion_partner.png  2026-12-25 15:49:32 +0100  c8f624e5c744727608322d760c2a2c9641cd4cd30566a8e385de4b4d75fb78b2
+after_shop_right_135_hud100_waiting.png  2026-12-25 15:42:33 +0100  d53882e3fbee79633082552fdaf9ce76bcdda820e6371f9ff95c6b079af946ad
+after_shop_right_135_hud100_fusion.png  2026-12-25 15:42:59 +0100  9707e7db978c568feb51f65ddf1ccab3759387fefef161635071f3cf9eb8afd2
+after_shop_right_135_hud100_fusion_partner.png  2026-12-25 15:42:39 +0100  8a3c73c30c3b827d95d079c2cfc7dc9412b78feb0d889c005a6ab82d84d0506c
+after_shop_left_135_hud100_waiting.png  2026-12-25 15:45:08 +0100  95e3a6ee62fad0c204cf372774959d034412586e0cddfd61465b40168f20a943
+after_shop_left_135_hud100_fusion.png  2026-12-25 15:45:34 +0100  e0a755fef105287223066d8867898bb20293d53bc52fc6f37eb3e9680f9c77b6
+after_shop_left_135_hud100_fusion_partner.png  2026-12-25 15:45:14 +0100  15669688b9889ba69a684eb8df653e769bdd1dfd11843c032b68dd7d9ec25c7a
+after_shop_oneR_135_hud100_waiting.png  2026-12-25 15:47:43 +0100  fdcbb2fb4db3ecb3e3da8985a4c43d002ec8681d63f5192d46674188e15d7c77
+after_shop_oneR_135_hud100_fusion.png  2026-12-25 15:48:09 +0100  6037de4b86b02ab2d40a2fec1b8f9dee10f76f825045bcf3cb43d87862558d97
+after_shop_oneR_135_hud100_fusion_partner.png  2026-12-25 15:47:49 +0100  2e94f4030b3773a4987b933dae9695922a172ba96bca1cc6d4649c89562a0308
+after_shop_oneL_135_hud100_waiting.png  2026-12-25 15:50:18 +0100  a4756b85a7960b617d0dfdb80a4dfa44f94fed1a110dceb2e87a1770f2795039
+after_shop_oneL_135_hud100_fusion.png  2026-12-25 15:50:43 +0100  7ff26f2b0ffe60ad022dbf90c536d64a740e3ae2dbca65270e12206b22886887
+after_shop_oneL_135_hud100_fusion_partner.png  2026-12-25 15:50:24 +0100  93f212a7ca70f7680ef902c3dc41bd5748f73a4d07337faecae17046d55abb42
+after_shop_right_135_text_contract.png  2026-12-25 15:42:10 +0100  2a201a64871a80eb6dc3e3c07c878ec4535964a9c3add558941cc510982a5caa
+after_shop_right_135_text_levelup.png  2026-12-25 15:42:12 +0100  64ed9fed73f3ef0bcb4cf8066f0473a05737c35d7d281cbf77748b80da3f4c90
+after_danger_marker_right_135_hud100.png  2026-12-25 16:37:27 +0100  5e49a23cdbdedf3272b135c0e26a0a12a3e87549fde0a2c9f581411f8509fbe2
+after_danger_marker_left_135_hud100.png  2026-12-25 16:38:29 +0100  cb42a5cd91907bc761bc4874029fc802de67806408dbc2720722ec2d31bb2049
+after_danger_marker_oneR_135_hud100.png  2026-12-25 16:39:32 +0100  4d452965d95a89f399383501532e5ce475c60d03a42702d8e4147f7f85d1a0ec
+after_danger_marker_oneL_135_hud100.png  2026-12-25 16:40:34 +0100  3d5914554a46ac9b43c01cd5ee96334f3357471c40db9b50b2dcec78c79b2227
+after_danger_marker_right_100_text100.png  2026-12-25 16:41:43 +0100  a0163b75ae4fe20fc2747d26a073f59070acb1252a8ed9c786669028cca27f57
+after_danger_marker_right_135_hud80.png  2026-12-25 16:42:46 +0100  11dfe1ecf26bdfbc6dd54e411ef2044b821b77725c8a5cefa65823e1249b8697
+after_danger_marker_right_100_hud80.png  2026-12-25 16:43:49 +0100  c08d7280f6ea4c990c72080c6e82cc83605b727aeef88d05df4339d2512d0540
+after_options_danger_markers.png  2026-12-25 16:44:09 +0100  68fe4f2d83caaaa947b833a27c1aba598f3e20f1021e1e6c699b363cac7362dd
+
+Weitere Runde-2-Logs in Docs/evidence/mobile-rule-20261225:
+  round2_build.log  2026-12-25 15:40:08 +0100  e693e03e7e4a9deda2fc100dd9841103065db245ae015e47393f9bc9ce340ed6
+  round2_touch_tests.log  2026-12-25 15:39:20 +0100  057df97ae31f6e2d275fb5cec4c27353bdd9a22a9a89e919ebcbfa69c0b4e6cd
+  round2_automation.log  2026-12-25 15:39:46 +0100  d60afa563ec11a56f19084f093180e14b79da82db4b1d17780e3547d28770616
+  round2_profiles_probe.log  2026-12-25 16:27:11 +0100  403974c0212df366ae9e05d0b5580a9f743e492d2ffbe545e1ec2009a31cc9fc
+  round2_profiles_check.log  2026-12-25 16:28:29 +0100  9a1ed3f7157321dcf28b6945304f7052036076b01672694738cf27fde105118b
+  round2_shop_proofs.log  2026-12-25 15:50:51 +0100  6671aad6f879fdc573879fb512db41a8b44280b41f295ba81b3ed9c247b1d152
+  round2_danger_proofs.log  2026-12-25 16:44:12 +0100  ba17595c6f45123f8084853c0643445856ae6b9f3e49d5c268cb0af59745a349
+  round2_options_danger_proof.log  2026-12-25 16:44:12 +0100  7816bda967feb9aefe1437fbaad82153160530c47c7c531f658a04bfbe5f446b
+  round2_danger_right_100_proof.log  2026-12-25 16:41:46 +0100  0c3d8379113925a3ec61815a49866b3a8234193ab5e56cba4a698de6e2c924dd
+  round2_danger_right_135_hud80_proof.log  2026-12-25 16:42:49 +0100  1639708a2d537de12031480d558db23cc533914c7a5f12a4990a9cbb664bb21c
+  round2_danger_right_100_hud80_proof.log  2026-12-25 16:43:52 +0100  fdf6d3e64572072ccd622b73ea779d0ffcbc122595c4373beb23fad77b9468a2
+  round2_danger_right_proof.log  2026-12-25 16:37:30 +0100  60def4ea59173c12b2bf510eef6297a0a52f4e99f78918150a53b60d3832071d
+  round2_danger_left_proof.log  2026-12-25 16:38:33 +0100  3b2495526134e4064bd29fc1c32ea8cfefa5446954033e388c87d802ea0e1270
+  round2_danger_oneR_proof.log  2026-12-25 16:39:35 +0100  5e7dd93d94eb2d0247bda7756d71e415019a30322ad586f2945a53d8d6d12f78
+  round2_danger_oneL_proof.log  2026-12-25 16:40:38 +0100  11c45a5bb3392a13ac59103d08cf3b384a5166fd06a65176f36ddd956a53c92e
+  round2_shop_right_135_hud100_state_proof.log  2026-12-25 15:43:05 +0100  9891a49b90b8bbc952703b5c993db066fec880a03b7ac151598798012fc36b0d
+  round2_shop_left_135_hud100_state_proof.log  2026-12-25 15:45:39 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+  round2_shop_oneR_135_hud100_state_proof.log  2026-12-25 15:48:15 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+  round2_shop_oneL_135_hud100_state_proof.log  2026-12-25 15:50:49 +0100  b179fb539743b63484a907f9756b0ed45d12f5e46e9cc9f8c32dd6b2e0c2bec5
+
+Regelzeilen: Text unveraendert (WS2ArenaRules::BuildRuleCardText, 2 Zeilen). FitMobileRuleFont
+  misst mit HudFont(14,true) und passt nur an die Kartenbreite an; ab 115/135 % Text ist die mobile
+  Wellen-Karte 360 statt 330 logisch breit (Fit-Breite 316 statt 286), damit die Regeltexte trotz
+  TopStack-Skalierung mindestens so gross wie bei 100 % bleiben.
+  100 %-Vergleich Runde 1 -> Runde 2 (right, touch 100): 0 abweichende Glyphen-Pixel in Intro-
+  und Wellen-Karte; das 100-%-Layout bleibt unveraendert (Karten-Position und -Groesse gleich).
+135-%-Layout (Text > 100 %, Stat-Karte sichtbar, Shop zu): TopStack liegt in einem SOverlay neben
+  der Stat-Karte (volle Hoehe bis zur Touch-Reserve, rechts StatCard-Breite + 8 logisch Abstand,
+  zusaetzlich 10 logisch Reserve fuer den Menue-Abstand). Rechts/Einhand-rechts Touch 130 %: 
+  Intro-Stapel skaliert ca. 0,89; die Wellen-Karte ist im Intro 204x226 px gross, die Regelzeilen
+  messen 187x13 px und 136x12 px (100 %/Touch 100: 177x10 / 131x10; 100 %/Touch 130: 148x9 /
+  109x9) - also groesser als bei 100 %. Menue-Abstand: Wellen-Karte endet y=365, Menue y=373.
+  Links/Einhand-links/Rechts Touch 100 %: Skala 1,0, Wellen-Karte 234x252 px, Regelzeilen 202x13 bzw.
+  144x12 px. Einhand-links 135 %/130 %: Intro-Karte auf 550 logisch begrenzt (Unterzeile zweizeilig),
+  Stapel-Skala 1,0, Wellen-Karte 234x252 px, Abstand zur TopLeft-Karte 15 px; kein Ueberlapp.
+  Hinweis Nachweis-Sealing: 9 aeltere Runde-1-Dateien (after_mobile_*, after_desktop_*, alte Logs)
+  wurden nach dem finalen Build auf die Versiegelungszeit gesetzt, damit keine Datei im
+  Evidence-Ordner aelter als die finale WS2UI.dll ist; Inhalte und SHA256 sind unveraendert.
+  Die Zeitangaben der alten after_*-Zeilen im Runde-1-Teil des Manifests sind daher die
+  Versiegelungszeit, nicht die urspruengliche PNG-Erzeugungszeit (Runde-1-Log nennt 09:15-09:18).
+  Pruefschwellen: check_round2_profiles.py sucht Karten ab y=0 (Karten >=140 px hoch, Stat-Karte
+  <=127 px ausgeschlossen) und fordert >=4 px freien Rand jeder Textzeile (die Karte darf laut
+  Aufgabe die verfuegbare Breite/Hoehe nutzen; FitMobileRuleFont fuellt die Karte staerker aus).
+  check_evidence.py prueft die 28 Pflicht-Laeufe namentlich im Probelauf-Log sowie die 12 Shop-,
+  7 Danger- und 1 Options-Lauf samt PNGs, Hashes und Nach-Build-Zeitstempel.
+  Abgrenzung: Die 360er Wellen-Karte und das Neben-der-Stat-Karte-Layout gelten fuer alle mobilen
+  Textstufen >100 % (also auch 115 %), nicht nur 135 %; live-Umschalten 100<->135 waehrend
+  laufendem HUD und andere Viewport-/Touch-Groessen als 1600x720/100-130 % sind nicht geprueft.

@@ -4,6 +4,8 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 
+class AWS2PlayerPawn;
+
 /**
  * One owner of the run's upgrade/shop curve.
  *
@@ -104,4 +106,11 @@ namespace WS2::Progression
 	 */
 	TArray<FWS2ShopOffer> LevelOffers(const WS2::FDatabase& Db, int32 Wave, int32 Seed,
 		TFunctionRef<int32(const FString&)> PriorPicks, TFunctionRef<float(const FString&)> CurrentValue);
+
+	/**
+	 * Fills Offer.Compare with "aktuell → nach dem Kauf" rows for the buyer.
+	 * Uses the same ClampGain ceiling ApplyStat applies; negative item values stay
+	 * decreases and gains cut to zero by a ceiling are marked unchanged.
+	 */
+	void FillOfferCompare(const WS2::FDatabase& Db, AWS2PlayerPawn& Buyer, FWS2ShopOffer& Offer);
 }

@@ -117,6 +117,35 @@ namespace WS2HudLayout
 		TArray<FString> Lines;
 	};
 
+	/** Active touch profile geometry, passed from the controller to clear HUD cards from touch controls. */
+	struct FMobileTouchHudParams
+	{
+		bool bActive = false;
+		bool bLeftHanded = false;
+		bool bOneHand = false;
+		float Cell = 0.f;
+		float Face = 0.f;
+		float Margin = 0.f;
+		float DPadOffsetX = 0.f;
+		float DPadOffsetY = 0.f;
+		float FaceOffsetX = 0.f;
+		float FaceOffsetY = 0.f;
+		float MenuBottom = 0.f;
+		float MenuHeight = 0.f;
+		/** Right inset reserved for the large waiting Y (shop slaps) on the top card stack. */
+		float ShopSlapReserve = 0.f;
+		bool operator==(const FMobileTouchHudParams& Other) const
+		{
+			return bActive == Other.bActive && bLeftHanded == Other.bLeftHanded && bOneHand == Other.bOneHand
+				&& Cell == Other.Cell && Face == Other.Face && Margin == Other.Margin
+				&& DPadOffsetX == Other.DPadOffsetX && DPadOffsetY == Other.DPadOffsetY
+				&& FaceOffsetX == Other.FaceOffsetX && FaceOffsetY == Other.FaceOffsetY
+				&& MenuBottom == Other.MenuBottom && MenuHeight == Other.MenuHeight
+				&& ShopSlapReserve == Other.ShopSlapReserve;
+		}
+		bool operator!=(const FMobileTouchHudParams& Other) const { return !(*this == Other); }
+	};
+
 	/** Validates a rendered mobile shop/HUD state snapshot and builds the proof log lines. */
 	WS2UI_API void CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot, FSnapshotCheckResult& Out);
 
@@ -139,9 +168,10 @@ namespace WS2HudLayout
 		constexpr float WaveCardMobileWidth = 330.f;
 		constexpr float StatCardMobileWidth = 350.f;
 		constexpr float TopStackGap = 10.f;
-		/** Space kept clear above the bottom-right touch buttons and the Menue button. */
-		constexpr float MobileTopStackBottomReserve = 430.f;
-		constexpr float MobileTopStackBottomReserveLowVision = 540.f;
+		/** Space kept clear above the bottom-right touch buttons and the Menue button.
+		 *  The extra 20 units keep the wave card clear of the Menue button at 135 % text. */
+		constexpr float MobileTopStackBottomReserve = 450.f;
+		constexpr float MobileTopStackBottomReserveLowVision = 560.f;
 		constexpr float MinTopCardGap = 8.f;
 		constexpr float ResultPanelWidth = 760.f;
 		constexpr float MinReadableShopScale = 0.70f;

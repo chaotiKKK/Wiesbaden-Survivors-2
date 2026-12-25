@@ -84,6 +84,12 @@ public:
 	bool OpenProofLevelUpShop(AWS2PlayerPawn* Buyer);
 	/** Dev-only: adds the Tesla partner weapon for the mobile fusion proof. */
 	bool GrantProofFusionPartner(AWS2PlayerPawn* Buyer);
+	/** Dev-only: offers real fusion partner cards (ready partner + missing ingredient) for the state proof. */
+	bool ApplyProofFusionPartnerOffers(AWS2PlayerPawn* Buyer);
+	/** Dev-only: restores the offers saved by ApplyProofFusionPartnerOffers. */
+	bool RestoreProofShopOffers(AWS2PlayerPawn* Buyer);
+	/** Dev-only: opens the rendered shop-rows proof; bTall gives the first item eight compare rows. */
+	bool ApplyProofShopRows(AWS2PlayerPawn* Buyer, bool bTall);
 #endif
 	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
 	bool IsManualWaveBreak() const { return !bProofMode && (bShopOpen || NextWaveStartsAt > 0.0); }
@@ -170,6 +176,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2UpgradeFeelGameplayTest;
+	friend class FWS2ShopClarityGameplayTest;
 	friend struct FWS2CoopSignalsTestAccess;
 	friend struct FWS2ArenaAtmosphereTestAccess;
 	friend struct FWS2RunProgressTestAccess;
@@ -223,7 +230,15 @@ private:
 	struct FPersonalShop;
 	void BuildLevelRewardOffers();
 	void RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal);
+	void SetPersonalOffers(AWS2PlayerPawn* Buyer, FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers);
+	/** Compatibility overload for callers without a buyer; compare rows stay empty. */
 	void SetPersonalOffers(FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers);
+	/**
+	 * Single refresh path for a buyer's shop offers. Optionally bumps the shop
+	 * revision, re-links every card to it, updates weapon tiers and rebuilds the
+	 * "aktuell → nach Kauf" rows against the buyer's current stats.
+	 */
+	void RefreshPersonalOffers(AWS2PlayerPawn* Buyer, FPersonalShop& Personal, bool bBumpRevision);
 	void InitializeShopSessions();
 	void AddMerchantParticipant(AWS2PlayerPawn* Pawn);
 	void SyncHostShopView();
@@ -244,6 +259,7 @@ private:
 	bool WriteRunReportFile(FString& OutPath);
 	void LoadProfile();
 	void CommitProfile();
+	void PersistProfile();
 	void PersistFirstStepsProfile();
 	void RefreshFirstStepsState();
 	bool TryCompleteFirstStep(WS2FirstSteps::EStep Step, const AWS2PlayerPawn* Actor);
@@ -387,6 +403,9 @@ private:
 	TMap<FString, FParkedLanPlayer> ParkedLanReconnectPlayers;
 	uint32 CurrentMerchantPhase = 0;
 	TMap<AWS2PlayerPawn*, FPersonalShop> PersonalShops;
+#if !UE_BUILD_SHIPPING
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TArray<FWS2ShopOffer>> ProofSavedShopOffers;
+#endif
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<int32, FWS2ShopOffer>> ShopReservations;
 	TMap<TWeakObjectPtr<const AWS2PlayerPawn>, int32> PersonalMaterialBalances;
 	FWS2IntermissionQueue<TWeakObjectPtr<AWS2PlayerPawn>> RewardQueue;

@@ -1,0 +1,3 @@
+[2026.12.25-15.40.51:388][  1]LogTemp: Display: WS2 ENEMY DANGER MARKERS PROOF active=1 (not saved)
+[2026.12.25-15.41.41:607][173]LogWS2Net: Display: WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN wave=1 nonboss=1 total=1 kinds="danger_melee_walker" shot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/ui_profiles_probe/danger/danger_right_100_100_130/states/danger_markers.png
+[2026.12.25-15.41.43:241][174]LogWS2Net: Display: WS2 DANGER MARKER PROOF DONE result=PASS wave=1 nonboss=1 total=1 kinds="danger_melee_walker" shot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/ui_profiles_probe/danger/danger_right_100_100_130/states/danger_markers.png

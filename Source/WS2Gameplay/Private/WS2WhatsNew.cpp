@@ -14,6 +14,24 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.69"),
+			{
+				TEXT("Grafik-Politur: Die Filmkurve der Arena-Kamera ist leicht nachgeschärft, der Bloom erfasst jetzt nur helle Effekte statt aller Pixel, und eine dezente Höhennebel-Tönung im Farbton jeder Arena gibt der Szene mehr Tiefe."),
+				TEXT("Boden: Prozedurales Rauschen bricht die große einfarbige Fläche sanft in weiche Flecken auf; der helle Mittelbereich bleibt für Figuren, Markierungen und Projektile frei."),
+				TEXT("HUD, Text, Bedienung, Balance, Wellen und Gegner bleiben unverändert; die Option „Angriffswarnung für normale Gegner“ bleibt standardmäßig AUS."),
+				TEXT("Android: Versionscode 86; das Update von 1.1.67 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
+			TEXT("1.1.68"),
+			{
+				TEXT("Neue Option „Angriffswarnung für normale Gegner“ (standardmäßig AUS): Eingeschaltet zeigen Nichtboss-Angriffe wieder klare Bodenmarkierungen und ihre Warntöne spielen lauter; aus bleibt die aufgeräumte Ansicht unverändert."),
+				TEXT("Gegner-Warntöne: Die sieben Angriffsgeräusche normaler Gegner sind jetzt klare, kräftigere Alarmtöne und heben sich deutlich von Waffen- und Trefferklängen ab."),
+				TEXT("Shop: Angebote, die mit deiner gehaltenen Waffe fusionieren, tragen „FUSION MIT DEINER WAFFE“, zeigen die entstehende Fusion samt Gewinnen und nennen fehlende Zutaten."),
+				TEXT("Android: Versionscode 85; das Update von 1.1.67 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.67"),
 			{
 				TEXT("Aufgeräumtes HUD: Kopfgeld und Elite-Badges entfallen, die Wellenzeit läuft doppelt so groß in Rot, und über dem Spieler sitzt eine WoW-artige Lebensleiste."),

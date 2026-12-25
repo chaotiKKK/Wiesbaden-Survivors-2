@@ -1,9 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
 #include "WS2ProfileBackup.h"
 #include "WS2RunModes.h"
+#include "WS2SaveGame.h"
+#include "WS2WeaponFusion.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProfileBackupTest, "WS2.Profile.BackupAndTransfer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -109,6 +112,58 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Device B reload keeps mastery"), ReloadedOnB.HeroMasteryXp.FindRef(TEXT("Leonidas")), 753);
 	IFileManager::Get().Delete(*DeviceExport, false, true, true);
 	IFileManager::Get().Delete(*DeviceBStored, false, true, true);
+
+	// Fusion collection: survives export/import; old exports keep the stored collection.
+	FWS2ProfileSnapshot WithFusions = Source;
+	WithFusions.DiscoveredFusions = { TEXT("dart_glut"), TEXT("wasser_tesla") };
+	WithFusions.bHasDiscoveredFusions = true;
+	const FString FusionText = Serialize(WithFusions);
+	TestTrue(TEXT("Export carries the discovered fusions line"), FusionText.Contains(TEXT("discoveredFusions=dart_glut,wasser_tesla")));
+	FWS2ProfileSnapshot ParsedFusions;
+	TestTrue(TEXT("Export with fusions parses"), Parse(FusionText, ParsedFusions));
+	TestTrue(TEXT("Parsed export marks the collection as present"), ParsedFusions.bHasDiscoveredFusions);
+	TestEqual(TEXT("Parsed export keeps both discovered recipes"), ParsedFusions.DiscoveredFusions.Num(), 2);
+	UWS2SaveGame* Stored = NewObject<UWS2SaveGame>(GetTransientPackage());
+	Stored->DiscoveredFusions = { TEXT("dart_frost") };
+	ParsedFusions.ApplyTo(*Stored);
+	TestTrue(TEXT("Import replaces the stored collection"), Stored->DiscoveredFusions.Contains(TEXT("dart_glut"))
+		&& !Stored->DiscoveredFusions.Contains(TEXT("dart_frost")));
+	FWS2ProfileSnapshot LegacyFusions;
+	TestTrue(TEXT("Old export without fusions parses"), Parse(TEXT("ws2-profile-1\nbestWave=9\nfirstStepsVersion=1"), LegacyFusions));
+	TestFalse(TEXT("Old export does not claim a fusion collection"), LegacyFusions.bHasDiscoveredFusions);
+	TestTrue(TEXT("Old export parses without invented discoveries"), LegacyFusions.DiscoveredFusions.IsEmpty());
+	LegacyFusions.ApplyTo(*Stored);
+	TestEqual(TEXT("Old export keeps another legacy field"), Stored->BestWave, 9);
+	TestTrue(TEXT("Old export keeps the stored fusion collection"), Stored->DiscoveredFusions.Contains(TEXT("dart_glut")));
+	FWS2ProfileSnapshot DirtyFusions;
+	TestTrue(TEXT("Dirty fusion export parses"), Parse(TEXT("ws2-profile-1\ndiscoveredFusions=dart_glut,dart_glut,unbekannt,dart_frost"), DirtyFusions));
+	TestTrue(TEXT("Dirty export is normalized to real unique recipes"), DirtyFusions.DiscoveredFusions.Num() == 2
+		&& DirtyFusions.DiscoveredFusions.Contains(TEXT("dart_glut")) && DirtyFusions.DiscoveredFusions.Contains(TEXT("dart_frost"))
+		&& !DirtyFusions.DiscoveredFusions.Contains(TEXT("unbekannt")));
+
+	// Save-slot round trip: the collection persists across a restart.
+	UWS2SaveGame* SavedProfile = NewObject<UWS2SaveGame>(GetTransientPackage());
+	SavedProfile->BestWave = 12;
+	SavedProfile->DiscoveredFusions = { TEXT("dart_glut"), TEXT("schrot_frost") };
+	const FString FusionSlot = TEXT("WS2FusionCollectionTest");
+	TestTrue(TEXT("Fusion profile saves to a slot"), UGameplayStatics::SaveGameToSlot(SavedProfile, FusionSlot, 0));
+	UWS2SaveGame* ReloadedProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(FusionSlot, 0));
+	if (TestNotNull(TEXT("Fusion profile reloads from the slot"), ReloadedProfile))
+	{
+		TestEqual(TEXT("Reload keeps the legacy fields"), ReloadedProfile->BestWave, 12);
+		TestEqual(TEXT("Reload keeps the fusion collection"), ReloadedProfile->DiscoveredFusions.Num(), 2);
+		TestTrue(TEXT("Reload keeps each discovered recipe"), ReloadedProfile->DiscoveredFusions.Contains(TEXT("dart_glut"))
+			&& ReloadedProfile->DiscoveredFusions.Contains(TEXT("schrot_frost")));
+		TestEqual(TEXT("Reloaded collection matches real recipes"),
+			WS2WeaponFusion::CountDiscoveredRecipes(ReloadedProfile->DiscoveredFusions), 2);
+	}
+	UGameplayStatics::DeleteGameInSlot(FusionSlot, 0);
+	// Old-format save object: the engine default leaves the new field empty, all legacy fields load.
+	UWS2SaveGame* LegacySave = NewObject<UWS2SaveGame>(GetTransientPackage());
+	LegacySave->BestWave = 7;
+	TestTrue(TEXT("Old-format save object loads with an empty valid collection"),
+		LegacySave->BestWave == 7 && LegacySave->DiscoveredFusions.IsEmpty()
+		&& WS2WeaponFusion::CountDiscoveredRecipes(LegacySave->DiscoveredFusions) == 0);
 	return true;
 }
 #endif

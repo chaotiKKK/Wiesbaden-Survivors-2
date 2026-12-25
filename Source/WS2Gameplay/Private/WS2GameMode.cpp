@@ -1,4 +1,4 @@
-﻿#include "WS2GameMode.h"
+#include "WS2GameMode.h"
 #include "WS2ProofCompat.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2Mastery.h"
@@ -7,6 +7,7 @@
 #include "WS2ArenaProgression.h"
 #include "WS2ArenaEvents.h"
 #include "WS2ArenaAtmosphere.h"
+#include "WS2ArenaRules.h"
 #include "WS2BossAbilities.h"
 
 #include "WS2AutoQuality.h"
@@ -56,6 +57,7 @@
 #include "WS2LanReconnectClientSubsystem.h"
 #include "WS2MerchantDraw.h"
 #include "WS2Progression.h"
+#include "WS2WeaponFusion.h"
 #include "WS2PlayerController.h"
 #include "WS2LanChatRules.h"
 #include "WS2PlayerPawn.h"
@@ -781,7 +783,12 @@ void AWS2GameMode::StartRun()
 	bContractTookDamage = false; bContractBonusPaid = false; ContractChoiceWave = 0;
 	SlowMoUntil = 0.0; SlowMoScale = 1.f;
 	State.SelectedWaveContract = 0; State.ActiveWaveContract = 0;
-	State.FreeRerolls = Resume ? FMath::Max(0, Resume->FreeRerolls) : 0;
+	// Single helper applies the arena rule to the run state. A resumed checkpoint keeps its materials and rerolls.
+	WS2ArenaRules::ApplyToRunState(State, ArenaId, StartingMaterials, !Resume, !Resume);
+	if (Resume)
+	{
+		State.FreeRerolls = FMath::Max(0, Resume->FreeRerolls);
+	}
 	State.bWavePreviewValid = false; State.PreviewWave = 0; State.bPreviewBossWave = false;
 	State.PreviewEvent = 0; State.PreviewPattern = 0; State.PreviewHeadline.Reset(); State.PreviewDetail.Reset();
 	State.WavesCleared = 0;
@@ -809,7 +816,8 @@ void AWS2GameMode::StartRun()
 	{
 		for (const AWS2PlayerPawn* Pawn : PlayerPawns)
 		{
-			if (IsValid(Pawn)) PersonalMaterialBalances.Add(TWeakObjectPtr<const AWS2PlayerPawn>(Pawn), StartingMaterials);
+			if (IsValid(Pawn)) PersonalMaterialBalances.Add(TWeakObjectPtr<const AWS2PlayerPawn>(Pawn),
+				WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials));
 		}
 		SyncMaterialView();
 	}
@@ -1141,12 +1149,15 @@ void AWS2GameMode::SpawnWorld()
 		Camera->SetArenaExtent(Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f));
 	}
 
+	// Single helper applies the arena rule to the run state (rule line and start materials).
+	const WS2ArenaRules::FRule& Rule = WS2ArenaRules::ApplyToRunState(State, ArenaDef->Id, StartingMaterials, true, false);
 	Director = NewObject<UWS2WaveDirector>(this, TEXT("WaveDirector"));
 	AddInstanceComponent(Director);
 	Director->RegisterComponent();
 	{
 		const WS2Mastery::FThreatModifiers ThreatMods = WS2Mastery::ThreatModifiers(ThreatTier);
-		Director->SetThreatModifiers(ThreatMods.EnemyHp, ThreatMods.EnemyDamage, ThreatMods.EnemySpeed);
+		Director->SetThreatModifiers(ThreatMods.EnemyHp * Rule.EnemyHpMul,
+			ThreatMods.EnemyDamage, ThreatMods.EnemySpeed * Rule.EnemySpeedMul);
 	}
 
 	State.ArenaName = ArenaDef->Name;
@@ -1155,7 +1166,6 @@ void AWS2GameMode::SpawnWorld()
 		const WS2ArenaAtmosphere::FMood& Mood = WS2ArenaAtmosphere::FindOrFallback(ArenaDef->Id);
 		ApplyArenaMoodState(State, Mood, false);
 	}
-	State.Materials = StartingMaterials;
 	State.HeroName = TEXT("Leonidas");
 
 	if (ScreenshotName.IsEmpty())
@@ -1763,6 +1773,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	if (bShopOpen)
 	{
 		State.FusionRecipes = PlayerPawn ? PlayerPawn->DescribeFusionRecipes() : TArray<FWS2FusionRecipeView>();
+		State.DiscoveredFusions = Profile ? Profile->DiscoveredFusions : TArray<FString>();
 	}
 	State.bShopOpen = bShopOpen;
 	State.bWeaponFusionEnabled = bWeaponFusionEnabled;
@@ -1887,6 +1898,7 @@ void AWS2GameMode::UpdateNetState()
 	NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
 	NetState->ArenaMoodLabel = State.ArenaMoodLabel;
 	NetState->ArenaMoodTagline = State.ArenaMoodTagline;
+	NetState->ArenaRuleLine = State.ArenaRuleLine;
 	NetState->ArenaMoodColor = State.ArenaMoodColor;
 	NetState->ArenaIntroTime = State.ArenaIntroTime;
 	NetState->ArenaIntroDuration = State.ArenaIntroDuration;
@@ -2056,12 +2068,44 @@ void AWS2GameMode::BuildLevelRewardOffers()
 	ShopOffers = DrawLevelRewardOffers(Db, State.Wave, Seed, PlayerPawn);
 }
 
+void AWS2GameMode::RefreshPersonalOffers(AWS2PlayerPawn* Buyer, FPersonalShop& Personal, bool bBumpRevision)
+{
+	// One owner for stale-proof shop cards: seeding, rerolling, reserving, buying,
+	// fusing, recycling and partner gifts all refresh through this function.
+	if (bBumpRevision)
+	{
+		Personal.Revision = ++ShopRevisionCounter;
+	}
+	const bool bHasBuyer = IsValid(Buyer);
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	for (FWS2ShopOffer& Offer : Personal.Offers)
+	{
+		if (bBumpRevision)
+		{
+			Offer.Revision = Personal.Revision;
+		}
+		if (!bHasBuyer)
+		{
+			continue;
+		}
+		if (Offer.Kind == TEXT("weapon"))
+		{
+			Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
+		}
+		WS2::Progression::FillOfferCompare(Db, *Buyer, Offer);
+	}
+}
+
+void AWS2GameMode::SetPersonalOffers(AWS2PlayerPawn* Buyer, FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers)
+{
+	Personal.Offers = MoveTemp(Offers);
+	RefreshPersonalOffers(Buyer, Personal, true);
+	TrackShopOffers(Personal.Offers);
+}
+
 void AWS2GameMode::SetPersonalOffers(FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers)
 {
-	Personal.Revision = ++ShopRevisionCounter;
-	for (FWS2ShopOffer& Offer : Offers) Offer.Revision = Personal.Revision;
-	Personal.Offers = MoveTemp(Offers);
-	TrackShopOffers(Personal.Offers);
+	SetPersonalOffers(nullptr, Personal, MoveTemp(Offers));
 }
 
 void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
@@ -2117,7 +2161,7 @@ void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
 			Offer.bSynergyWeapon = Def && Def->Classes.Contains(Synergy->WeaponClass);
 		}
 	}
-	SetPersonalOffers(Personal, MoveTemp(Offers));
+	SetPersonalOffers(Pawn, Personal, MoveTemp(Offers));
 }
 
 bool AWS2GameMode::IsLanIntermissionProof() const
@@ -2162,7 +2206,7 @@ void AWS2GameMode::InitializeShopSessions()
 			// Same seed for everyone, so the same stat is offered, but the amount
 			// uses the buyer's own pick history and ceilings. A guest is not bound
 			// to the host's decay, and a maxed stat is only skipped for its owner.
-			SetPersonalOffers(Personal, DrawLevelRewardOffers(Db, State.Wave, LevelSeed, Pawn));
+			SetPersonalOffers(Pawn, Personal, DrawLevelRewardOffers(Db, State.Wave, LevelSeed, Pawn));
 		}
 		else
 		{
@@ -2359,12 +2403,163 @@ bool AWS2GameMode::GrantProofFusionPartner(AWS2PlayerPawn* Buyer)
 	}
 	if (FPersonalShop* Personal = PersonalShops.Find(Buyer))
 	{
-		for (FWS2ShopOffer& Offer : Personal->Offers)
+		RefreshPersonalOffers(Buyer, *Personal, false);
+	}
+	SyncHostShopView();
+	return true;
+}
+
+bool AWS2GameMode::ApplyProofFusionPartnerOffers(AWS2PlayerPawn* Buyer)
+{
+	if (!bWeaponFusionEnabled || !bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Buyer)
+		|| !PlayerPawns.Contains(Buyer))
+	{
+		return false;
+	}
+	FPersonalShop* Personal = PersonalShops.Find(Buyer);
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FWeaponDef* Tesla = Db.FindWeapon(TEXT("tesla"));
+	const WS2::FWeaponDef* Loeschwasser = Db.FindWeapon(TEXT("loeschwasser"));
+	const WS2::FItemDef* SimpleA = Db.FindItem(TEXT("kaffee"));
+	const WS2::FItemDef* SimpleB = Db.FindItem(TEXT("sirene"));
+	if (!Personal || !Tesla || !Loeschwasser || !SimpleA || !SimpleB)
+	{
+		return false;
+	}
+	if (!ProofSavedShopOffers.Contains(Buyer))
+	{
+		ProofSavedShopOffers.Add(Buyer, Personal->Offers);
+	}
+	const auto MakeWeapon = [](const WS2::FWeaponDef& Weapon, int32 Tier, int32 Cost)
+	{
+		FWS2ShopOffer Offer;
+		Offer.Kind = TEXT("weapon");
+		Offer.Id = Weapon.Id;
+		Offer.Label = Weapon.Name;
+		Offer.Tier = Tier;
+		Offer.Cost = Cost;
+		return Offer;
+	};
+	const auto MakeItem = [](const WS2::FItemDef& Item)
+	{
+		FWS2ShopOffer Offer;
+		Offer.Kind = TEXT("item");
+		Offer.Id = Item.Id;
+		Offer.Label = Item.Name;
+		Offer.Cost = WS2::Progression::ItemPriceAtWave(Item.Price, 1);
+		return Offer;
+	};
+	TArray<FWS2ShopOffer> Offers;
+	Offers.Reserve(4);
+	// Tesla is the ready partner for the held fire hose; the hose tier-up is the
+	// same partner recipe but still misses Tesla. Both are real offer cards.
+	Offers.Add(MakeWeapon(*Tesla, 0, 25));
+	Offers.Add(MakeWeapon(*Loeschwasser, 1, 14));
+	Offers.Add(MakeItem(*SimpleA));
+	Offers.Add(MakeItem(*SimpleB));
+	MutableMaterialBalance(Buyer) = FMath::Max(GetMaterialBalance(Buyer), 60);
+	SyncMaterialView();
+	SetPersonalOffers(Buyer, *Personal, MoveTemp(Offers));
+	SyncHostShopView();
+	ShopTimer = 1e9f;
+	UE_LOG(LogWS2, Display, TEXT("FUSION OFFER PROOF SETUP buyer=%s offers=tesla,loeschwasser+1,kaffee,sirene heldHose=%d heldTesla=%d"),
+		*Buyer->GetName(), Buyer->GetOwnedWeaponTier(TEXT("loeschwasser")), Buyer->GetOwnedWeaponTier(TEXT("tesla")));
+	return true;
+}
+
+bool AWS2GameMode::RestoreProofShopOffers(AWS2PlayerPawn* Buyer)
+{
+	FPersonalShop* Personal = PersonalShops.Find(Buyer);
+	TArray<FWS2ShopOffer>* Saved = ProofSavedShopOffers.Find(Buyer);
+	if (!Personal || !Saved)
+	{
+		return false;
+	}
+	Personal->Offers = MoveTemp(*Saved);
+	ProofSavedShopOffers.Remove(Buyer);
+	RefreshPersonalOffers(Buyer, *Personal, false);
+	SyncHostShopView();
+	ShopTimer = 1e9f;
+	return true;
+}
+
+bool AWS2GameMode::ApplyProofShopRows(AWS2PlayerPawn* Buyer, bool bTall)
+{
+	if (!bRunStarted || HasFinishedRun() || !IsValid(Buyer) || !PlayerPawns.Contains(Buyer))
+	{
+		return false;
+	}
+	if (!bShopOpen)
+	{
+		OpenShop(false);
+	}
+	if (!bShopOpen || bLevelUpShop)
+	{
+		return false;
+	}
+	FPersonalShop* Personal = PersonalShops.Find(Buyer);
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FItemDef* Target = Db.FindItem(TEXT("halbgott"));
+	const WS2::FItemDef* SimpleA = Db.FindItem(TEXT("kaffee"));
+	const WS2::FItemDef* SimpleB = Db.FindItem(TEXT("bollwerkplatte"));
+	const WS2::FItemDef* SimpleC = Db.FindItem(TEXT("sirene"));
+	if (!Personal || !Target || !SimpleA || !SimpleB || !SimpleC)
+	{
+		return false;
+	}
+	const auto MakeOffer = [this](const WS2::FItemDef& Item)
+	{
+		FWS2ShopOffer Offer;
+		Offer.Kind = TEXT("item");
+		Offer.Id = Item.Id;
+		Offer.Label = Item.Name;
+		Offer.Cost = WS2::Progression::ItemPriceAtWave(Item.Price, FMath::Max(1, State.Wave));
+		return Offer;
+	};
+	TArray<FWS2ShopOffer> Offers;
+	Offers.Reserve(4);
+	Offers.Add(MakeOffer(*Target));
+	Offers.Add(MakeOffer(*SimpleA));
+	Offers.Add(MakeOffer(*SimpleB));
+	Offers.Add(MakeOffer(*SimpleC));
+	MutableMaterialBalance(Buyer) = FMath::Max(GetMaterialBalance(Buyer), 999);
+	SyncMaterialView();
+	SetPersonalOffers(Buyer, *Personal, MoveTemp(Offers));
+	FWS2ShopOffer& TargetOffer = Personal->Offers[0];
+	if (TargetOffer.Compare.Num() > 4)
+	{
+		TargetOffer.Compare.SetNum(4);
+	}
+	if (bTall)
+	{
+		const auto AddExtraRow = [&TargetOffer](const TCHAR* Label, const TCHAR* Unit, float Before, float After)
 		{
-			if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
+			FWS2OfferCompareRow& Row = TargetOffer.Compare.AddDefaulted_GetRef();
+			Row.Label = Label;
+			Row.Unit = Unit;
+			Row.Before = Before;
+			Row.After = After;
+			Row.bHasBefore = true;
+			Row.bUnchanged = FMath::IsNearlyEqual(Before, After, 0.01f);
+		};
+		AddExtraRow(TEXT("Angriffstempo"), TEXT("%"), 10.f, 16.f);
+		AddExtraRow(TEXT("Rüstung"), TEXT(""), 4.f, 6.f);
+		AddExtraRow(TEXT("Reichweite"), TEXT("%"), 15.f, 20.f);
+		AddExtraRow(TEXT("Lebensraub"), TEXT("%"), 0.f, 2.f);
+	}
+	for (int32 Index = 1; Index < Personal->Offers.Num(); ++Index)
+	{
+		if (Personal->Offers[Index].Compare.Num() > 4)
+		{
+			Personal->Offers[Index].Compare.SetNum(4);
 		}
 	}
 	SyncHostShopView();
+	ShopTimer = 1e9f;
+	UE_LOG(LogWS2, Display, TEXT("SHOP ROWS PROOF SETUP buyer=%s tall=%d offers=%d targetRows=%d costs=%d,%d,%d,%d materials=%d"),
+		*Buyer->GetName(), bTall ? 1 : 0, Personal->Offers.Num(), Personal->Offers[0].Compare.Num(),
+		Personal->Offers[0].Cost, Personal->Offers[1].Cost, Personal->Offers[2].Cost, Personal->Offers[3].Cost,
+		GetMaterialBalance(Buyer));
 	return true;
 }
 #endif
@@ -2641,8 +2836,7 @@ bool AWS2GameMode::ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int
 	if (Offer.bReserved) Reservations.Add(Index, Offer);
 	else if (Reservations.Remove(Index) > 0 && Reservations.IsEmpty()) ShopReservations.Remove(Buyer);
 
-	Personal->Revision = ++ShopRevisionCounter;
-	for (FWS2ShopOffer& Card : Personal->Offers) Card.Revision = Personal->Revision;
+	RefreshPersonalOffers(Buyer, *Personal, true);
 	SyncHostShopView();
 	return true;
 }
@@ -2658,12 +2852,7 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 	{
 		TryCompleteFirstStep(WS2FirstSteps::EStep::Fuse, Buyer);
 	}
-	Personal->Revision = ++ShopRevisionCounter;
-	for (FWS2ShopOffer& Offer : Personal->Offers)
-	{
-		Offer.Revision = Personal->Revision;
-		if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
-	}
+	RefreshPersonalOffers(Buyer, *Personal, true);
 	SyncHostShopView();
 	const FWS2ShopWeaponSlot FusedView = Buyer->DescribeShopWeaponSlot(Target);
 	{
@@ -2672,6 +2861,26 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 		Fusion.Detail = !FusedView.RecipeName.IsEmpty() ? FusedView.Label : FString();
 	}
 	const FString FusionRecipeId = Buyer->GetFusionRecipeIdForSlot(Target);
+	AWS2PlayerController* BuyerController = Cast<AWS2PlayerController>(Buyer->GetController());
+	// Fusion collection: a real recipe built by a player is stored in that player's profile.
+	// Guests keep their own profile on their own machine, so the host sends them the id.
+	if (!FusionRecipeId.IsEmpty())
+	{
+		if (BuyerController && BuyerController->GetNetConnection() && !BuyerController->IsLocalController())
+		{
+			BuyerController->ClientRecordFusionDiscovery(FusionRecipeId);
+		}
+		else if (Profile && WS2WeaponFusion::RecordDiscoveredRecipe(Profile->DiscoveredFusions, FusionRecipeId))
+		{
+			PersistProfile();
+			State.DiscoveredFusions = Profile->DiscoveredFusions;
+			const FString CollectionMarker = FString::Printf(TEXT("FUSION COLLECTION id=%s discovered=%d/%d"),
+				*FusionRecipeId, WS2WeaponFusion::CountDiscoveredRecipes(Profile->DiscoveredFusions),
+				WS2WeaponFusion::Recipes().Num());
+			UE_LOG(LogWS2, Display, TEXT("%s"), *CollectionMarker);
+			WS2PackageTrace::Write(CollectionMarker);
+		}
+	}
 	const FString FusionHeadline = WS2UpgradeFeel::BuildFusionHeadline(FusionRecipeId, FusedView.RecipeName);
 	FString FusionSubline = WS2UpgradeFeel::BuildFusionSubline(FusedView.Label, FusedView.Tier);
 	if (!FusedView.FusionGains.IsEmpty())
@@ -2691,9 +2900,9 @@ bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* B
 	{
 		FusionBroadcastState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::FusionComplete), Buyer->GetActorLocation());
 	}
-	if (AWS2PlayerController* FusionController = Cast<AWS2PlayerController>(Buyer->GetController()))
+	if (BuyerController)
 	{
-		FusionController->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::Fusion));
+		BuyerController->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::Fusion));
 	}
 	WS2PackageTrace::Write(FString::Printf(TEXT("SHOP fusion target=%d source=%d revision=%d"), Target, Source, Personal->Revision));
 	return true;
@@ -2712,12 +2921,7 @@ bool AWS2GameMode::RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 Ex
 	Balance += Equipped.Refund;
 	RunMaterialsRefunded = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(RunMaterialsRefunded) + Equipped.Refund, MAX_int32));
 	SyncMaterialView();
-	Personal->Revision = ++ShopRevisionCounter;
-	for (FWS2ShopOffer& Offer : Personal->Offers)
-	{
-		Offer.Revision = Personal->Revision;
-		if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
-	}
+	RefreshPersonalOffers(Buyer, *Personal, true);
 	SyncHostShopView();
 	AddToast(FString::Printf(TEXT("%s zerlegt · +%d Material"), *Equipped.Label, Equipped.Refund));
 	WS2PackageTrace::Write(FString::Printf(TEXT("SHOP weapon recycled slot=%d tier=%d refund=%d revision=%d"),
@@ -2900,9 +3104,9 @@ bool AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRe
 		{
 			if (Reservations->Remove(Index) > 0 && Reservations->IsEmpty()) ShopReservations.Remove(Buyer);
 		}
-		Personal->Revision = ++ShopRevisionCounter;
-		for (FWS2ShopOffer& Card : Personal->Offers) Card.Revision = Personal->Revision;
 	}
+	// Stats changed: revision, weapon tiers and comparison rows refresh through one path.
+	RefreshPersonalOffers(Buyer, *Personal, !bLevelUpShop);
 	SyncHostShopView();
 	State.Status.Reset();
 	if (bProofMode)
@@ -3575,7 +3779,7 @@ void AWS2GameMode::TryShopSlap(AWS2PlayerPawn* Sender)
 	}
 }
 
-void AWS2GameMode::PersistFirstStepsProfile()
+void AWS2GameMode::PersistProfile()
 {
 	if (!Profile)
 	{
@@ -3590,10 +3794,16 @@ void AWS2GameMode::PersistFirstStepsProfile()
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
 }
 
+void AWS2GameMode::PersistFirstStepsProfile()
+{
+	PersistProfile();
+}
+
 void AWS2GameMode::RefreshFirstStepsState()
 {
 	State.bGuidedFirstStepsActive = IsGuidedFirstStepsActive();
 	State.FirstStepsMask = Profile ? Profile->FirstStepsMask : 0;
+	State.DiscoveredFusions = Profile ? Profile->DiscoveredFusions : TArray<FString>();
 }
 
 bool AWS2GameMode::IsGuidedFirstStepsActive() const

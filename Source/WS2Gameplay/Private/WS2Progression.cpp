@@ -1,6 +1,7 @@
 #include "WS2Progression.h"
 
 #include "WS2Math.h"
+#include "WS2PlayerPawn.h"
 
 namespace
 {
@@ -218,5 +219,71 @@ namespace WS2::Progression
 			Offers.Add(MoveTemp(Offer));
 		}
 		return Offers;
+	}
+
+	void FillOfferCompare(const WS2::FDatabase& Db, AWS2PlayerPawn& Buyer, FWS2ShopOffer& Offer)
+	{
+		Offer.Compare.Reset();
+		const auto FindStatDef = [&Db](const FString& Id) -> const WS2::FStatDef*
+		{
+			for (const WS2::FStatDef& Stat : Db.Stats)
+			{
+				if (Stat.Id == Id) return &Stat;
+			}
+			return nullptr;
+		};
+		const auto AddRow = [&Offer](const FString& Label, const FString& Unit, float Before, float After,
+			bool bHasBefore = true, bool bLowerIsBetter = false)
+		{
+			FWS2OfferCompareRow& Row = Offer.Compare.AddDefaulted_GetRef();
+			Row.Label = Label;
+			Row.Unit = Unit;
+			Row.Before = Before;
+			Row.After = After;
+			Row.bHasBefore = bHasBefore;
+			Row.bLowerIsBetter = bLowerIsBetter;
+			Row.bUnchanged = bHasBefore && FMath::IsNearlyEqual(Before, After, 0.01f);
+		};
+		// One value after the purchase, mirroring ApplyStat: positive gains pass the
+		// ceiling, negative gains stay and MaxHp never drops below 1.
+		const auto AddStatRow = [&Buyer, &AddRow, &FindStatDef](const FString& StatId, float Amount, const FString& FallbackLabel)
+		{
+			const WS2::FStatDef* Stat = FindStatDef(StatId);
+			const float Before = Buyer.GetStatValue(StatId);
+			if (!FMath::IsFinite(Amount)) return;
+			const float Gain = Amount > 0.f ? ClampGain(StatId, Before, Amount) : Amount;
+			float After = Before + Gain;
+			if (StatId == TEXT("maxHp")) After = FMath::Max(1.f, Before + Gain);
+			AddRow(Stat ? Stat->Name : FallbackLabel, Stat ? Stat->Unit : FString(), Before, After);
+		};
+		if (Offer.Kind == TEXT("stat"))
+		{
+			AddStatRow(Offer.Id, Offer.Amount, Offer.Label);
+			return;
+		}
+		if (Offer.Kind == TEXT("item"))
+		{
+			const WS2::FItemDef* Item = Db.FindItem(Offer.Id);
+			if (!Item) return;
+			for (const TPair<FString, float>& Entry : Item->Stats)
+			{
+				AddStatRow(Entry.Key, Entry.Value, Entry.Key);
+			}
+			return;
+		}
+		if (Offer.Kind == TEXT("weapon"))
+		{
+			const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id);
+			if (!Weapon || !Weapon->Tiers.IsValidIndex(Offer.Tier)) return;
+			const WS2::FWeaponTier& NewTier = Weapon->Tiers[Offer.Tier];
+			const bool bHasBefore = Offer.CurrentWeaponTier >= 0 && Weapon->Tiers.IsValidIndex(Offer.CurrentWeaponTier);
+			const WS2::FWeaponTier& OldTier = bHasBefore ? Weapon->Tiers[Offer.CurrentWeaponTier] : NewTier;
+			AddRow(TEXT("Schaden"), FString(), OldTier.Damage, NewTier.Damage, bHasBefore);
+			AddRow(TEXT("Takt"), TEXT("s"), OldTier.Cooldown, NewTier.Cooldown, bHasBefore, true);
+			const float OldDps = bHasBefore && OldTier.Cooldown > 0.f
+				? OldTier.Damage * FMath::Max(1, OldTier.Pellets) / OldTier.Cooldown : 0.f;
+			const float NewDps = NewTier.Cooldown > 0.f ? NewTier.Damage * FMath::Max(1, NewTier.Pellets) / NewTier.Cooldown : 0.f;
+			AddRow(TEXT("Schaden/s"), FString(), OldDps, NewDps, bHasBefore);
+		}
 	}
 }

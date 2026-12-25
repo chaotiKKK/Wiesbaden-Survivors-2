@@ -23,7 +23,7 @@ namespace WS2ArenaProgression
 		for (const WS2::FArenaDef& Arena : Db.Arenas)
 		{
 			const int32 Required = RequiredLevel(Arena);
-			if (Required <= Level && (!Best || Required >= BestLevel))
+			if (Required <= Level && (!Best || Required > BestLevel))
 			{
 				Best = &Arena;
 				BestLevel = Required;

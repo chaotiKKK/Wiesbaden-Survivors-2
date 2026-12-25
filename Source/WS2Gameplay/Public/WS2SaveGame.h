@@ -72,6 +72,10 @@ public:
 
 	UPROPERTY()
 	int32 FirstStepsVersion = 0;
+
+	/** Recipe ids of fusions this profile has built; older saves start empty. */
+	UPROPERTY()
+	TArray<FString> DiscoveredFusions;
 };
 
 USTRUCT()

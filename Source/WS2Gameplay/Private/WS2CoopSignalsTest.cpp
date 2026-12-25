@@ -245,7 +245,7 @@ bool FWS2CoopSignalsCatalogTest::RunTest(const FString&)
 	using namespace WS2CoopSignals;
 	FString ValidationError;
 	TestTrue(*FString::Printf(TEXT("co-op signal table validates: %s"), *ValidationError),
-		Validate(&ValidationError) && ValidationError.IsEmpty());
+		WS2CoopSignals::Validate(&ValidationError) && ValidationError.IsEmpty());
 	TestEqual(TEXT("eight co-op signal kinds"), KindCount, 8);
 	TestEqual(TEXT("four party slots"), SlotCount, 4);
 	TestTrue(TEXT("down revive delay matches the real respawn timer"), FMath::IsNearlyEqual(DownReviveSeconds, 3.2f, 0.001f));

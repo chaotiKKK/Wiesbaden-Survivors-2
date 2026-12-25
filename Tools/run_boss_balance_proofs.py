@@ -131,7 +131,9 @@ def load_catalog():
         arenas = json.load(handle)
     return {
         "heroes": {item["id"]: item for item in characters if isinstance(item, dict) and "id" in item},
-        "arenas": {item["id"]: item for item in arenas if isinstance(item, dict) and "id" in item},
+        # Practice arenas (the plain Proberaum) are outside the campaign matrix.
+        "arenas": {item["id"]: item for item in arenas
+                   if isinstance(item, dict) and "id" in item and not item.get("practice")},
     }
 
 

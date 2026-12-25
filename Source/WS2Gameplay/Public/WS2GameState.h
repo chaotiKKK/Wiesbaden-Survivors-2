@@ -338,6 +338,10 @@ public:
 	UPROPERTY(Replicated)
 	float ArenaIntroDuration = 0.f;
 
+	/** Active arena special rule as a ready-to-show line. */
+	UPROPERTY(Replicated)
+	FString ArenaRuleLine;
+
 	UPROPERTY(Replicated)
 	FString Status;
 

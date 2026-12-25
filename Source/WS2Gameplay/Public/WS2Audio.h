@@ -214,6 +214,22 @@ namespace WS2Audio
 		return Sfx >= ESfx::DangerMeleeRunner && Sfx <= ESfx::DangerBossRally;
 	}
 
+	constexpr bool IsEnemyDangerCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::DangerMeleeRunner && Sfx <= ESfx::DangerExploder;
+	}
+
+	constexpr bool IsBossDangerCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::DangerBossRing && Sfx <= ESfx::DangerBossRally;
+	}
+
+	/** Crowd multicast playback gain; enemy danger cues get louder with the option on. */
+	constexpr float CrowdSfxVolume(ESfx Sfx, bool bEnemyDangerMarkers)
+	{
+		return bEnemyDangerMarkers && IsEnemyDangerCue(Sfx) ? 0.62f : 0.42f;
+	}
+
 	/** One run-start ambience cue per arena, in WS2ArenaAtmosphere table order. */
 	constexpr bool IsArenaMoodCue(ESfx Sfx)
 	{

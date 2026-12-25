@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/StaticArray.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
@@ -20,6 +21,7 @@
 #include "WS2Data.h"
 #include "WS2PackageTrace.h"
 #include "WS2Math.h"
+#include "WS2SurfaceNoise.h"
 #include "WS2ProjectileCover.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Arena, Log, All);
@@ -323,6 +325,11 @@ namespace
 		{
 			return { TEXT("Hall"), TEXT("Boiler"), TEXT("Lamp"), { TEXT("Hook"), TEXT("Chain"), TEXT("Trough") } };
 		}
+		if (Id == TEXT("proberaum"))
+		{
+			// Plain arena: no kit pieces at all.
+			return { TEXT(""), TEXT(""), TEXT(""), {} };
+		}
 		return { TEXT("Hedge"), TEXT("Pavilion"), TEXT("Lantern"), { TEXT("Tree"), TEXT("Fountain"), TEXT("Bench") } };
 	}
 
@@ -334,6 +341,7 @@ namespace
 		if (Id == TEXT("neroberg")) return TEXT("Neroberg");
 		if (Id == TEXT("warmerdamm")) return TEXT("Warmerdamm");
 		if (Id == TEXT("schlachthof")) return TEXT("Schlachthof");
+		if (Id == TEXT("proberaum")) return TEXT("Proberaum");
 		return TEXT("Kurpark");
 	}
 }
@@ -394,6 +402,16 @@ void AWS2Arena::OnRep_MovingWallPhase()
 	{
 		ApplyMovingWallPhase(MovingWallPhase);
 	}
+}
+
+void AWS2Arena::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AExponentialHeightFog* Fog = AtmosphereFog.Get())
+	{
+		Fog->Destroy();
+	}
+	AtmosphereFog = nullptr;
+	Super::EndPlay(EndPlayReason);
 }
 
 void AWS2Arena::BeginPlay()
@@ -523,16 +541,22 @@ void AWS2Arena::Build()
 		{
 			for (int32 WashX = 0; WashX < WashSize; ++WashX)
 			{
-				const float NX = (WashX + 0.5f) / WashSize * 2.f - 1.f;
-				const float NY = (WashY + 0.5f) / WashSize * 2.f - 1.f;
+				const float U = (WashX + 0.5f) / WashSize;
+				const float V = (WashY + 0.5f) / WashSize;
+				const float NX = U * 2.f - 1.f;
+				const float NY = V * 2.f - 1.f;
 				const float Radius = FMath::Clamp(FMath::Sqrt(NX * NX + NY * NY) / 1.41421356f, 0.f, 1.f);
 				const float Edge = FMath::SmoothStep(0.32f, 1.f, Radius);
-				const uint8 Alpha = static_cast<uint8>(FMath::RoundToInt(FMath::Lerp(34.f, 64.f, Edge)));
+				// Procedural noise breaks the flat wash into soft blotches while the
+				// centre stays lighter than the rim for figures and projectiles.
+				const float Alpha = FMath::Lerp(34.f, 64.f, Edge) * WS2SurfaceNoise::WashAlphaScale(U, V);
+				const float Shift = WS2SurfaceNoise::WashTintShift(U, V);
+				const uint8 AlphaByte = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Alpha), 0, 255));
 				uint8* Pixel = &WashPixels[(WashY * WashSize + WashX) * 4];
-				Pixel[0] = 28;
-				Pixel[1] = 24;
-				Pixel[2] = 20;
-				Pixel[3] = Alpha;
+				Pixel[0] = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(28.f + Shift * 4.f), 0, 255));
+				Pixel[1] = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(24.f + Shift * 3.f), 0, 255));
+				Pixel[2] = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(20.f + Shift * 3.f), 0, 255));
+				Pixel[3] = AlphaByte;
 			}
 		}
 		UTexture2D* WashTexture = WashMaterial ? UTexture2D::CreateTransient(WashSize, WashSize, PF_B8G8R8A8,
@@ -562,6 +586,7 @@ void AWS2Arena::Build()
 
 	// perimeter: the kit's own wall module, not a shared hedge ------------------
 	const FKitSpec Spec = SpecFor(Def.Id);
+	const bool bPlainArena = Def.Theme == TEXT("schlicht");
 	const bool bCourtyard = HasKurparkCourtyard(Def.Id, Ground);
 	UStaticMesh* Fence = bCourtyard ? LoadKitMesh(TEXT("CourtyardFence")) : nullptr;
 	const FString PerimeterPiece = bLegacyArenaLayout && !Fence ? Spec.Perimeter : FString();
@@ -617,7 +642,7 @@ void AWS2Arena::Build()
 		ForEachBoundarySection(AddFenceSide);
 		KitCounts.Add(TEXT("CourtyardFence"), FencePanels->GetInstanceCount());
 	}
-	else if (!bLegacyArenaLayout)
+	else if (!bLegacyArenaLayout && !bPlainArena)
 	{
 		ForEachBoundarySection([&](const FVector2D& From, const FVector2D& To)
 		{
@@ -633,7 +658,12 @@ void AWS2Arena::Build()
 		});
 	}
 
-	if (!bLegacyArenaLayout)
+	if (bPlainArena)
+	{
+		// Plain arena: only ground, boundary collision and the arena frame.
+		// No layout blocks, no cover, no props and no moving dressing.
+	}
+	else if (!bLegacyArenaLayout)
 	{
 		BuildOpenArenaLayout();
 	}
@@ -658,7 +688,10 @@ void AWS2Arena::Build()
 		BuildKurparkLayout();
 	}
 
-	AddArenaMods();
+	if (!bPlainArena)
+	{
+		AddArenaMods();
+	}
 	BuildAtmosphere();
 	if (bBrandmauer)
 	{

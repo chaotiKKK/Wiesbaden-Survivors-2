@@ -1,0 +1,4 @@
+[2026.12.25-15.37.43:081][  1]LogTemp: Display: WS2 TEXT PERCENT PROOF requested=135 applied=135 (not saved)
+[2026.12.25-15.37.43:089][  1]LogTemp: Display: WS2 ENEMY DANGER MARKERS PROOF active=1 (not saved)
+[2026.12.25-15.38.28:291][156]LogWS2Net: Display: WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN wave=1 nonboss=1 total=1 kinds="danger_melee_runner" shot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/ui_profiles_probe/danger/danger_left_135_100_130/states/danger_markers.png
+[2026.12.25-15.38.29:708][157]LogWS2Net: Display: WS2 DANGER MARKER PROOF DONE result=PASS wave=1 nonboss=1 total=1 kinds="danger_melee_runner" shot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/ui_profiles_probe/danger/danger_left_135_100_130/states/danger_markers.png

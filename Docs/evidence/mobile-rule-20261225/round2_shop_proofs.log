@@ -1,0 +1,14 @@
+shop_right_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_right_135_80_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_right_135_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_left_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_left_135_80_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_left_135_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneR_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneR_135_80_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneR_135_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneL_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneL_135_80_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+shop_oneL_135_100_130: exit=0 done_pass=True fusion_partner=True pngs=['contract.png', 'fusion.png', 'fusion_partner.png', 'levelup.png', 'reserved_sold.png', 'waiting.png'] proof135=True
+FAILED 0
+SHOP_PROOFS_EXIT=0
