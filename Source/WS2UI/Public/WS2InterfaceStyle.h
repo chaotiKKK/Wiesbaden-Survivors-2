@@ -58,6 +58,9 @@ namespace WS2InterfaceStyle
 	/** Option "Angriffswarnung für normale Gegner": shows ground markers and louder warning cues for non-boss attacks. Off by default. */
 	WS2UI_API bool EnemyDangerMarkersEnabled();
 	WS2UI_API void SetEnemyDangerMarkersEnabled(bool bEnabled);
+	/** Option "Bildschirm-Erschütterung aus": suppresses every camera impact (shake and punch) from weapons, hits and boss actions. Off by default. */
+	WS2UI_API bool ScreenShakeOffEnabled();
+	WS2UI_API void SetScreenShakeOffEnabled(bool bEnabled);
 	/** Whole-HUD scale in percent (80-140); text sizes are scaled separately. */
 	WS2UI_API int32 InterfaceScalePercent();
 	WS2UI_API void SetInterfaceScalePercent(int32 Percent);

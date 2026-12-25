@@ -16,6 +16,7 @@
 #include "WS2FirstSteps.h"
 #include "WS2FlowFeel.h"
 #include "WS2StageOneFeel.h"
+#include "WS2RunDamage.h"
 #include "WS2RunModes.h"
 #include "WS2RunProgress.h"
 #include "WS2UpgradeFeel.h"
@@ -4328,25 +4329,13 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 				.ColorAndOpacity(AccentColor)
 			];
 	};
-	return SNew(SBorder)
-		.Visibility_Lambda([this] { return HasRunResult() ? EVisibility::Visible : EVisibility::Collapsed; })
-		.BorderImage(White)
-		.BorderBackgroundColor(ResultShade)
-		.Padding(FMargin(26.f))
+	TSharedRef<SWidget> PanelContent = SNew(SBox).WidthOverride(760.f)
 		[
-			SNew(SScaleBox)
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
-			.Stretch(EStretch::ScaleToFit)
-			.StretchDirection(EStretchDirection::DownOnly)
+			SNew(SBorder)
+			.BorderImage(WS2InterfaceStyle::Panel())
+			.Padding(FMargin(40.f, 30.f))
 			[
-										SNew(SBox).WidthOverride(760.f)
-						[
-							SNew(SBorder)
-							.BorderImage(WS2InterfaceStyle::Panel())
-							.Padding(FMargin(40.f, 30.f))
-					[
-						SNew(SVerticalBox)
+				SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 						[
 							SNew(STextBlock)
@@ -4431,7 +4420,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 									SNew(SBox).WidthOverride(680.f)
 									.MinDesiredHeight_Lambda([this]() -> FOptionalSize
 									{
-										return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+										return HasRunResult() && !bMobileLayout && WS2InterfaceStyle::TextPercent() > 100
 											? FOptionalSize(MeasureWrappedHudTextHeight(ResultProgressDisplayText(),
 												WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 16.f, true)))
 											: FOptionalSize(0.f);
@@ -4452,7 +4441,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 									SNew(SBox).WidthOverride(680.f)
 									.MinDesiredHeight_Lambda([this]() -> FOptionalSize
 									{
-										return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+										return HasRunResult() && !bMobileLayout && WS2InterfaceStyle::TextPercent() > 100
 											? FOptionalSize(ResultSummaryDisplayHeight()) : FOptionalSize(0.f);
 									})
 									[
@@ -4475,7 +4464,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(SBox).WidthOverride(680.f)
 							.MinDesiredHeight_Lambda([this]() -> FOptionalSize
 							{
-								return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+								return HasRunResult() && !bMobileLayout && WS2InterfaceStyle::TextPercent() > 100
 									? FOptionalSize(MeasureWrappedHudTextHeight(ResultGoalDisplayText(),
 										WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, false)))
 									: FOptionalSize(0.f);
@@ -4496,7 +4485,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(SBox).WidthOverride(680.f)
 							.MinDesiredHeight_Lambda([this]() -> FOptionalSize
 							{
-								return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+								return HasRunResult() && !bMobileLayout && WS2InterfaceStyle::TextPercent() > 100
 									? FOptionalSize(MeasureWrappedHudTextHeight(ResultBestWeaponDisplayText(),
 										WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f)))
 									: FOptionalSize(0.f);
@@ -4510,6 +4499,48 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								.AutoWrapText(false)
 								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f); })
 								.ColorAndOpacity(RewardColor)
+							]
+						]
+						// Damage per source: sorted rows, limited to the top sources with one
+						// bundled remainder row; own wrapped block so it never overlaps the
+						// death coach or the buttons below.
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
+						[
+							SNew(SBorder)
+							.Visibility_Lambda([this] { return HasRunResult() && !ResultDamageBreakdownText().IsEmpty()
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							.BorderImage(White)
+							.BorderBackgroundColor(FLinearColor(0.025f, 0.07f, 0.095f, 0.94f))
+							.Padding(FMargin(10.f, 8.f))
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+								[
+									SAssignNew(LayoutDamageHeading, STextBlock)
+									.Text(FText::FromString(WS2RunDamage::PanelHeading()))
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, true); })
+									.ColorAndOpacity(LabelColor)
+								]
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
+								[
+									SNew(SBox).WidthOverride(660.f)
+									.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+									{
+										// Above 100 % text the scaled panel under-measures multi-line text;
+										// reserve the full line height for every displayed line.
+										return HasRunResult() && !bMobileLayout && !ResultDamageBreakdownDisplayText().IsEmpty()
+											&& WS2InterfaceStyle::TextPercent() > 100
+											? FOptionalSize(ResultDamageBreakdownDisplayHeight()) : FOptionalSize(0.f);
+									})
+									[
+										SAssignNew(LayoutDamageText, STextBlock)
+										.Text_Lambda([this] { return FText::FromString(ResultDamageBreakdownDisplayText()); })
+										.Justification(ETextJustify::Center)
+										.AutoWrapText(false)
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false); })
+										.ColorAndOpacity(ValueColor)
+									]
+								]
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
@@ -4665,7 +4696,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								SNew(SBox).WidthOverride(660.f)
 								.MinDesiredHeight_Lambda([this]() -> FOptionalSize
 								{
-									return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+									return HasRunResult() && !bMobileLayout && WS2InterfaceStyle::TextPercent() > 100
 										? FOptionalSize(ResultReportSummaryDisplayHeight()) : FOptionalSize(0.f);
 								})
 								[
@@ -4724,10 +4755,46 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								]
 						]
 					]
+		];
+
+	if (bMobileLayout)
+	{
+		// Touch result screen: keep the full design size so text stays readable
+		// at 100 % and 135 %, and scroll vertically instead of shrinking the
+		// whole panel to a fraction of its size.
+		return SAssignNew(LayoutResultPanel, SBorder)
+			.Visibility_Lambda([this] { return HasRunResult() ? EVisibility::Visible : EVisibility::Collapsed; })
+			.BorderImage(White)
+			.BorderBackgroundColor(ResultShade)
+			.Padding(FMargin(8.f))
+			[
+				SAssignNew(LayoutResultScroll, SScrollBox)
+				.Orientation(Orient_Vertical)
+				.ScrollBarAlwaysVisible(true)
+				.ScrollBarThickness(FVector2D(6.f, 6.f))
+				+ SScrollBox::Slot().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 8.f)
+				[
+					PanelContent
 				]
+			];
+	}
+	return SAssignNew(LayoutResultPanel, SBorder)
+		.Visibility_Lambda([this] { return HasRunResult() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.BorderImage(White)
+		.BorderBackgroundColor(ResultShade)
+		.Padding(FMargin(26.f))
+		[
+			SNew(SScaleBox)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			.Stretch(EStretch::ScaleToFit)
+			.StretchDirection(EStretchDirection::DownOnly)
+			[
+				PanelContent
 			]
 		];
 }
+
 
 TSharedRef<SWidget> SWS2Hud::RevivePanel()
 {
@@ -5755,6 +5822,83 @@ FText SWS2Hud::ResultBestWeaponText() const
 	return FText::FromString(WS2HudStyle::BestWeaponSummary(State->RunBestWeaponName,
 		State->RunBestWeaponDamage, State->WeaponName));
 }
+
+FString SWS2Hud::ResultDamageBreakdownText() const
+{
+	if (!State.IsValid() || !HasRunResult())
+	{
+		return FString();
+	}
+	const WS2RunDamage::FSummary Summary = WS2RunDamage::Build(State->RunDamageByWeapon,
+		State->RunAbilityDamage, State->RunUnattributedDamage);
+	FString Out;
+	for (const WS2RunDamage::FLine& Line : Summary.Lines)
+	{
+		if (!Out.IsEmpty())
+		{
+			Out += TEXT("\n");
+		}
+		Out += WS2RunDamage::FormatLine(Line);
+	}
+	return Out;
+}
+
+FString SWS2Hud::ResultDamageBreakdownDisplayText() const
+{
+	const FString Source = ResultDamageBreakdownText();
+	if (Source.IsEmpty() || !FSlateApplication::IsInitialized())
+	{
+		return Source;
+	}
+	// Wrap each row on its own so the explicit row breaks survive and Slate
+	// never has to re-wrap the block on the scaled mobile result panel.
+	const FSlateFontInfo Font = WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false);
+	TArray<FString> Lines;
+	Source.ParseIntoArray(Lines, TEXT("\n"), false);
+	for (FString& Line : Lines)
+	{
+		Line = WrapHudTextToWidth(Line, Font, 640.f);
+	}
+	return FString::Join(Lines, TEXT("\n"));
+}
+
+float SWS2Hud::ResultDamageBreakdownDisplayHeight() const
+{
+	return MeasureWrappedHudTextHeight(ResultDamageBreakdownDisplayText(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false));
+}
+
+#if !UE_BUILD_SHIPPING
+FString SWS2Hud::GetResultDamageBreakdownTextForTest() const
+{
+	return ResultDamageBreakdownText();
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetResultDamageBreakdownHeadingWidgetForTest() const
+{
+	return LayoutDamageHeading;
+}
+
+TSharedPtr<STextBlock> SWS2Hud::GetResultDamageBreakdownTextWidgetForTest() const
+{
+	return LayoutDamageText;
+}
+
+TSharedPtr<SWidget> SWS2Hud::GetDeathCoachWidgetForTest() const
+{
+	return LayoutDeathCoach;
+}
+
+TSharedPtr<SWidget> SWS2Hud::GetResultPanelWidgetForTest() const
+{
+	return LayoutResultPanel;
+}
+
+TSharedPtr<SScrollBox> SWS2Hud::GetResultScrollWidgetForTest() const
+{
+	return LayoutResultScroll;
+}
+#endif
 
 FText SWS2Hud::WaveText() const
 {

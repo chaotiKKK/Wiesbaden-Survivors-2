@@ -279,6 +279,15 @@ public:
 	void GetRunWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const;
 	/** Server-only run-wide best weapon by confirmed damage; survives wave resets. */
 	bool GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& OutRow) const;
+	/** Server-only run-wide hero ability damage; survives wave resets. */
+	double GetRunAbilityDamage(AWS2PlayerPawn* Pawn) const;
+	/** Server-only run-wide player-attributed damage without weapon origin; survives wave resets. */
+	double GetRunUnattributedDamageForPlayer(AWS2PlayerPawn* Pawn) const;
+#if !UE_BUILD_SHIPPING
+	/** Dev capture helper: seeds synthetic per-run damage for multi-source result screenshots (-ws2proofmultidamage). */
+	void AddRunDamageForProof(AWS2PlayerPawn* Pawn, const TArray<FWS2WaveWeaponReport>& Weapons,
+		double AbilityDamage, double UnattributedDamage);
+#endif
 	double GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const;
 	double GetWaveUnattributedDamageForPlayer(AWS2PlayerPawn* Pawn) const;
 	double GetWaveUnattributedDamage() const { return WaveUnattributedDamageTotal; }
@@ -1432,6 +1441,9 @@ private:
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<FString, double>> WaveWeaponDamageByWeaponId;
 	// Run-wide weapon damage, never reset at wave start (see GetRunBestWeapon).
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<FString, double>> RunWeaponDamageByWeaponId;
+	// Run-wide ability and player-attributed unattributed damage, reset only per run.
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> RunAbilityDamageByPlayer;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> RunUnattributedDamageByPlayer;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveAbilityDamageByPlayer;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveUnattributedDamageByPlayer;
 	double WaveUnattributedDamageTotal = 0.0;

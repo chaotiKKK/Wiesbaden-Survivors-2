@@ -8,6 +8,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "WS2ArenaProgression.h"
+#include "WS2ArenaRules.h"
 #include "WS2Crowd.h"
 #include "WS2GameState.h"
 #include "WS2Mastery.h"
@@ -255,6 +256,41 @@ void AWS2GameMode::TickRunOutcomeProof()
 		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF READY mode=%s run=%d wave=%d maxWave=%d active=%d players=%d kills=%d level=%d materials=%d weaponTier=%d"),
 			*Mode, RunSerial, Director->GetWave(), Director->GetMaxWave(), Director->IsWaveActive() ? 1 : 0,
 			PlayerPawns.Num(), State.Kills, State.Level, State.Materials, Weapon->GetTier()));
+#if !UE_BUILD_SHIPPING
+		// Dev capture helper (-ws2proofmultidamage=1): seeds the real run damage
+		// counters after the fixture run is fresh, so the normal crowd -> co-op
+		// row -> HUD -> result panel path renders a full overview with top
+		// sources and the bundled remainder row in the captured screenshot.
+		{
+			int32 MultiDamageFlag = 0;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2proofmultidamage="), MultiDamageFlag);
+			static bool bMultiDamageInjected = false;
+			if (MultiDamageFlag != 0 && !bMultiDamageInjected)
+			{
+				bMultiDamageInjected = true;
+				TArray<FWS2WaveWeaponReport> FakeWeapons;
+				const auto AddFake = [&FakeWeapons](const TCHAR* Id, double Damage)
+				{
+					FWS2WaveWeaponReport Row;
+					Row.WeaponId = Id;
+					Row.DamageDealt = Damage;
+					FakeWeapons.Add(Row);
+				};
+				AddFake(TEXT("pistol"), 12500.0);
+				AddFake(TEXT("shotgun"), 9800.0);
+				AddFake(TEXT("smg"), 7600.0);
+				AddFake(TEXT("chaingun"), 6100.0);
+				AddFake(TEXT("sniper"), 4900.0);
+				AddFake(TEXT("flamer"), 3700.0);
+				AddFake(TEXT("medgun"), 2600.0);
+				AddFake(TEXT("shredder"), 1800.0);
+				// Weapons 40900 + ability 4200 + unattributed 900 = 54100 total:
+				// top five are weapons; the aggregate row bundles 5 hidden sources.
+				Crowd->AddRunDamageForProof(Host, FakeWeapons, 4200.0, 900.0);
+				WriteRunProof(TEXT("RUN OUTCOME PROOF MULTIDAMAGE seeded=1 weapons=8 ability=4200 unattributed=900 total=54100"));
+			}
+		}
+#endif
 		RunOutcomeProofStep = bVictory ? AwaitingVictory : AwaitingFinalWindow;
 		return;
 	}
@@ -508,13 +544,16 @@ void AWS2GameMode::TickRunOutcomeProof()
 				FMath::IsNearlyEqual(NewPawn->Hp, NewPawn->MaxHp) && NewPawn->MaxHp < PreviousMaxHp &&
 				NewPawn->GetWeapon() && NewPawn->GetWeapon()->GetTier() == 0;
 		};
+		// A restart starts the arena rule again (e.g. kurpark "+8 Startmaterialien"),
+		// so the expected clean-run budget includes the rule bonus.
+		const int32 RestartMaterials = WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials);
 		const bool bHostSame = MatchesIdentity(HostController, HostState, Host, NewHost, HostHero, 0, PreviousHostMaxHp);
 		const bool bGuestSame = !GuestController || MatchesIdentity(GuestController, GuestState, Guest, NewGuest, GuestHero, 1, PreviousGuestMaxHp);
 		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF RESTART mode=%s run=%d outcome=%s wave=%d sameHost=%d sameGuest=%d players=%d kills=%d level=%d xp=%d materials=%d"),
 			*Mode, RunSerial, OutcomeName(State.Outcome), Director->GetWave(), bHostSame ? 1 : 0, bGuestSame ? 1 : 0, PlayerPawns.Num(),
 			State.Kills, State.Level, State.Xp, State.Materials));
 		if (!bHostSame || !bGuestSame || (ExpectedPlayers == 2 && !GuestController) || RunSerial != 2 ||
-			State.Kills != 0 || State.Level != 1 || State.Xp != 0 || State.Materials != StartingMaterials || bShopOpen)
+			State.Kills != 0 || State.Level != 1 || State.Xp != 0 || State.Materials != RestartMaterials || bShopOpen)
 		{
 			Finish(false, TEXT("restart_did_not_reset_progress_or_preserve_players"));
 			return;

@@ -180,6 +180,7 @@ private:
 	friend struct FWS2CoopSignalsTestAccess;
 	friend struct FWS2ArenaAtmosphereTestAccess;
 	friend struct FWS2RunProgressTestAccess;
+	friend struct FWS2RunStatsTestAccess;
 	friend struct FWS2FirstStepsTestAccess;
 	friend class FWS2CoopSignalsShopTest;
 	friend class FWS2CoopSignalsCombatTest;

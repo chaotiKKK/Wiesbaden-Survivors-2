@@ -21,6 +21,7 @@ void AWS2ArenaCamera::SetArena(AWS2Arena* InArena)
 #include "WS2CombatCameraFraming.h"
 #include "WS2GameState.h"
 #include "WS2ImpactMotionSettings.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2Henry.h"
@@ -581,6 +582,15 @@ void AWS2ArenaCamera::ApplyCombatImpact(const FWS2CameraImpact& Impact, const AP
 	if (!Player.IsValid() || Player.Get() != LocalPawn || Player->bDown || Impact.Sequence <= LastImpactSequence)
 	{
 		Skip(TEXT("inactive"));
+		return;
+	}
+	// Local accessibility choice "Bildschirm-Erschütterung aus": no camera
+	// shake or punch at all, from any source (weapons, hits, explosions, boss
+	// actions) and regardless of KAMERAEFFEKTE. Sound, flashes, damage and
+	// warnings stay untouched, and the sequence stays unconsumed.
+	if (WS2InterfaceStyle::ScreenShakeOffEnabled())
+	{
+		Skip(TEXT("shakeoff"));
 		return;
 	}
 	LastImpactSequence = Impact.Sequence;

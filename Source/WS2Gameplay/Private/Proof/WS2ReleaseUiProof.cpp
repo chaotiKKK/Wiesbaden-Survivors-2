@@ -2716,6 +2716,8 @@ void AWS2PlayerController::TickReleaseProof()
 			double QuitAt = 0.0;
 			double StartedAt = 0.0;
 			double ShotAt = 0.0;
+			double ScrollAt = 0.0;
+			double WaitAt = 0.0;
 			FString ShotPath;
 		};
 		static FStageOneDeathProof Proof;
@@ -2787,6 +2789,44 @@ void AWS2PlayerController::TickReleaseProof()
 			{
 				return;
 			}
+#if !UE_BUILD_SHIPPING
+			// Dev capture helper (-ws2proofmultidamage=1): seeds the real run damage
+			// counters before the defeat so the defeat result screen shows the full
+			// overview with top sources and the bundled remainder row.
+			{
+				int32 MultiDamageFlag = 0;
+				FParse::Value(FCommandLine::Get(), TEXT("ws2proofmultidamage="), MultiDamageFlag);
+				static bool bDeathMultiDamageInjected = false;
+				if (MultiDamageFlag != 0 && !bDeathMultiDamageInjected && GetWorld())
+				{
+					if (AWS2GameMode* Game = GetWorld()->GetAuthGameMode<AWS2GameMode>())
+					{
+						if (AWS2Crowd* Crowd = Game->GetCrowd())
+						{
+							bDeathMultiDamageInjected = true;
+							TArray<FWS2WaveWeaponReport> FakeWeapons;
+							const auto AddFake = [&FakeWeapons](const TCHAR* Id, double Damage)
+							{
+								FWS2WaveWeaponReport Row;
+								Row.WeaponId = Id;
+								Row.DamageDealt = Damage;
+								FakeWeapons.Add(Row);
+							};
+							AddFake(TEXT("pistol"), 12500.0);
+							AddFake(TEXT("shotgun"), 9800.0);
+							AddFake(TEXT("smg"), 7600.0);
+							AddFake(TEXT("chaingun"), 6100.0);
+							AddFake(TEXT("sniper"), 4900.0);
+							AddFake(TEXT("flamer"), 3700.0);
+							AddFake(TEXT("medgun"), 2600.0);
+							AddFake(TEXT("shredder"), 1800.0);
+							Crowd->AddRunDamageForProof(HudPawn, FakeWeapons, 4200.0, 900.0);
+							ReleaseUiTrace(TEXT("DEATH HUD MULTIDAMAGE seeded=1 weapons=8 ability=4200 unattributed=900 total=54100"));
+						}
+					}
+				}
+			}
+#endif
 			HudPawn->ApplyContactDamage(50000.f, EWS2IncomingDamage::Contact, FVector2D::ZeroVector, TEXT("Brut"), TEXT("Kontakt"));
 			if (!HudPawn->bDown)
 			{
@@ -2812,6 +2852,80 @@ void AWS2PlayerController::TickReleaseProof()
 				return;
 			}
 			Freeze();
+#if !UE_BUILD_SHIPPING
+			// Touch result screen scrolls at full design size. On touch, first bring
+			// the damage breakdown into view and capture it, then bring the death
+			// coach into view for the visibility checks and the coach screenshot.
+			// Desktop keeps the fitted panel (no result scroll box) and skips this.
+			if (HudWidget.IsValid())
+			{
+				if (const TSharedPtr<SScrollBox> ResultScroll = HudWidget->GetResultScrollWidgetForTest())
+				{
+					if (const TSharedPtr<STextBlock> Heading = HudWidget->GetResultDamageBreakdownHeadingWidgetForTest())
+					{
+						ResultScroll->ScrollDescendantIntoView(Heading, false, EDescendantScrollDestination::TopOrLeft, 12.f);
+						Proof.WaitAt = FPlatformTime::Seconds();
+						Proof.Stage = 4;
+						return;
+					}
+				}
+			}
+#endif
+			Proof.ScrollAt = FPlatformTime::Seconds();
+			Proof.Stage = 3;
+			return;
+		}
+		if (Proof.Stage == 4)
+		{
+			Freeze();
+			if (FPlatformTime::Seconds() - Proof.WaitAt < 0.45)
+			{
+				return;
+			}
+			Proof.ShotPath = ReleaseShotPath(TEXT("death_breakdown.png"));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("death_breakdown")))
+			{
+				FailProof(TEXT("death_breakdown_shot_request"));
+				return;
+			}
+			Proof.WaitAt = FPlatformTime::Seconds();
+			Proof.Stage = 5;
+			return;
+		}
+		if (Proof.Stage == 5)
+		{
+			Freeze();
+			if (FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*Proof.ShotPath))
+			{
+				if (FPlatformTime::Seconds() - Proof.WaitAt > 15.0)
+				{
+					FailProof(TEXT("death_breakdown_shot_timeout"));
+				}
+				return;
+			}
+#if !UE_BUILD_SHIPPING
+			if (HudWidget.IsValid())
+			{
+				if (const TSharedPtr<SScrollBox> ResultScroll = HudWidget->GetResultScrollWidgetForTest())
+				{
+					if (const TSharedPtr<SWidget> Coach = HudWidget->GetDeathCoachWidgetForTest())
+					{
+						ResultScroll->ScrollDescendantIntoView(Coach, false, EDescendantScrollDestination::TopOrLeft, 12.f);
+					}
+				}
+			}
+#endif
+			Proof.ScrollAt = FPlatformTime::Seconds();
+			Proof.Stage = 3;
+			return;
+		}
+		if (Proof.Stage == 3)
+		{
+			Freeze();
+			if (FPlatformTime::Seconds() - Proof.ScrollAt < 0.45)
+			{
+				return;
+			}
 			const TSharedPtr<SWidget> Root = HudWidget;
 			const FString TipText = TEXT("TIPP · ") + HudState->DeathTipText;
 			const TSharedPtr<STextBlock> Title = FindReleaseTextBlockExact(Root, TEXT("TODES-COACH"));
@@ -3102,6 +3216,97 @@ void AWS2PlayerController::TickReleaseProof()
 				return;
 			}
 			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS DANGER PROOF DONE fails=%d shot=%s"), Opt.Fails, *Opt.ShotPath));
+			Opt.Stage = 90;
+			Opt.At = Now + 0.4;
+			return;
+		}
+		return;
+	}
+
+	// Focused options-menu proof for "Bildschirm-Erschütterung aus" in its ON state
+	// (run together with -ws2optionsproof and -ws2shakeoffproof).
+	if (WS2_PROOF_FLAG("ws2shakeoptionsproof"))
+	{
+		struct FShakeOptionsProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double StartedAt = 0.0;
+			int32 Fails = 0;
+			FString ShotPath;
+		};
+		static FShakeOptionsProof Opt;
+		if (Opt.Stage >= 90)
+		{
+			if (Opt.Stage == 90 && Now >= Opt.At && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Opt.Stage = 91;
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (Opt.StartedAt == 0.0) Opt.StartedAt = Now;
+		const TSharedPtr<SWidget> OptRoot = MenuWidget;
+		if (!bMenuVisible || !OptRoot.IsValid())
+		{
+			if (Now - Opt.StartedAt > 30.0)
+			{
+				ReleaseUiTrace(TEXT("OPTIONS SHAKE PROOF FAIL reason=menu_missing"));
+				Opt.Stage = 90; Opt.At = Now + 0.3;
+			}
+			return;
+		}
+		const TSharedPtr<SScrollBox> OptScroll = FindReleaseScrollBox(OptRoot.ToSharedRef());
+		if (!OptScroll.IsValid()) return;
+		if (Opt.Stage == 0)
+		{
+			Opt.ShotPath = ReleaseShotPath(TEXT("options_shake_off.png"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(OptRoot, TEXT("Bildschirm-Erschütterung aus"));
+			if (Opt.ShotPath.IsEmpty() || !Row.IsValid())
+			{
+				++Opt.Fails;
+				ReleaseUiTrace(FString::Printf(TEXT("OPTIONS SHAKE PROOF FAIL reason=row_or_dir_missing dir=%s row=%d"),
+					Opt.ShotPath.IsEmpty() ? TEXT("missing") : TEXT("ok"), Row.IsValid() ? 1 : 0));
+				Opt.Stage = 90; Opt.At = Now + 0.3;
+				return;
+			}
+			OptScroll->ScrollDescendantIntoView(Row, false, EDescendantScrollDestination::Center);
+			Opt.At = Now + 0.7;
+			Opt.Stage = 1;
+			return;
+		}
+		if (Opt.Stage == 1)
+		{
+			if (Now < Opt.At) return;
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(OptRoot, TEXT("Bildschirm-Erschütterung aus"));
+			const FString RowText = ReleaseButtonText(Row);
+			const bool bEnabled = WS2InterfaceStyle::ScreenShakeOffEnabled();
+			const TSharedPtr<STextBlock> Help = FindReleaseTextBlock(OptRoot, TEXT("BILDSCHIRM-ERSCHÜTTERUNG AUS unterdrückt"));
+			const bool bOk = Row.IsValid() && bEnabled && Help.IsValid()
+				&& RowText.Contains(TEXT("Bildschirm-Erschütterung aus")) && RowText.EndsWith(TEXT("AN"));
+			if (!bOk) ++Opt.Fails;
+			LogReleaseButton(TEXT("options_shake_off"), Row);
+			LogReleaseTextBlock(TEXT("options_shake_help"), Help);
+			RequestReleaseShot(Opt.ShotPath, TEXT("options_shake_off"));
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS SHAKE PROOF row=\"%s\" enabled=%d help=%d result=%s"),
+				*RowText, bEnabled ? 1 : 0, Help.IsValid() ? 1 : 0, bOk ? TEXT("PASS") : TEXT("FAIL")));
+			Opt.At = Now + 0.7;
+			Opt.Stage = 2;
+			return;
+		}
+		if (Opt.Stage == 2)
+		{
+			if (Now < Opt.At || FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*Opt.ShotPath))
+			{
+				if (Now - Opt.At > 14.0)
+				{
+					++Opt.Fails;
+					ReleaseUiTrace(TEXT("OPTIONS SHAKE PROOF FAIL reason=shot_timeout"));
+					Opt.Stage = 90; Opt.At = Now + 0.3;
+				}
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS SHAKE PROOF DONE fails=%d shot=%s"), Opt.Fails, *Opt.ShotPath));
 			Opt.Stage = 90;
 			Opt.At = Now + 0.4;
 			return;

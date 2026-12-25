@@ -290,6 +290,14 @@ public:
 	/** Wrapped result strings exactly as the result panel renders them. */
 	FString GetResultProgressDisplayTextForTest() const;
 	FString GetResultSummaryDisplayTextForTest() const;
+	/** Damage-per-source overview exactly as the result panel renders it (empty without data). */
+	FString GetResultDamageBreakdownTextForTest() const;
+	/** Arranged widgets of the damage-per-source block, for layout assertions. */
+	TSharedPtr<STextBlock> GetResultDamageBreakdownHeadingWidgetForTest() const;
+	TSharedPtr<STextBlock> GetResultDamageBreakdownTextWidgetForTest() const;
+	TSharedPtr<SWidget> GetDeathCoachWidgetForTest() const;
+	TSharedPtr<SWidget> GetResultPanelWidgetForTest() const;
+	TSharedPtr<SScrollBox> GetResultScrollWidgetForTest() const;
 	/** Boss phase marks and caption painted on the boss bar. */
 	TArray<float> GetBossPhaseMarksForTest() const;
 	FString GetBossPhaseMarkTextForTest() const;
@@ -427,6 +435,10 @@ private:
 	TSharedPtr<SWidget> LayoutShopSlotsRow;
 	TSharedPtr<SWidget> LayoutShopFooter;
 	TSharedPtr<SBox> LayoutDeathCoach;
+	TSharedPtr<SBorder> LayoutResultPanel;
+	TSharedPtr<SScrollBox> LayoutResultScroll;
+	TSharedPtr<STextBlock> LayoutDamageHeading;
+	TSharedPtr<STextBlock> LayoutDamageText;
 	TSharedPtr<STextBlock> LayoutDeathCause;
 	TSharedPtr<STextBlock> LayoutDeathTip;
 	TSharedPtr<SVerticalBox> LayoutDodgeRow;
@@ -537,6 +549,10 @@ private:
 	float ResultReportSummaryDisplayHeight() const;
 	FString DailyShareCode() const;
 	FText ResultBestWeaponText() const;
+	FString ResultDamageBreakdownText() const;
+	/** Explicitly wrapped multi-line breakdown so Slate measures every displayed line at >100 % text. */
+	FString ResultDamageBreakdownDisplayText() const;
+	float ResultDamageBreakdownDisplayHeight() const;
 	FText HeroText() const;
 	FText WeaponText() const;
 	const FSlateBrush* WeaponSpriteBrush() const;

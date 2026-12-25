@@ -52,38 +52,63 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.69** (`StoreVersion=86`, Android version code 86), built
-locally on 25 December 2026 and published as the public latest release
-(`v1.1.69`). It adds a subtle visual polish: retuned film curve on `AWS2ArenaCamera`
-(engine-default ACES `ToneCurveAmount=1` and `SceneFringeIntensity=0` stay;
-FilmSlope 0.92 vs 0.88, FilmToe 0.50 vs 0.55, FilmShoulder 0.30 vs 0.26) and a
-selective bloom only on bright pixels (intensity 0.60 vs 0.675, threshold 0.10
-vs -1); per-mood exponential height fog in `AWS2Arena::BuildAtmosphere` (density
-0.10 + 0.20*HazeDensity, falloff 0.12, start 1000, max opacity 0.35; Owner =
-arena, destroyed in `EndPlay`, idempotent; skipped for `schlicht`, the legacy
-layout and dedicated servers); deterministic floor wash noise in
-`WS2Core/WS2SurfaceNoise` (alpha x [0.80, 1.00], RGB shift ±4/3/3). The
-measured net effect is subtle: the kurpark crop gets slightly darker and
-softer (mean 125.41 -> 123.09, std 37.11 -> 35.97 at `-ws2shot=6`). Because the arena materials are unlit, normal mapping, roughness, AO,
-subsurface scattering, parallax occlusion and soft shadows were reviewed and
-intentionally not added. All 1.1.68 work is included: off-by-default option
-"Angriffswarnung für normale Gegner" (`OPTIONEN` → `LESBARKEIT UND FARBEN`,
-`WS2.Interface` key `EnemyDangerMarkers`) with louder non-boss danger cues,
-and the shop fusion preview (`FUSION MIT DEINER WAFFE`/`FUSIONSBASIS`/
-`FUSIONSZUTAT`, gains, missing partners). Local release run
-(`Tools/release_all.py --version 1.1.69 ... --stop-after-sim`) is recorded in
-`Build/release_all_1.1.69_local.log`; UE automation `WS2.` 237/237 Success
-(including `WS2.Visual.Look.FilmicBloom`, `.SurfaceNoise`, `.ArenaFog`), 443
-Python tests OK (2 environment skips). Local `Dist` holds the 1.1.69 packages,
-so the `DIST_ARTIFACTS` blocks describe 1.1.69. See
-`Docs/Release/v1.1.69/NOTIZEN.md`, `Docs/Release-1.1.69.md`,
-`Build/release_all_1.1.69_local.log`, `Build/automation_1.1.69.log`,
-`Build/unittest_1.1.69.log`, `Docs/evidence/visual-look-20261225/` and
-`Docs/evidence/mobile-rule-20261225/` for changes, checks, sizes and SHA-256
-values. The Android preflight gate checks the 1.1.69 package in local `Dist`.
-Runner `WS2-HP-UE59` is offline.
+Current build: **1.1.70** (`StoreVersion=87`, Android version code 87), built
+locally on 25 December 2026; release publication is still pending (tag
+`v1.1.70` and GitHub release are not created yet, and the packages must be
+rebuilt from the current state). It adds the post-run damage statistics (`SCHADEN JE QUELLE` on
+the result screen after victory and defeat): `WS2Core/WS2RunDamage` builds up
+to five source rows sorted by damage (weapons from the run-wide weapon credit,
+`Heldenfähigkeit` for hero ability damage, `Ohne Zuordnung` for
+player-attributed damage without weapon origin) plus one aggregate row
+`Weitere Quellen (N)`; shares refer to the full total and the block is hidden
+without damage. Run-wide counters live in `AWS2Crowd`
+(`GetRunWeaponDamageByWeapon`, `GetRunAbilityDamage`,
+`GetRunUnattributedDamageForPlayer`), reset in `ResetForRun()`, travel in
+`FWS2RunState`/`FWS2CoopPlayer` after the outcome and feed the run report
+weapons. It also adds the off-by-default option "Bildschirm-Erschütterung
+aus" (`OPTIONEN` → `LESBARKEIT UND FARBEN`, `WS2.Interface` key
+`ScreenShakeOff`, non-shipping proof flag `ws2shakeoffproof`), which makes
+`AWS2ArenaCamera::ApplyCombatImpact` skip every camera shake/punch (trace
+reason `shakeoff`, sequence stays unconsumed) while flash scale, impact
+motion scale, sound, damage and warnings stay unchanged. All 1.1.69 work is
+included: visual polish (retuned film curve, selective bloom, per-mood height
+fog, floor wash noise) and the 1.1.68 features (off-by-default danger markers
+with louder cues, shop fusion preview). Local release run
+(`Tools/release_all.py --version 1.1.70 ... --stop-after-sim`) is recorded in
+`Build/release_all_1.1.70_local.log` (run before the touch result layout fix;
+its packages in local `Dist` must be rebuilt before publishing, tag `v1.1.70`
+and GitHub release are still pending); UE automation `WS2.` 243/243 Success
+(including `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`,
+`WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`,
+`WS2.Options.ScreenShakeOff.Persistence`, `WS2.Options.ScreenShakeOff.CameraImpact`),
+443 Python tests OK (2 environment skips). Touch result screen now scrolls at
+full design width in an `SScrollBox` (desktop keeps the fitted `SScaleBox`);
+the measured height reserve for >100 % text applies to the desktop panel only.
+The non-shipping run-outcome proof
+now expects the arena-rule starting materials on restart
+(`WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials)`, e.g. kurpark
++8 = 54). Local `Dist` holds the 1.1.70 packages from the local run, so the
+`DIST_ARTIFACTS` blocks describe 1.1.70. See `Docs/Release/v1.1.70/NOTIZEN.md`,
+`Docs/Release-1.1.70.md`, `Build/release_all_1.1.70_local.log`,
+`Build/automation_1.1.70.log`, `Build/unittest_1.1.70.log` and
+`Docs/evidence/release-1.1.70-20261225/` for changes, checks, sizes and
+SHA-256 values. The Android preflight gate checks the 1.1.70 package in local
+`Dist`. Runner `WS2-HP-UE59` is offline.
 
-Previous release: **1.1.67** (`StoreVersion=84`, Android version code 84, tag
+Previous release: **1.1.69** (`StoreVersion=86`, Android version code 86, tag
+`v1.1.69`, built locally on 25 December 2026 and published as public latest):
+visual polish — retuned film curve on `AWS2ArenaCamera` (engine-default ACES
+`ToneCurveAmount=1` and `SceneFringeIntensity=0` stay; FilmSlope 0.92 vs 0.88,
+FilmToe 0.50 vs 0.55, FilmShoulder 0.30 vs 0.26), selective bloom only on
+bright pixels (intensity 0.60 vs 0.675, threshold 0.10 vs -1), per-mood
+exponential height fog in `AWS2Arena::BuildAtmosphere` (density
+0.10 + 0.20*HazeDensity, falloff 0.12, start 1000, max opacity 0.35; skipped
+for `schlicht`, the legacy layout and dedicated servers), deterministic floor
+wash noise in `WS2Core/WS2SurfaceNoise`; includes the 1.1.68 features
+(off-by-default "Angriffswarnung für normale Gegner", louder non-boss danger
+cues, shop fusion preview). See `Docs/Release/v1.1.69/NOTIZEN.md`.
+
+Earlier release: **1.1.67** (`StoreVersion=84`, Android version code 84, tag
 `v1.1.67`, built locally on 24 December 2026, not published on GitHub): HUD and
 camera cleanup, fusion gains on the weapon line, fixed Brotato-style camera,
 Denise McKay and procedural walk/idle motion. See `Docs/Release/v1.1.67/NOTIZEN.md`.
@@ -512,10 +537,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-DC67CB8A41EB48D5593FA41D019210961C23689F6B5A41B8338D0189AC061329  427568250  WiesbadenSurvivors2-1.1.69.zip
-28D0BB74BBB90AB6F11CEBF44C23E1E8E1D263D8CB9E56B13554D1339942BFB1   77168343  WiesbadenSurvivors2-1.1.69-debug-symbols.zip
-6D4DDF0ADE1919BB8817D9B39CD1A0B4B81D7434A5C12033FF015E3344B2BA85   21828121  WiesbadenSurvivors2-1.1.69-engine-extras.zip
-966B41D81ED12304875BCEAD09AA457DACC3AA06D988E43E9A4553ADCB00A3CE        319  WiesbadenSurvivors2-1.1.69.sha256
+234A07F0E6D56BE3A6567FDECEAA721163A116E7D2FF90C3D4D37EEAFBDE3C91  427574821  WiesbadenSurvivors2-1.1.70.zip
+53E322C8327184770A1BD46192EB41BE8E23FCE722CA4CEBF8328E57D4C90E76   77235941  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
+E325CAAF940451C071FE42B650FA1E4D92AEF438218F082E4F0DA8A5ABCDA631   21828121  WiesbadenSurvivors2-1.1.70-engine-extras.zip
+F6267D84E95C4237E1AD44DAAD4E635622B59B2B57C82015254D1E5B4B3924C9        319  WiesbadenSurvivors2-1.1.70.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

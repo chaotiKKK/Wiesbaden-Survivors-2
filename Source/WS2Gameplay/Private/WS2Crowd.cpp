@@ -3106,6 +3106,8 @@ void AWS2Crowd::ResetForRun()
 		bHitFeedbackLogged[Index] = bHitFeedbackShotRequested[Index] = false;
 	}
 	RunWeaponDamageByWeaponId.Reset();
+	RunAbilityDamageByPlayer.Reset();
+	RunUnattributedDamageByPlayer.Reset();
 	// Warning serials belong to the connection, so clients cannot confuse a new warning with an old one.
 }
 
@@ -6211,6 +6213,7 @@ void AWS2Crowd::CreditWaveWeaponDamage(AWS2PlayerPawn* Pawn, double Amount, cons
 		WaveAbilityDamageKnownPlayers.Add(Key);
 		double& Total = WaveAbilityDamageByPlayer.FindOrAdd(Key);
 		Total += Amount;
+		RunAbilityDamageByPlayer.FindOrAdd(Key) += Amount;
 		return;
 	}
 	if (Origin.IsEmpty())
@@ -6220,6 +6223,7 @@ void AWS2Crowd::CreditWaveWeaponDamage(AWS2PlayerPawn* Pawn, double Amount, cons
 		// player origin only, so the same damage must not appear twice.
 		double& Total = WaveUnattributedDamageByPlayer.FindOrAdd(Key);
 		Total += Amount;
+		RunUnattributedDamageByPlayer.FindOrAdd(Key) += Amount;
 		return;
 	}
 	WaveWeaponDamageKnownPlayers.Add(Key);
@@ -6245,8 +6249,37 @@ void AWS2Crowd::CreditWaveUnattributedDamage(AWS2PlayerPawn* Pawn, double Amount
 		WavePawnsSeen.Add(Key);
 		double& Total = WaveUnattributedDamageByPlayer.FindOrAdd(Key);
 		Total += Amount;
+		RunUnattributedDamageByPlayer.FindOrAdd(Key) += Amount;
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void AWS2Crowd::AddRunDamageForProof(AWS2PlayerPawn* Pawn, const TArray<FWS2WaveWeaponReport>& Weapons,
+	double AbilityDamage, double UnattributedDamage)
+{
+	if (!Pawn)
+	{
+		return;
+	}
+	const TWeakObjectPtr<AWS2PlayerPawn> Key(Pawn);
+	TMap<FString, double>& RunByWeapon = RunWeaponDamageByWeaponId.FindOrAdd(Key);
+	for (const FWS2WaveWeaponReport& Row : Weapons)
+	{
+		if (!Row.WeaponId.IsEmpty() && Row.DamageDealt > 0.0 && FMath::IsFinite(Row.DamageDealt))
+		{
+			RunByWeapon.FindOrAdd(Row.WeaponId) += Row.DamageDealt;
+		}
+	}
+	if (AbilityDamage > 0.0 && FMath::IsFinite(AbilityDamage))
+	{
+		RunAbilityDamageByPlayer.FindOrAdd(Key) += AbilityDamage;
+	}
+	if (UnattributedDamage > 0.0 && FMath::IsFinite(UnattributedDamage))
+	{
+		RunUnattributedDamageByPlayer.FindOrAdd(Key) += UnattributedDamage;
+	}
+}
+#endif
 
 void AWS2Crowd::CreditWaveKill(AWS2PlayerPawn* Pawn)
 {
@@ -6409,6 +6442,26 @@ bool AWS2Crowd::GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& Out
 		OutRow.WeaponName = Best->Key;
 	}
 	return true;
+}
+
+double AWS2Crowd::GetRunAbilityDamage(AWS2PlayerPawn* Pawn) const
+{
+	if (!Pawn)
+	{
+		return 0.0;
+	}
+	const double* Damage = RunAbilityDamageByPlayer.Find(TWeakObjectPtr<AWS2PlayerPawn>(Pawn));
+	return Damage ? *Damage : 0.0;
+}
+
+double AWS2Crowd::GetRunUnattributedDamageForPlayer(AWS2PlayerPawn* Pawn) const
+{
+	if (!Pawn)
+	{
+		return 0.0;
+	}
+	const double* Damage = RunUnattributedDamageByPlayer.Find(TWeakObjectPtr<AWS2PlayerPawn>(Pawn));
+	return Damage ? *Damage : 0.0;
 }
 
 double AWS2Crowd::GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const

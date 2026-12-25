@@ -1010,6 +1010,12 @@ struct FWS2RunState
 	FString RunBestWeaponName;
 	double RunBestWeaponDamage = 0.0;
 
+	// Ergebnisübersicht „Schaden je Quelle“: Laufweite Waffenzeilen sowie
+	// Fähigkeits- und unzugeordneter Schaden des lokalen Spielers.
+	TArray<FWS2WaveWeaponReport> RunDamageByWeapon;
+	double RunAbilityDamage = 0.0;
+	double RunUnattributedDamage = 0.0;
+
 	// Local run report (not replicated; server/standalone and local fallback fill it).
 	FString RunReportSummary;
 	FString RunReportPath;

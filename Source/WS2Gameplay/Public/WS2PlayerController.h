@@ -217,6 +217,7 @@ protected:
 
 
 private:
+	friend struct FWS2ScreenShakeOffTestAccess;
 	UFUNCTION(Server, Reliable)
 	void ServerSendLanChat(const FString& Text);
 
@@ -242,6 +243,7 @@ private:
 	void ShowTitleMenu();
 	void ShowCreditsMenu();
 	void ShowOptionsMenu();
+	TSharedRef<SWidget> BuildReadabilityOptionsBody(bool bTouch);
 	void ShowControlsMenu();
 	void CloseRunOptions();
 	void RefreshConfiguredKeys();

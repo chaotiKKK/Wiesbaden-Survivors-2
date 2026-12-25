@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.70"),
+			{
+				TEXT("Ergebnisstatistik: Nach Sieg und Niederlage zeigt der Ergebnis-Bildschirm „SCHADEN JE QUELLE“ – die stärksten Quellen (Waffen, Heldenfähigkeit, Ohne Zuordnung) sortiert nach Schaden, mit Zahl und Anteil in Prozent. Die Werte gelten pro Lauf und beginnen mit jedem neuen Lauf bei null."),
+				TEXT("Neue Option „Bildschirm-Erschütterung aus“ (Standard: AUS – wie bisher) unter LESBARKEIT UND FARBEN: Eingeschaltet unterdrückt sie Kamera-Impulse (Wackeln und Schub) durch Waffen, Treffer, Explosionen und Boss-Aktionen vollständig, unabhängig von KAMERAEFFEKTE. Blitze, Klänge, Schaden und Warnungen bleiben unverändert."),
+				TEXT("Die Ergebnisübersicht führt bis zu fünf Quellen einzeln auf; weitere Quellen erscheinen als eine Sammelzeile mit Anzahl, Schaden und Anteil."),
+				TEXT("Android: Versionscode 87; das Update von 1.1.69 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.69"),
 			{
 				TEXT("Grafik-Politur: Die Filmkurve der Arena-Kamera ist leicht nachgeschärft, der Bloom erfasst jetzt nur helle Effekte statt aller Pixel, und eine dezente Höhennebel-Tönung im Farbton jeder Arena gibt der Szene mehr Tiefe."),

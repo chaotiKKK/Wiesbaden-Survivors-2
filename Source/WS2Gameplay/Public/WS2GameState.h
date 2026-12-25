@@ -70,6 +70,17 @@ struct FWS2CoopPlayer
 	UPROPERTY()
 	double RunBestWeaponDamage = 0.0;
 
+	// Run-wide damage breakdown for the result overview: per-weapon rows plus
+	// hero ability and player-attributed unattributed damage.
+	UPROPERTY()
+	TArray<FWS2WaveWeaponReport> RunWeaponDamageByWeapon;
+
+	UPROPERTY()
+	double RunAbilityDamage = 0.0;
+
+	UPROPERTY()
+	double RunUnattributedDamage = 0.0;
+
 	UPROPERTY()
 	float Hp = 100.f;
 

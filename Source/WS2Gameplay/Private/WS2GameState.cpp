@@ -259,6 +259,9 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.NextArenaLevel = 0;
 	OutState.RunBestWeaponName.Reset();
 	OutState.RunBestWeaponDamage = 0.0;
+	OutState.RunDamageByWeapon.Reset();
+	OutState.RunAbilityDamage = 0.0;
+	OutState.RunUnattributedDamage = 0.0;
 	OutState.RunReportSummary.Reset();
 	OutState.RunReportPath.Reset();
 	OutState.bRunReportAvailable = false;
@@ -664,6 +667,9 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	{
 		OutState.RunBestWeaponName = SummaryPlayer->RunBestWeaponName;
 		OutState.RunBestWeaponDamage = SummaryPlayer->RunBestWeaponDamage;
+		OutState.RunDamageByWeapon = SummaryPlayer->RunWeaponDamageByWeapon;
+		OutState.RunAbilityDamage = SummaryPlayer->RunAbilityDamage;
+		OutState.RunUnattributedDamage = SummaryPlayer->RunUnattributedDamage;
 	}
 	if (OutState.HeroName.IsEmpty())
 	{

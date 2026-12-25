@@ -2006,6 +2006,14 @@ void AWS2GameMode::UpdateNetState()
 			Row.RunBestWeaponName = RunBestWeapon.WeaponName;
 			Row.RunBestWeaponDamage = RunBestWeapon.DamageDealt;
 		}
+		// Full run damage breakdown only after the outcome: during the run it
+		// would resend every tick and nothing displays it before the result.
+		if (Crowd && State.Outcome != EWS2RunOutcome::InProgress)
+		{
+			Crowd->GetRunWeaponDamageByWeapon(Pawn, Row.RunWeaponDamageByWeapon);
+			Row.RunAbilityDamage = Crowd->GetRunAbilityDamage(Pawn);
+			Row.RunUnattributedDamage = Crowd->GetRunUnattributedDamageForPlayer(Pawn);
+		}
 		Row.Hp = Pawn->Hp;
 		Row.MaxHp = Pawn->MaxHp;
 		Row.WorldPos = Pawn->GetActorLocation();

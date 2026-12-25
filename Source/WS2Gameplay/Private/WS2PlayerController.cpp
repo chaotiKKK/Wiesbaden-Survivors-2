@@ -3718,7 +3718,20 @@ void AWS2PlayerController::RefreshHudState()
 		ClientReport.DeathCause = HudState->DeathCauseText;
 		ClientReport.DeathTip = HudState->DeathTipText;
 		ClientReport.MaterialsEnd = HudState->Materials;
-		if (HudState->RunBestWeaponDamage > 0.0)
+		for (const FWS2WaveWeaponReport& Row : HudState->RunDamageByWeapon)
+		{
+			if (!(Row.DamageDealt > 0.0))
+			{
+				continue;
+			}
+			FWS2RunReportWeapon Weapon;
+			Weapon.WeaponId = Row.WeaponId;
+			Weapon.Name = Row.WeaponName.IsEmpty() ? Row.WeaponId : Row.WeaponName;
+			Weapon.Damage = Row.DamageDealt;
+			ClientReport.Weapons.Add(Weapon);
+		}
+		// Fallback when no run breakdown is available (older rows/summaries).
+		if (ClientReport.Weapons.IsEmpty() && HudState->RunBestWeaponDamage > 0.0)
 		{
 			FWS2RunReportWeapon Weapon;
 			Weapon.Name = HudState->RunBestWeaponName;
@@ -4023,7 +4036,20 @@ void AWS2PlayerController::SaveCopyRunReport(FString& OutFeedback)
 		ClientReport.DeathCause = HudState->DeathCauseText;
 		ClientReport.DeathTip = HudState->DeathTipText;
 		ClientReport.MaterialsEnd = HudState->Materials;
-		if (HudState->RunBestWeaponDamage > 0.0)
+		for (const FWS2WaveWeaponReport& Row : HudState->RunDamageByWeapon)
+		{
+			if (!(Row.DamageDealt > 0.0))
+			{
+				continue;
+			}
+			FWS2RunReportWeapon Weapon;
+			Weapon.WeaponId = Row.WeaponId;
+			Weapon.Name = Row.WeaponName.IsEmpty() ? Row.WeaponId : Row.WeaponName;
+			Weapon.Damage = Row.DamageDealt;
+			ClientReport.Weapons.Add(Weapon);
+		}
+		// Fallback when no run breakdown is available (older rows/summaries).
+		if (ClientReport.Weapons.IsEmpty() && HudState->RunBestWeaponDamage > 0.0)
 		{
 			FWS2RunReportWeapon Weapon;
 			Weapon.Name = HudState->RunBestWeaponName;
@@ -4900,8 +4926,13 @@ void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 		TraceNet(Marker);
 	}
 
+	static int32 DelayRunSerial = -1;
+	static double DelaySince = 0.0;
+	static int32 ScrollAppliedSerial = -1;
+	static bool bScrollSettling = false;
+	static double ScrollSettledAt = 0.0;
 	if (RunOutcomeScreenshotName.IsEmpty() || Outcome == EWS2RunOutcome::InProgress || !HudWidget.IsValid() ||
-		FScreenshotRequest::IsScreenshotRequested() || !RefreshHiddenCaptureHud())
+		FScreenshotRequest::IsScreenshotRequested() || (!bScrollSettling && !RefreshHiddenCaptureHud()))
 	{
 		if (!RunOutcomeScreenshotName.IsEmpty() && Outcome != EWS2RunOutcome::InProgress && bRunOutcomeProof)
 		{
@@ -4910,6 +4941,70 @@ void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 				FScreenshotRequest::IsScreenshotRequested() ? 1 : 0, bMenuVisible ? 1 : 0, bHudCreated ? 1 : 0);
 		}
 		return;
+	}
+	// Dev capture helpers: -ws2runoutcomeshotdelay=<seconds> lets Slate settle the
+	// result panel before the shot; -ws2runoutcomescroll=1|2 scrolls the touch
+	// result panel to the damage breakdown or to the end. The offscreen capture
+	// helper rebuilds the HUD every tick, so after applying the scroll the HUD is
+	// left untouched for a few frames until Slate has applied the scroll offset.
+	{
+		float ShotDelay = 0.f;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeshotdelay="), ShotDelay);
+		int32 ScrollMode = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomescroll="), ScrollMode);
+		(void)ScrollMode;
+		const double NowReal = FPlatformTime::Seconds();
+		if (bScrollSettling)
+		{
+			if (NowReal - ScrollSettledAt < 0.5)
+			{
+				return;
+			}
+			bScrollSettling = false;
+		}
+		else
+		{
+			if (DelayRunSerial != HudState->RunSerial)
+			{
+				DelayRunSerial = HudState->RunSerial;
+				DelaySince = NowReal;
+				return;
+			}
+#if !UE_BUILD_SHIPPING
+			if (ScrollMode != 0 && ScrollAppliedSerial != HudState->RunSerial
+				&& NowReal - DelaySince >= ShotDelay * 0.5)
+			{
+				ScrollAppliedSerial = HudState->RunSerial;
+				bool bScrolled = false;
+				if (HudWidget.IsValid())
+				{
+					if (const TSharedPtr<SScrollBox> ResultScroll = HudWidget->GetResultScrollWidgetForTest())
+					{
+						if (ScrollMode == 2)
+						{
+							ResultScroll->ScrollToEnd();
+							bScrolled = true;
+						}
+						else if (const TSharedPtr<STextBlock> Heading = HudWidget->GetResultDamageBreakdownHeadingWidgetForTest())
+						{
+							ResultScroll->ScrollDescendantIntoView(Heading, false, EDescendantScrollDestination::TopOrLeft, 12.f);
+							bScrolled = true;
+						}
+					}
+				}
+				if (bScrolled)
+				{
+					bScrollSettling = true;
+					ScrollSettledAt = NowReal;
+					return;
+				}
+			}
+#endif
+			if (NowReal - DelaySince < ShotDelay)
+			{
+				return;
+			}
+		}
 	}
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(RunOutcomeScreenshotName), true);
 	const FString Marker = FString::Printf(TEXT("RUN OUTCOME SHOT role=%s run=%d outcome=%s screenshot=%s"),
@@ -8686,75 +8781,9 @@ void AWS2PlayerController::ShowCreditsMenu()
 	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST credits"));
 }
 
-void AWS2PlayerController::ShowOptionsMenu()
+TSharedRef<SWidget> AWS2PlayerController::BuildReadabilityOptionsBody(bool bTouch)
 {
-	const bool bTouch = UseMobileTouchLayout();
-	const bool bFromRun = PauseWidget.IsValid();
-	const TSharedRef<SWidget> LowVisionBody = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
-			{
-				return FText::FromString(WS2InterfaceStyle::LowVisionEnabled()
-					? TEXT("SEHHILFE-MODUS  ·  AN") : TEXT("SEHHILFE-MODUS  ·  AUS"));
-			}), FSimpleDelegate::CreateWeakLambda(this, [this]
-			{
-				WS2InterfaceStyle::SetLowVisionEnabled(!WS2InterfaceStyle::LowVisionEnabled());
-				RebuildMobileTouchControls();
-				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
-				{
-					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
-					HudWidget.Reset();
-					bHudCreated = false;
-				}
-				ShowOptionsMenu();
-			}), bTouch)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[
-			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]()
-			{
-				if (WS2InterfaceStyle::LowVisionEnabled())
-				{
-					return FText::FromString(TEXT("KONTRAST  ·  HOCH (SEHHILFE-MODUS)"));
-				}
-				return FText::FromString(WS2InterfaceStyle::HighContrastEnabled()
-					? TEXT("KONTRAST  ·  HOCH") : TEXT("KONTRAST  ·  STANDARD"));
-			}), FSimpleDelegate::CreateWeakLambda(this, [this]()
-			{
-				WS2InterfaceStyle::SetHighContrastEnabled(!WS2InterfaceStyle::HighContrastEnabled());
-				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
-				{
-					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
-					HudWidget.Reset();
-					bHudCreated = false;
-				}
-				ShowOptionsMenu();
-			}), bTouch, TAttribute<bool>::CreateLambda([]() { return !WS2InterfaceStyle::LowVisionEnabled(); }))
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[
-			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Für stark eingeschränktes Sehen: größere Schrift mit Konturen, kontrastreiche Schaltflächen und größere Touch-Tasten. Ausschalten stellt deine persönlichen Größen wieder her. Hoher Kontrast verstärkt zusätzlich Rahmen, Karten und Textkonturen; der Sehhilfe-Modus aktiviert ihn automatisch.")))
-			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
-			.ColorAndOpacity(WS2InterfaceStyle::Text)
-			.AutoWrapText(true)
-		];
-	const TSharedRef<SWidget> AudioBody = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[ MakeMusicToggle(GetWorld(), bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[
-			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Die drei Regler stellen Gesamt-, Musik- und Effektlautstärke in 5-%-Schritten ein und speichern sofort. Der Musik-Regler spielt zur Kontrolle einen kurzen Ton mit Musiklautstärke; Effekte und Gesamt nutzen den Auswahlton. MUSIK AN/AUS schaltet nur die Musik, nicht die Effekte.")))
-			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
-			.ColorAndOpacity(WS2InterfaceStyle::Muted)
-			.AutoWrapText(true)
-		];
-	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
+	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
 			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
@@ -8863,12 +8892,96 @@ void AWS2PlayerController::ShowOptionsMenu()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::ScreenShakeOffEnabled()
+					? TEXT("Bildschirm-Erschütterung aus  ·  AN")
+					: TEXT("Bildschirm-Erschütterung aus  ·  AUS"));
+			}), FSimpleDelegate::CreateLambda([]
+			{
+				WS2InterfaceStyle::SetScreenShakeOffEnabled(!WS2InterfaceStyle::ScreenShakeOffEnabled());
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken. Das HUD-Profil VOLL zeigt alle Hinweise, KOMPAKT blendet Tipps, FPS-Zeile und die Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste. Spezialgegner tragen ein eigenes Bodensymbol: Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte. ANGRIFFSWARNUNG FÜR NORMALE GEGNER zeigt bei Aktivierung zusätzlich Bodenmarkierungen für Angriffe normaler Gegner und spielt deren Warntöne lauter ab; aus bleibt die aufgeräumte Standardansicht.")))
+			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. BILDSCHIRM-ERSCHÜTTERUNG AUS unterdrückt Kamera-Impulse (Wackeln und Schub durch Waffen, Treffer, Explosionen und Boss-Aktionen) vollständig und unabhängig von KAMERAEFFEKTE; Blitze, Klänge, Schaden und Warnungen bleiben unverändert. KAMERAEFFEKTE REDUZIERT oder AUS unter BILD UND BEWEGUNG dämpft oder entfernt zusätzlich die Bewegung von Todeseffekten und Titelanimation. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken. Das HUD-Profil VOLL zeigt alle Hinweise, KOMPAKT blendet Tipps, FPS-Zeile und die Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste. Spezialgegner tragen ein eigenes Bodensymbol: Schütze vier Striche, Spucker drei Balken, Mörser vier Ecken, Heiler vier Rauten, Beschwörer sechs Punkte. ANGRIFFSWARNUNG FÜR NORMALE GEGNER zeigt bei Aktivierung zusätzlich Bodenmarkierungen für Angriffe normaler Gegner und spielt deren Warntöne lauter ab; aus bleibt die aufgeräumte Standardansicht.")))
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
 			.AutoWrapText(true)
 		];
+}
+
+void AWS2PlayerController::ShowOptionsMenu()
+{
+	const bool bTouch = UseMobileTouchLayout();
+	const bool bFromRun = PauseWidget.IsValid();
+	const TSharedRef<SWidget> LowVisionBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::LowVisionEnabled()
+					? TEXT("SEHHILFE-MODUS  ·  AN") : TEXT("SEHHILFE-MODUS  ·  AUS"));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]
+			{
+				WS2InterfaceStyle::SetLowVisionEnabled(!WS2InterfaceStyle::LowVisionEnabled());
+				RebuildMobileTouchControls();
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]()
+			{
+				if (WS2InterfaceStyle::LowVisionEnabled())
+				{
+					return FText::FromString(TEXT("KONTRAST  ·  HOCH (SEHHILFE-MODUS)"));
+				}
+				return FText::FromString(WS2InterfaceStyle::HighContrastEnabled()
+					? TEXT("KONTRAST  ·  HOCH") : TEXT("KONTRAST  ·  STANDARD"));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				WS2InterfaceStyle::SetHighContrastEnabled(!WS2InterfaceStyle::HighContrastEnabled());
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch, TAttribute<bool>::CreateLambda([]() { return !WS2InterfaceStyle::LowVisionEnabled(); }))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Für stark eingeschränktes Sehen: größere Schrift mit Konturen, kontrastreiche Schaltflächen und größere Touch-Tasten. Ausschalten stellt deine persönlichen Größen wieder her. Hoher Kontrast verstärkt zusätzlich Rahmen, Karten und Textkonturen; der Sehhilfe-Modus aktiviert ihn automatisch.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Text)
+			.AutoWrapText(true)
+		];
+	const TSharedRef<SWidget> AudioBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[ MakeMusicToggle(GetWorld(), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Die drei Regler stellen Gesamt-, Musik- und Effektlautstärke in 5-%-Schritten ein und speichern sofort. Der Musik-Regler spielt zur Kontrolle einen kurzen Ton mit Musiklautstärke; Effekte und Gesamt nutzen den Auswahlton. MUSIK AN/AUS schaltet nur die Musik, nicht die Effekte.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
+	const TSharedRef<SWidget> ReadBody = BuildReadabilityOptionsBody(bTouch);
+
 	const TSharedRef<SVerticalBox> MotionBody = SNew(SVerticalBox);
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
