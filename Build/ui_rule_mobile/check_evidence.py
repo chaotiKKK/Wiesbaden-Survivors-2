@@ -279,78 +279,7 @@ for profile, text, iface, name in spec.SHOP_VARIANTS:
 danger_log = (DOCS / "round2_danger_proofs.log").read_text(encoding="utf-8", errors="replace")
 if "DANGER_PROOFS_EXIT=0" not in danger_log or "FAILED 0" not in danger_log:
     errors.append("round2 danger proof run log not OK")
-for profile in PROFILES:
-    line = f"danger_{profile}: exit=0 png=True markers=True done=True option_on=True proof135=True"
-    if danger_log.count(line) != 1:
-        errors.append(f"round2 danger run missing/duplicate: {profile}")
-    dname = f"round2_danger_{profile}_proof.log"
-    dp = DOCS / dname
-    if not dp.exists():
-        errors.append(f"missing danger log {dname}")
-        continue
-    dl = dp.read_text(encoding="utf-8", errors="replace")
-    if "WS2 ENEMY DANGER MARKERS PROOF active=1" not in dl:
-        errors.append(f"{dname}: option proof flag not active")
-    if "requested=135 applied=135" not in dl:
-        errors.append(f"{dname}: 135 % not applied")
-    if not re.search(r"WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN wave=\d+ nonboss=[1-9]\d* total=[1-9]\d* kinds=\"[^\"]+\" shot=", dl):
-        errors.append(f"{dname}: marker PASS line missing or nonboss=0")
-    if not re.search(r"WS2 DANGER MARKER PROOF DONE result=PASS wave=\d+ nonboss=[1-9]", dl):
-        errors.append(f"{dname}: marker DONE PASS missing")
-for profile in PROFILES:
-    raw = ROOT / "Build/ui_profiles_probe/danger" / f"danger_{profile}_135_100_130" / "states" / "danger_markers.png"
-    doc = DOCS / f"after_danger_marker_{profile}_135_hud100.png"
-    if not raw.exists() or not doc.exists() or sha256(raw) != sha256(doc):
-        errors.append(f"danger screenshot copy differs for {profile}")
-# 100 % text live marker proof (right profile, HUD 100 %)
-line100 = "danger_right_100: exit=0 png=True markers=True done=True option_on=True proof100=True"
-if danger_log.count(line100) != 1:
-    errors.append("round2 danger 100% run missing/duplicate")
-d100 = DOCS / "round2_danger_right_100_proof.log"
-if not d100.exists():
-    errors.append("missing danger 100% log")
-else:
-    dl = d100.read_text(encoding="utf-8", errors="replace")
-    if "WS2 ENEMY DANGER MARKERS PROOF active=1" not in dl:
-        errors.append("danger 100%: option proof flag not active")
-    if "requested=135 applied=135" in dl:
-        errors.append("danger 100%: unexpected 135 % override")
-    if not re.search(r"WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN wave=\d+ nonboss=[1-9]\d* total=[1-9]\d* kinds=\"[^\"]+\" shot=", dl):
-        errors.append("danger 100%: marker PASS line missing or nonboss=0")
-    if not re.search(r"WS2 DANGER MARKER PROOF DONE result=PASS wave=\d+ nonboss=[1-9]", dl):
-        errors.append("danger 100%: marker DONE PASS missing")
-raw = ROOT / "Build/ui_profiles_probe/danger/danger_right_100_100_130/states/danger_markers.png"
-doc = DOCS / "after_danger_marker_right_100_text100.png"
-if not raw.exists() or not doc.exists() or sha256(raw) != sha256(doc):
-    errors.append("danger 100% screenshot copy differs")
-# HUD 80 % live marker proofs (right profile, text 135 % and 100 %)
-for text in ("135", "100"):
-    line80 = (f"danger_right_{text}_hud80: exit=0 png=True markers=True done=True "
-              f"option_on=True proof{text}=True proof80=True")
-    if danger_log.count(line80) != 1:
-        errors.append(f"round2 danger HUD80 text{text} run missing/duplicate")
-    dname = f"round2_danger_right_{text}_hud80_proof.log"
-    dp = DOCS / dname
-    if not dp.exists():
-        errors.append(f"missing danger HUD80 log {dname}")
-    else:
-        dl = dp.read_text(encoding="utf-8", errors="replace")
-        if "WS2 ENEMY DANGER MARKERS PROOF active=1" not in dl:
-            errors.append(f"{dname}: option proof flag not active")
-        if "requested=80 applied=80" not in dl:
-            errors.append(f"{dname}: 80 % HUD not applied")
-        if text == "135" and "requested=135 applied=135" not in dl:
-            errors.append(f"{dname}: 135 % text not applied")
-        if text == "100" and "requested=135 applied=135" in dl:
-            errors.append(f"{dname}: unexpected 135 % text override")
-        if not re.search(r"WS2 DANGER MARKER PROOF state=markers result=PASS enabled=1 option=AN wave=\d+ nonboss=[1-9]\d* total=[1-9]\d* kinds=\"[^\"]+\" shot=", dl):
-            errors.append(f"{dname}: marker PASS line missing or nonboss=0")
-        if not re.search(r"WS2 DANGER MARKER PROOF DONE result=PASS wave=\d+ nonboss=[1-9]", dl):
-            errors.append(f"{dname}: marker DONE PASS missing")
-    raw = ROOT / "Build/ui_profiles_probe/danger" / f"danger_right_{text}_80_130" / "states" / "danger_markers.png"
-    doc = DOCS / f"after_danger_marker_right_{text}_hud80.png"
-    if not raw.exists() or not doc.exists() or sha256(raw) != sha256(doc):
-        errors.append(f"danger HUD80 text{text} screenshot copy differs")
+errors += spec.danger_run_errors(danger_log, DOCS, ROOT)
 if danger_log.count("markers=True") != 7:
     errors.append(f"danger proof log markers count {danger_log.count('markers=True')} != 7")
 opname = "round2_options_danger_proof.log"
