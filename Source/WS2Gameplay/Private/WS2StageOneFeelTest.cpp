@@ -10,6 +10,7 @@
 #include "UObject/UObjectGlobals.h"
 #include "WS2FlowFeel.h"
 #include "WS2GameState.h"
+#include "WS2GroundMarkers.h"
 #include "WS2Hud.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2PlayerPawn.h"
@@ -386,25 +387,25 @@ bool FWS2FlowFeelCalloutTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Aura table carries pip geometry"), AuraStyle(3).PipOuterOffset > AuraStyle(3).PipInnerOffset
 		&& AuraStyle(3).PipInnerOffset > 0.f && AuraStyle(3).PipWidth > 0.f && AuraStyle(3).PipHeight > 0.f
 		&& AuraStyle(3).PipAngleOffsetRadians > 0.f);
-	// Pinned legacy look: the table refactor must keep the values players already saw.
+	// Pinned look: geometry stays as before, accents come from the shared WS2GroundMarkers palette.
 	const FAuraStyle& Pinned1 = AuraStyle(1);
 	const FAuraStyle& Pinned2 = AuraStyle(2);
 	const FAuraStyle& Pinned3 = AuraStyle(3);
 	TestTrue(TEXT("Pinned stage 1 look matches the previous aura"), Pinned1.Radius == 66.f && Pinned1.ArcCount == 3
 		&& FMath::IsNearlyEqual(Pinned1.ArcGapRadians, 0.46f, 0.0001f) && Pinned1.SegmentsPerArc == 5
 		&& FMath::IsNearlyEqual(Pinned1.BarWidth, 3.8f, 0.0001f) && FMath::IsNearlyEqual(Pinned1.PulseAmplitude, 0.04f, 0.0001f)
-		&& FMath::IsNearlyEqual(Pinned1.PulseHz, 1.6f, 0.0001f) && FlowColorNear(Pinned1.Accent, FLinearColor(0.42f, 0.78f, 1.00f, 1.f)));
+		&& FMath::IsNearlyEqual(Pinned1.PulseHz, 1.6f, 0.0001f) && FlowColorNear(Pinned1.Accent, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage1)));
 	TestTrue(TEXT("Pinned stage 2 look matches the previous aura"), Pinned2.Radius == 76.f && Pinned2.ArcCount == 6
 		&& FMath::IsNearlyEqual(Pinned2.ArcGapRadians, 0.30f, 0.0001f) && Pinned2.SegmentsPerArc == 4
 		&& FMath::IsNearlyEqual(Pinned2.BarWidth, 4.6f, 0.0001f) && FMath::IsNearlyEqual(Pinned2.PulseAmplitude, 0.07f, 0.0001f)
-		&& FMath::IsNearlyEqual(Pinned2.PulseHz, 2.0f, 0.0001f) && FlowColorNear(Pinned2.Accent, FLinearColor(1.00f, 0.62f, 0.22f, 1.f)));
+		&& FMath::IsNearlyEqual(Pinned2.PulseHz, 2.0f, 0.0001f) && FlowColorNear(Pinned2.Accent, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage2)));
 	TestTrue(TEXT("Pinned stage 3 look matches the previous aura"), Pinned3.Radius == 86.f && Pinned3.ArcCount == 1
 		&& Pinned3.ArcGapRadians == 0.f && Pinned3.SegmentsPerArc == 18 && Pinned3.CrownPips == 4
 		&& FMath::IsNearlyEqual(Pinned3.BarWidth, 5.4f, 0.0001f) && Pinned3.PipInnerOffset == 9.f && Pinned3.PipOuterOffset == 25.f
 		&& FMath::IsNearlyEqual(Pinned3.PipWidth, 5.f, 0.0001f) && FMath::IsNearlyEqual(Pinned3.PipZ, 0.03f, 0.0001f)
 		&& FMath::IsNearlyEqual(Pinned3.PipHeight, 0.10f, 0.0001f) && FMath::IsNearlyEqual(Pinned3.PipAngleOffsetRadians, PI * 0.25f, 0.0001f)
 		&& FMath::IsNearlyEqual(Pinned3.PulseAmplitude, 0.14f, 0.0001f) && FMath::IsNearlyEqual(Pinned3.PulseHz, 2.4f, 0.0001f)
-		&& FlowColorNear(Pinned3.Accent, FLinearColor(1.00f, 0.86f, 0.36f, 1.f)));
+		&& FlowColorNear(Pinned3.Accent, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage3)));
 	TestTrue(TEXT("Pinned shared aura outline and ground values match the previous look"),
 		Pinned1.GroundZ == 8.2 && Pinned1.BarHeight == 0.035f && Pinned1.SegmentOverlap == 0.08f
 		&& Pinned1.OutlineExtraWidth == 2.4f && Pinned1.OutlineZDrop == 0.04f && Pinned1.RotationSpeed == 0.35f

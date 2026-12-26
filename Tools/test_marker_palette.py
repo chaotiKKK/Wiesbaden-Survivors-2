@@ -24,6 +24,16 @@ LINEAR_RE = re.compile(
     r'([-+]?(?:\d+\.?\d*|\.\d+))f?')
 BYTE_RE = re.compile(r'\bFColor\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)')
 HEX_RE = re.compile(r'#([0-9A-Fa-f]{6})\b')
+NAMED_RE = re.compile(r'\b(FLinearColor|FColor)::(Yellow|Orange|Gold)\b')
+
+
+def _rgb_from_named_match(match):
+    name = match.group(2)
+    if name == 'Yellow':
+        return (1.0, 1.0, 0.0)
+    if name == 'Orange':
+        return (1.0, 165.0 / 255.0, 0.0)
+    return (1.0, 0.843137, 0.0)
 
 # Files that belong to the ground/target marker system and must contain no
 # yellow/amber colour literal at all.  The palette source itself is included so
@@ -37,6 +47,7 @@ STRICT_MARKER_FILES = (
     'Source/WS2Core/Private/WS2BossSignatures.cpp',
     'Source/WS2Core/Private/WS2FlowFeel.cpp',
     'Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp',
+    'Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp',
     'Source/WS2Gameplay/Private/WS2HeroAbility.cpp',
     'Source/WS2Gameplay/Private/WS2PlayerEvade.cpp',
     'Source/WS2Gameplay/Private/WS2DangerRender.cpp',
@@ -140,6 +151,7 @@ def yellow_literals(text):
         (LINEAR_RE, _rgb_from_linear_match),
         (BYTE_RE, _rgb_from_byte_match),
         (HEX_RE, _rgb_from_hex_match),
+        (NAMED_RE, _rgb_from_named_match),
     ):
         for match in pattern.finditer(text):
             rgb = converter(match)
@@ -227,6 +239,9 @@ class MarkerPaletteTest(unittest.TestCase):
         for label, rgb in accepted:
             with self.subTest(label=label):
                 self.assertFalse(is_yellow_amber(rgb), '%s must be accepted' % label)
+        self.assertTrue(yellow_literals('FLinearColor::Yellow'), 'named Yellow must be detected')
+        self.assertTrue(yellow_literals('FColor::Orange'), 'named Orange must be detected')
+        self.assertTrue(yellow_literals('FLinearColor::Gold'), 'named Gold must be detected')
 
     def test_marker_sources_have_no_yellow_amber_literal(self):
         for relative in STRICT_MARKER_FILES:
@@ -312,6 +327,9 @@ class MarkerPaletteTest(unittest.TestCase):
             'Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp': (
                 'WS2GroundMarkers.h', 'EColor::RoleShooter', 'EColor::RoleSpitter',
                 'EColor::RoleMortar', 'EColor::RoleHealer', 'EColor::RoleSummoner'),
+            'Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp': (
+                'WS2GroundMarkers.h', 'EColor::FlowStage1', 'EColor::FlowStage2',
+                'EColor::FlowStage3'),
             'Source/WS2Core/Private/WS2CombatFeel.cpp': (
                 'WS2GroundMarkers.h', 'EColor::EliteAura', 'EColor::EnemyAttack',
                 'EColor::BossAttack', 'EColor::StatusStunRing', 'EColor::BrescheFill',
@@ -356,8 +374,8 @@ class MarkerPaletteTest(unittest.TestCase):
             if path.suffix.lower() not in ('.cpp', '.h', '.hpp', '.inl'):
                 continue
             relative = path.relative_to(ROOT).as_posix()
-            if path.name.endswith('Test.cpp') or '/Proof/' in relative:
-                continue
+            if relative == 'Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp':
+                continue  # intentional negative fixtures that prove the detector rejects amber
             if relative in NON_MARKER_SOURCE_ALLOWLIST:
                 continue
             text = path.read_text(encoding='utf-8-sig', errors='replace')

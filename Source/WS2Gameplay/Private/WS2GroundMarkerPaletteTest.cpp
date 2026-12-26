@@ -62,6 +62,14 @@ namespace
 			}
 		}
 		{
+			FRegexMatcher Matcher(FRegexPattern(TEXT("\\b(?:FLinearColor|FColor)::(?:Yellow|Orange|Gold)\\b")), Text);
+			if (Matcher.FindNext())
+			{
+				Remember(Matcher.GetCaptureGroup(0));
+				return true;
+			}
+		}
+		{
 			FRegexMatcher Matcher(FRegexPattern(TEXT("#([0-9A-Fa-f]{6})\\b")), Text);
 			while (Matcher.FindNext())
 			{
@@ -258,6 +266,7 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 		TEXT("Source/WS2Core/Private/WS2BossSignatures.cpp"),
 		TEXT("Source/WS2Core/Private/WS2FlowFeel.cpp"),
 		TEXT("Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp"),
+		TEXT("Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp"),
 		TEXT("Source/WS2Gameplay/Private/WS2HeroAbility.cpp"),
 		TEXT("Source/WS2Gameplay/Private/WS2PlayerEvade.cpp"),
 		TEXT("Source/WS2Gameplay/Private/WS2DangerRender.cpp"),
@@ -308,9 +317,9 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 			FString Relative = File;
 			FPaths::MakePathRelativeTo(Relative, *FPaths::ProjectDir());
 			Relative.ReplaceInline(TEXT("\\"), TEXT("/"));
-			if (Relative.EndsWith(TEXT("Test.cpp")) || Relative.Contains(TEXT("/Proof/")))
+			if (Relative == TEXT("Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp"))
 			{
-				continue;
+				continue; // intentional negative fixtures that prove the detector rejects amber
 			}
 			if (AllowList.Contains(Relative))
 			{

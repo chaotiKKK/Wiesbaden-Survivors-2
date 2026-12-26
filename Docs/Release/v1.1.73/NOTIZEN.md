@@ -30,8 +30,9 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
   Ring nutzen das kühlweiße `CoreWhite` der Palette.
 - **Koop-Signale:** Alle acht Signale (Down, Revive, Ready, Slap, Ability,
   ZugabeReady, Zugabe, Evade) und die vier Platzfarben kommen aus der
-  Palette. „Zugabe bereit“ ist jetzt türkis statt amber; die übrigen Signale
-  bleiben in ihrer Familie, aber ohne Gelb- und Amber-Töne.
+  Palette. „Zugabe bereit“ ist türkis statt amber, Slap rosé statt amber,
+  Zugabe hellmagenta statt blassrosa; Down, Revive, Ready, Ability und Evade
+  bleiben in ihrer Farbfamilie, aber ohne Gelb- und Amber-Töne.
 - **Upgrades und Fusionen:** Stufe 4 ist violett statt gold, der Ersatz-Fusion-
   Akzent lavendel. Die Fusionstints in `Content/Data/fusion_recipes.json`
   wechseln von Pfirsich/Orange auf Lavendel (`#D6C4FF`) und Korallenrot
@@ -62,7 +63,11 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
 - **UE-Automation `WS2.Visual.GroundMarkers.NoYellowAmber`:** prüft die
   Palette, Status-, Rollen-, Lesbarkeits-, Danger-, Koop-, Upgrade-, Flow-
   und Boss-Akzente sowie die Marker-Quellen auf Gelb/Amber.
-- **Fokussierte UE-Automation:** `WS2.Combat.Evade` bleibt grün.
+- **Bestehende UE-Automation:** Die Erwartungen an die Flow-Auren in
+  `WS2StageOneFeelTest.cpp` lesen jetzt die neuen Palette-Akzente. 20 Tests
+  in neun Gruppen (Flow, Evade, Clarity, GroundMarkers, CombatReadability,
+  DangerLanguage, BossSignatures, CoopSignals, UpgradeFeel) sind grün;
+  Beleg `Build/automation_marker_suites_1.1.73.log`.
 
 ### Version und Update
 
@@ -81,7 +86,8 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
   Update-Simulation. Beleg: `Build/release_all_1.1.73_local.log`.
 - Python-Tests (`Build/unittest_1.1.73.log`), fokussierte UE-Automation
   (`Build/automation_evade_1.1.73.log`,
-  `Build/automation_markers_1.1.73.log`), `Tools/bump_release.py --check`,
+  `Build/automation_markers_1.1.73.log`, 20 Tests in
+  `Build/automation_marker_suites_1.1.73.log`), `Tools/bump_release.py --check`,
   `Tools/package_windows_release.py --check-docs` und
   `Tools/check_release_workflow.py` sind grün.
 
