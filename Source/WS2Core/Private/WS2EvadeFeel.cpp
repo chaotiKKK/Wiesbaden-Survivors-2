@@ -12,8 +12,6 @@ namespace
 	constexpr float PerfectSlowMoSeconds = 0.30f;
 	constexpr float PerfectSlowMoScale = 0.45f;
 	constexpr float PerfectCooldownRefundPct = 20.f;
-	constexpr float PerfectRingRadius = 86.f;
-	constexpr float PerfectRingSeconds = 0.35f;
 }
 
 float WS2EvadeFeel::InvulnerabilitySeconds()
@@ -73,14 +71,4 @@ float WS2EvadeFeel::RefundedCooldownSeconds(float CooldownLength)
 double WS2EvadeFeel::ReadyAtAfterPerfectEvade(double ReadyAt, double Now, float CooldownLength)
 {
 	return FMath::Max(Now, ReadyAt - static_cast<double>(RefundedCooldownSeconds(CooldownLength)));
-}
-
-float WS2EvadeFeel::RingRadius()
-{
-	return PerfectRingRadius;
-}
-
-float WS2EvadeFeel::RingCueSeconds()
-{
-	return PerfectRingSeconds;
 }

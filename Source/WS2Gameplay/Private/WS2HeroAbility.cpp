@@ -312,7 +312,6 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	const float Scale = 1.f + 0.18f * FMath::Max(0.f, AbilityRankBonus);
 	const FColor Blue(94, 218, 255);
 	const FColor Mint(123, 245, 184);
-	const FColor Gold(255, 193, 93);
 	const FColor Magenta(244, 129, 215);
 	int32 Effect = 0;
 
@@ -391,7 +390,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		}
 		Emit(EAbilityEmitter::Bullseye, At, WS2Dart::VolleyFlightSeconds,
 			WS2Dart::VolleyFlightSeconds + 0.6f, WS2Dart::MagazineSize * 8.f * Scale, Range);
-		SetHeroAbilityCue(EWS2AbilityCueShape::DartVolley, At, Target, 42.f, Gold,
+		SetHeroAbilityCue(EWS2AbilityCueShape::DartVolley, At, Target, 42.f, Blue,
 			WS2Dart::VolleyFlightSeconds, *Arena);
 		const FVector2D Direction = (Target - At).GetSafeNormal();
 		HeroAbilityCue.Origin = GetWeaponEmitterWorld(TEXT("dart"), Direction, EWS2WeaponStyle::Brass);
@@ -479,7 +478,6 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		Arena->ResolveCircle(Anchor, 28.f);
 		const float Damage = (18.f + FMath::Max(0.f, Engineering) * 0.55f) * Scale;
 		Emit(EAbilityEmitter::Turret, Anchor, 0.20f, 6.f, Damage, 440.f);
-		Ring(EWS2AbilityCueShape::Field, Anchor, 130.f, Gold, 6.f);
 		Effect = FMath::RoundToInt(Damage);
 		break;
 	}
@@ -493,7 +491,6 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	case EHeroPower::Chord:
 		GrantBonus(Now, 20.f * Scale, 4.f, AbilityMoveBonus, AbilityMoveUntil);
 		Effect = 1 + Impact(At, 290.f, 46.f * Scale, 0.f, 0.f, 105.f * Scale);
-		Ring(EWS2AbilityCueShape::Ring, At, 290.f, Gold, 0.57f);
 		break;
 	case EHeroPower::Pull:
 		Effect = Impact(At, 300.f, 21.f * Scale, 3.4f, 0.f, -73.f);
@@ -510,7 +507,6 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 			Ally.Heal(21.f * Scale);
 			GrantBonus(Now, 21.f * Scale, 3.5f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
 		});
-		Ring(EWS2AbilityCueShape::Field, Anchor, 315.f, Gold, 1.18f);
 		break;
 	}
 	case EHeroPower::Walla:
@@ -528,7 +524,6 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		Arena->ResolveCircle(Anchor, 16.f);
 		const float BlastRadius = 260.f * FMath::Max(0.4f, GetExplosionSizeMultiplier());
 		Emit(EAbilityEmitter::DelayedBlast, Anchor, 0.82f, 1.45f, 68.f * Scale, BlastRadius);
-		Ring(EWS2AbilityCueShape::Field, Anchor, BlastRadius, Gold, 0.82f);
 		Effect = FMath::RoundToInt(BlastRadius);
 		break;
 	}
@@ -542,7 +537,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 			return false;
 		}
 		Effect = 1 + Impact(Landing, 145.f, 15.f * Scale, 0.8f, 0.f, 54.f);
-		Line(At, Target, 19.f, Gold);
+		Line(At, Target, 19.f, Blue);
 		break;
 	}
 	case EHeroPower::Arrest:
@@ -759,7 +754,7 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 	{
 		const int32 Hits = Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f,
 			AbilityEmitterPower, 1.3f, 0.f, 124.f, 0.f, 0.f, false, this);
-		SetHeroAbilityCue(EWS2AbilityCueShape::Burst, At, At, AbilityEmitterRadius, FColor(255, 167, 91), 0.5f, *Arena);
+		SetHeroAbilityCue(EWS2AbilityCueShape::Burst, At, At, AbilityEmitterRadius, FColor(244, 129, 215), 0.5f, *Arena);
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::AbilityImpact), HeroAbilityCue.Origin);
 		GameMode.QueueCameraImpact(At, EWS2CameraImpactKind::Ability);
 		const FString Marker = FString::Printf(TEXT("ABILITY DETONATION hero=%s hits=%d radius=%.1f"), *HeroId, Hits, AbilityEmitterRadius);

@@ -43,6 +43,7 @@ except ImportError:  # pragma: no cover - exercised only on a bare Python
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW_PATH = ROOT / ".github" / "workflows" / "windows-release.yml"
+PYTHON_TESTS_PATH = ROOT / ".github" / "workflows" / "python-tests.yml"
 VERSION = "9.9.9"
 BUILD_FLAGS = (
     "-noP4",
@@ -90,6 +91,50 @@ def read_text(path: Path) -> str:
     if not path.is_file():
         fail("required file is missing: %s" % path)
     return path.read_text(encoding="utf-8")
+
+
+def unittest_modules(command: str) -> list[str]:
+    """Return the Tools.test_* module names used by an unittest command."""
+    return sorted(set(re.findall(r"Tools\.(test_[A-Za-z0-9_]+)", command)))
+
+
+def check_python_tests_workflow(release_gate_command: str) -> list[str]:
+    """Every release gate test module must also run in the Python-Tests workflow."""
+    require(PYTHON_TESTS_PATH.is_file(),
+            "python tests workflow is missing: %s" % PYTHON_TESTS_PATH)
+    tests_workflow = yaml.safe_load(read_text(PYTHON_TESTS_PATH))
+    require(isinstance(tests_workflow, dict),
+            "python tests workflow YAML does not contain a mapping")
+    jobs = tests_workflow.get("jobs")
+    require(isinstance(jobs, dict) and "tests" in jobs,
+            "python tests workflow has no tests job")
+    test_job = jobs["tests"]
+    steps = test_job.get("steps") if isinstance(test_job, dict) else None
+    require(isinstance(steps, list) and steps, "python tests workflow has no steps")
+    commands = [
+        normalized(str(step.get("run", "")))
+        for step in steps
+        if isinstance(step, dict) and "run" in step
+    ]
+    gates = [command for command in commands
+             if "-m unittest" in command and "Tools.test_" in command]
+    require(len(gates) == 1,
+            "python tests workflow must run exactly one Tools.test_* gate, found %d"
+            % len(gates))
+    listed = unittest_modules(gates[0])
+    gate = unittest_modules(release_gate_command)
+    require(gate, "release tool test gate has no Tools.test_* modules")
+    missing = [name for name in gate if name not in listed]
+    require(not missing,
+            "python tests workflow is missing release gate modules: %s"
+            % ", ".join(missing))
+    required = ("test_release_runner_fallback", "test_release_147_ux",
+                "test_camera_impact_debug_gate", "test_bump_release")
+    missing_required = [name for name in required if name not in listed]
+    require(not missing_required,
+            "python tests workflow is missing new test modules: %s"
+            % ", ".join(missing_required))
+    return listed
 
 
 def find_step(steps: list[dict[str, Any]], needle: str, label: str) -> dict[str, Any]:
@@ -490,6 +535,10 @@ def check_command_contract(workflow: dict[str, Any],
     require_text(test_gate_command, "Tools.test_android_download_plan", "release tool test gate")
     require_text(test_gate_command, "Tools.test_update_delta", "release tool test gate")
     require_text(test_gate_command, "Tools.test_check_android_arm64_device", "release tool test gate")
+    require_text(test_gate_command, "Tools.test_release_runner_fallback", "release tool test gate")
+    require_text(test_gate_command, "Tools.test_release_147_ux", "release tool test gate")
+    require_text(test_gate_command, "Tools.test_camera_impact_debug_gate", "release tool test gate")
+    require_text(test_gate_command, "Tools.test_bump_release", "release tool test gate")
     require_text(test_gate_command, "$LASTEXITCODE", "release tool test gate exit-code guard")
     require_text(test_gate_command, "throw", "release tool test gate failure guard")
     shipping = find_step(steps, "Build Shipping target", "Shipping build")
@@ -921,6 +970,11 @@ def main() -> int:
     )
     for item in check_command_contract(workflow, publish_step):
         print("PASS command: %s" % item)
+    gate_command = normalized(find_step(
+        workflow["jobs"]["build"]["steps"], "Tools.test_release_flow",
+        "release tool test gate")["run"])
+    mirrored = check_python_tests_workflow(gate_command)
+    print("PASS python-tests: %d release tool test modules mirrored" % len(mirrored))
 
     result = check_packaging(workflow, publish_step)
     for item in result["assets"]:

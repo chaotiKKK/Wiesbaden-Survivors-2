@@ -87,25 +87,16 @@ bool AWS2PlayerPawn::TryPerfectEvade(EWS2IncomingDamage Kind)
 	{
 		bEvadeRewarded = true;
 		AdrenalineUntil = FMath::Max(AdrenalineUntil, static_cast<float>(Now) + WS2EvadeFeel::AdrenalineSeconds());
-		// Perfect dodge: 20 % cooldown back, a gold ring and a short slow motion.
+		// Perfect dodge: 20 % cooldown back and a short slow motion.
 		EvadeReadyAt = static_cast<float>(WS2EvadeFeel::ReadyAtAfterPerfectEvade(EvadeReadyAt, Now, EvadeCooldown));
-		const FVector RingLocation = GetActorLocation();
-		EvadeCue.Shape = EWS2AbilityCueShape::Ring;
-		EvadeCue.Origin = FVector(RingLocation.X, RingLocation.Y, 12.f);
-		EvadeCue.Target = EvadeCue.Origin;
-		EvadeCue.Tint = FColor(255, 211, 106, 230);
-		EvadeCue.Radius = WS2EvadeFeel::RingRadius();
-		EvadeCue.StartTime = static_cast<float>(Now);
-		EvadeCue.EndTime = static_cast<float>(Now) + WS2EvadeFeel::RingCueSeconds();
-		EvadeCue.Text.Reset();
 		ForceNetUpdate();
 		if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 		{
 			GameMode->RequestPerfectEvadeSlowMo();
 		}
-		WS2PackageTrace::Write(FString::Printf(TEXT("EVADE PERFECT refund=%.2f slowmo=%.2f ring=%.0f cooldownLeft=%.2f"),
+		WS2PackageTrace::Write(FString::Printf(TEXT("EVADE PERFECT refund=%.2f slowmo=%.2f cooldownLeft=%.2f"),
 			WS2EvadeFeel::RefundedCooldownSeconds(EvadeCooldown), WS2EvadeFeel::SlowMoSeconds(),
-			WS2EvadeFeel::RingRadius(), GetEvadeCooldownLeft()));
+			GetEvadeCooldownLeft()));
 		// A dedicated rising cue separates the perfect dodge from a normal
 		// critical hit; the HUD banner confirms it at the same moment.
 		if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))

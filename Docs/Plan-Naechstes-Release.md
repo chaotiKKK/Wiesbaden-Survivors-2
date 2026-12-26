@@ -1,14 +1,14 @@
 # Plan: Folgeaufgaben für das nächste Release
 
-Stand: 26. Dezember 2026, nach Release 1.1.71. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
+Stand: 26. Dezember 2026, nach Release 1.1.72. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
 
 ## 1. Menschliche Testrunde auf dem Telefon
 
 **Ziel:** Prüfen, was ein Mensch nur mit dem Telefon sehen oder hören kann.
 
 **Vorbereitung:**
-- Die Android-Datei (APK) von Release 1.1.71 auf das Telefon installieren.
-- Prüfen, dass der Titel `Version 1.1.71` zeigt.
+- Die Android-Datei (APK) von Release 1.1.72 auf das Telefon installieren.
+- Prüfen, dass der Titel `Version 1.1.72` zeigt.
 - Telefon laden, WLAN an, Ton an. Andere Apps schließen.
 
 **Schritte und Prüfpunkte:**
@@ -34,7 +34,7 @@ Stand: 26. Dezember 2026, nach Release 1.1.71. Die zwei menschlichen Testrunden 
 **Ziel:** Prüfen, dass zwei Telefone oder PCs im selben Netzwerk (LAN) zusammen spielen können.
 
 **Vorbereitung:**
-- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.71.
+- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.72.
 - Auf dem Host: Firewall-Regel wie im `Docs/LAN_VALIDATION_RUNBOOK.md` (Abschnitt 1).
 - IP-Adresse des Hosts notieren (z. B. aus den Netzwerkeinstellungen).
 - Beide Geräte laden; Bildschirm bleibt an.

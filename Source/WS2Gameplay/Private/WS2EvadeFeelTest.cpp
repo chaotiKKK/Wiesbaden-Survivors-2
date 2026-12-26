@@ -31,7 +31,6 @@ bool FWS2EvadeFeelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The remaining time never goes negative"), RemainingSeconds(12.0, 13.0), 0.f);
 	TestTrue(TEXT("A perfect dodge slows the world briefly"), SlowMoSeconds() > 0.f && SlowMoScale() > 0.f && SlowMoScale() < 1.f);
 	TestEqual(TEXT("A perfect dodge refunds 20 percent of the evade cooldown"), CooldownRefundPct(), 20.f);
-	TestTrue(TEXT("A perfect dodge leaves a visible ring cue"), RingRadius() > 0.f && RingCueSeconds() > 0.f);
 	return true;
 }
 #endif

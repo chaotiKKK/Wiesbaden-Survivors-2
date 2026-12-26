@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.72"),
+			{
+				TEXT("Keine gelben Kreise mehr: Das perfekte Ausweichen zeigt keinen Goldring; Zeitlupe, Zugabe, Klang, Haptik und Banner bleiben."),
+				TEXT("Held: Die goldenen Bodenkreise von Notfall-Geschütz, Powerchord, Power-Paket und Sprengsatz sind entfernt. Die Linie der Abschleppkralle ist jetzt blau, die Explosion des Sprengsatzes magenta."),
+				TEXT("Werkzeuge: Die Tests für Runner-Ersatz, UX, Kamera-Beweis und den neuen Versionssprung `python Tools/bump_release.py --version X.Y.Z` laufen jetzt in den CI-Gates; die Vorprüfung prüft, dass beide Workflows dieselben Testmodule ausführen."),
+				TEXT("Android: Versionscode 89; das Update von 1.1.71 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.71"),
 			{
 				TEXT("Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in 1.1.70."),

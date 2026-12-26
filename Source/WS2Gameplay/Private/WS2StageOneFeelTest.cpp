@@ -113,8 +113,6 @@ bool FWS2StageOneEvadeFeelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Ready time moves 20 percent closer"), FMath::IsNearlyEqual(ReadyAtAfterPerfectEvade(Now + Cooldown, Now, Cooldown), Now + Cooldown * 0.8, 1.e-4));
 	TestTrue(TEXT("Ready time never lands before the current time"), ReadyAtAfterPerfectEvade(Now + 0.10, Now, Cooldown) >= Now);
 	TestTrue(TEXT("Refund never creates a negative cooldown"), RefundedCooldownSeconds(-1.f) == 0.f);
-	TestTrue(TEXT("Ring cue has a visible radius"), RingRadius() >= 40.f);
-	TestTrue(TEXT("Ring cue outlives the dodge window"), RingCueSeconds() > InvulnerabilitySeconds());
 	return true;
 }
 

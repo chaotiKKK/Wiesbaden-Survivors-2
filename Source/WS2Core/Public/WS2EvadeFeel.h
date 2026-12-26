@@ -35,7 +35,4 @@ namespace WS2EvadeFeel
 	WS2CORE_API float RefundedCooldownSeconds(float CooldownLength);
 	/** Evade ready time after the perfect-dodge refund, never earlier than Now. */
 	WS2CORE_API double ReadyAtAfterPerfectEvade(double ReadyAt, double Now, float CooldownLength);
-	/** Gold ring cue drawn around the dodging pawn. */
-	WS2CORE_API float RingRadius();
-	WS2CORE_API float RingCueSeconds();
 }
