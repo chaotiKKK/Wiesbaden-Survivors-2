@@ -8,19 +8,26 @@ Dieser Plan ist nur eine Liste. Keine der Aufgaben ist begonnen.
 
 **Ziel:** Prüfen, was ein Mensch nur mit dem Telefon sehen oder hören kann.
 
-**Was zu prüfen ist:**
-- Die Musik BINKA 40 ist auf dem Telefon hörbar und klar.
-- Der Flash-Empfänger funktioniert.
-- Das Spielgefühl ist gut.
-- Der neue Ergebnisbildschirm lässt sich per Touch gut bedienen und scrollen.
+**Vorbereitung:**
+- Die Android-Datei (APK) von Release 1.1.70 auf das Telefon installieren.
+- Prüfen, dass der Titel `Version 1.1.70` zeigt.
+- Telefon laden, WLAN an, Ton an. Andere Apps schließen.
 
-**Schritte:**
-1. Die Android-Datei (APK) von Release 1.1.70 auf das Telefon installieren.
-2. Eine Spielrunde bis zum Ende spielen, einmal gewinnen und einmal verlieren.
-3. Die Punkte in einer Prüfliste notieren: gut, unklar oder Fehler.
-4. Fehler mit Datum, Uhrzeit und einem Foto festhalten.
+**Schritte und Prüfpunkte:**
+1. **Musik BINKA 40:** Eine Runde starten und 2 Minuten zuhören. Hörbar? Klar? Kein Knistern? Nicht zu leise gegen die Spielgeräusche?
+2. **Flash-Empfänger:** Den Flash-Empfänger im Lauf auslösen (Item aufnehmen und benutzen). Wirkung sichtbar? Anzeige im HUD stimmt?
+3. **Spielgefühl:** Bewegen, zielen, schießen, ausweichen. Reagiert die Steuerung sofort? Ruckelt das Bild?
+4. **Ergebnisbildschirm:** Eine Runde beenden. Die Liste „SCHADEN JE QUELLE“ mit dem Finger scrollen. Alle Zeilen lesbar? Nichts abgeschnitten? Schließen klappt?
+5. **Zwei Läufe:** Einmal gewinnen, einmal verlieren. Beide Ergebnisbildschirme prüfen.
 
-**Fertig, wenn:** Die Prüfliste ist ausgefüllt und jeder Fehler hat einen Eintrag.
+**Bestanden, wenn alle Punkte zutreffen:**
+- Jeder der 5 Prüfpunkte ist mit `gut` bewertet.
+- Kein Absturz, kein Einfrieren, kein Verlust der Steuerung in beiden Läufen.
+- Musik ist hörbar und klar; kein Tonfehler.
+- Der Ergebnisbildschirm lässt sich komplett scrollen; jede Zeile ist lesbar.
+- Die Prüfliste ist ausgefüllt; jeder Fehler hat Datum, Uhrzeit und ein Foto.
+
+**Nicht bestanden bei:** Absturz, Einfrieren, fehlender Musik, nicht bedienbarem Ergebnisbildschirm oder einem blockierenden Fehler. Kleine Schönheitsfehler werden notiert und sind kein Abbruch.
 
 **Wer:** Eine Person mit dem Telefon.
 
@@ -28,14 +35,28 @@ Dieser Plan ist nur eine Liste. Keine der Aufgaben ist begonnen.
 
 **Ziel:** Prüfen, dass zwei Telefone oder PCs im selben Netzwerk (LAN) zusammen spielen können.
 
-**Schritte:** (Details im `Docs/LAN_VALIDATION_RUNBOOK.md`)
-1. Zwei Geräte im selben WLAN oder Kabelnetz starten. Beide mit Version 1.1.70.
-2. Ein Gerät startet eine Koop-Partie als Host. Das andere tritt bei.
-3. Eine ganze Runde zusammen spielen.
-4. Verbindung kurz trennen und wieder verbinden. Prüfen, ob die Partie weiterläuft.
-5. Ergebnisse und Fehler in einer Notiz festhalten.
+**Vorbereitung:**
+- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.70.
+- Auf dem Host: Firewall-Regel wie im `Docs/LAN_VALIDATION_RUNBOOK.md` (Abschnitt 1).
+- IP-Adresse des Hosts notieren (z. B. aus den Netzwerkeinstellungen).
+- Beide Geräte laden; Bildschirm bleibt an.
 
-**Fertig, wenn:** Eine ganze Runde läuft mit beiden Geräten ohne Abbruch, und die Notiz ist geschrieben.
+**Schritte und Prüfpunkte:**
+1. **Beitritt:** Host wählt **Spiel starten → LAN eröffnen**. Gast wählt **LAN suchen** oder gibt die IP ein und tippt **Verbinden**. Beide Figuren stehen in der Wartelobby? Der Gastgeber startet.
+2. **Zwei Wellen:** Zusammen bis nach Welle 2 spielen. Auf beiden Geräten: gleiche Welle, gleiche Gegnerzahl, gleiche Stufenaufstiege? Bewegung und Schüsse des anderen sichtbar?
+3. **Händlerpause:** Beide wählen in der Pause. Klappt der Kauf? Startet die nächste Welle erst, wenn beide **Fertig** gewählt haben?
+4. **Trennen und wieder verbinden:** Der Gast geht über **Menü** zum Titel und tritt derselben Partie wieder bei. Läuft die Partie weiter? Ist der Gast wieder in derselben Welle?
+5. **Rollen tauschen:** Wenn möglich, einmal mit vertauschten Rollen wiederholen (Host wird Gast).
+
+**Bestanden, wenn alle Punkte zutreffen:**
+- Beide Geräte finden sich und der Gast tritt in höchstens 2 Minuten bei.
+- Beide spielen zwei volle Wellen ohne Abbruch; Welle und Stufenaufstiege stimmen auf beiden Geräten überein.
+- Die Händlerpause funktioniert; beide kommen in dieselbe nächste Welle.
+- Nach dem Trennen bleibt die Partie beim Host stehen; der Gast tritt derselben Partie wieder bei.
+- Kein Absturz und kein Verbindungsfehler auf beiden Geräten.
+- Eine Notiz mit Datum, Geräten, Version, Ergebnis je Punkt und Fehlern mit Foto liegt vor.
+
+**Nicht bestanden bei:** Kein Beitritt in 2 Minuten, unterschiedliche Wellen, Abbruch der Partie beim Trennen, Absturz oder ein blockierender Fehler. Für den automatischen Nachweis gilt zusätzlich das Merge-Urteil aus Abschnitt 4 des Runbooks (`PASS` nur, wenn beide Seiten `PASS` melden und die Welle übereinstimmt).
 
 **Wer:** Zwei Personen oder ein Gerät plus ein PC.
 
