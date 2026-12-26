@@ -71,6 +71,16 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 		return;
 	}
 
+	// Boss debug path only: bring the two debug pawns within reach of each other at the arena centre.
+	// The shared-spot search needs both pawns within 460 units; the pawns can start far apart.
+	if (bBoss && FVector2D::Distance(Pawns[0]->GetArenaPos(), Pawns[1]->GetArenaPos()) > 300.0)
+	{
+		const FVector2D Center = Arena->GetCenter();
+		const FVector2D Offset(120.0, 0.0);
+		Pawns[0]->SetActorLocation(FVector(Arena->ArenaToWorld(Center - Offset), 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+		Pawns[1]->SetActorLocation(FVector(Arena->ArenaToWorld(Center + Offset), 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+
 	const FVector2D Host = Pawns[0]->GetArenaPos();
 	const FVector2D Client = Pawns[1]->GetArenaPos();
 	FVector2D StrongPosition;
@@ -113,6 +123,12 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 	WS2PackageTrace::Write(FString::Printf(
 		TEXT("CAMERA IMPACT FIXTURE kind=%s origin=(%.1f,%.1f) weak=(%.1f,%.1f)"),
 		Kind, WorldOrigin.X, WorldOrigin.Y, WeakOrigin.X, WeakOrigin.Y));
+	// Boss debug path only: the phase floor keeps a boss above its next threshold, so start the
+	// defeat from its last phase. The kill still goes through ordinary damage and defeat arbitration.
+	if (bBoss && Enemies.IsValidIndex(Strong))
+	{
+		Enemies[Strong].Phase = Boss->Phases.Num() - 1;
+	}
 	// Generate both effects through ordinary damage and defeat arbitration.
 	DamageEnemy(Strong, 100000.f, false, FVector2D::ZeroVector, 0.f);
 	DamageEnemy(Weak, 100000.f, false, FVector2D::ZeroVector, 0.f);

@@ -118,16 +118,19 @@ nur außerhalb Shipping). Option an: `Options ScreenShakeOff` gespeichert
 | Kill | `SKIP role=host … kind=kill reason=shakeoff` | `APPLY role=host … kind=kill scale=0.753` | `netpair_kill_on_host_trace.txt`, `netpair_kill_off_host_trace.txt` |
 | Elite-Hit | `SKIP role=host id=11 kind=elite-hit reason=shakeoff` | `APPLY role=host id=13 kind=elite-hit scale=1.000` | `netpair_elitehit_on_host_trace.txt`, `netpair_elitehit_off_host_trace.txt` |
 | Elite-Down | `SKIP role=host id=9 kind=elite-down reason=shakeoff` | `APPLY role=host id=10 kind=elite-down scale=1.000` | `netpair_elitehit_on_host_trace.txt` (An), `netpair_default_off_host_trace.txt` (Aus) |
-| Boss-Down | **offen**: `CAMERA IMPACT PROOF ERROR kind=boss-down reason=no_shared_space` (kein gemeinsamer Platz für den Boss-Radius im Zeitfenster) | offen | keine gültige Trace; siehe Abschnitt Offen |
+| Boss-Down | `SKIP role=host id=15 kind=boss-down reason=shakeoff` (`netpair_boss-down_on_host_trace.txt`, pid 3196) | `APPLY role=host id=14 kind=boss-down origin=(40.0,69.3) scale=1.0` (`netpair_boss-down_off_host_trace.txt`, pid 17268) | `netpair_boss-down_on_host_trace.txt`, `netpair_boss-down_off_host_trace.txt` |
 
 Die Kill-Fälle und der Elite-Fall zeigen je SKIP mit `reason=shakeoff`. Die
 Zeilen `CAMERA IMPACT SEND` und `CAMERA IMPACT FIXTURE` stehen im selben Trace.
 
+Boss-Down-Fixture (nur Debug, nur außerhalb Shipping, nur mit `-ws2cameraimpactproof=1`):
+Liegen die beiden Debug-Pawns beim Boss-Auslöser mehr als 300 Einheiten auseinander,
+werden sie um die Arena-Mitte ±120 Einheiten auf X gesetzt. Danach setzt der Fixture
+den Boss auf seine letzte Phase, weil die Phasen-Untergrenze den Tod sonst bei 28 %
+Leben hält; der Tod läuft danach über die normale Schadens- und Defeat-Logik
+(`BOSS DEATH id=thermalquelle phase=3`). Die gemeinsame Platzierungssuche bleibt unverändert.
+
 ## Offen
 
-- Boss-Down ist mit diesem Fixture nicht belegt: Der Platz für den Boss-Radius
-  (≥ 110 px) war im Zeitfenster nie frei. Der Fixture wartet bis zu 12 s und
-  protokolliert dann `reason=no_shared_space`. Eine Lösung betrifft die
-  Fixture-Geometrie und ist eine eigene Entscheidung.
 - Android-Geräteabnahme, menschliche Testrunde, Release-Tag und GitHub-Release
   sind nicht Teil dieses Belegs.
