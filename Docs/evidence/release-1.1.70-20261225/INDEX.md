@@ -118,7 +118,7 @@ nur außerhalb Shipping). Option an: `Options ScreenShakeOff` gespeichert
 | Kill | `SKIP role=host … kind=kill reason=shakeoff` | `APPLY role=host … kind=kill scale=0.753` | `netpair_kill_on_host_trace.txt`, `netpair_kill_off_host_trace.txt` |
 | Elite-Hit | `SKIP role=host id=11 kind=elite-hit reason=shakeoff` | `APPLY role=host id=13 kind=elite-hit scale=1.000` | `netpair_elitehit_on_host_trace.txt`, `netpair_elitehit_off_host_trace.txt` |
 | Elite-Down | `SKIP role=host id=9 kind=elite-down reason=shakeoff` | `APPLY role=host id=10 kind=elite-down scale=1.000` | `netpair_elitehit_on_host_trace.txt` (An), `netpair_default_off_host_trace.txt` (Aus) |
-| Boss-Down | `SKIP role=host id=15 kind=boss-down reason=shakeoff` (`netpair_boss-down_on_host_trace.txt`, pid 3196) | `APPLY role=host id=14 kind=boss-down origin=(40.0,69.3) scale=1.0` (`netpair_boss-down_off_host_trace.txt`, pid 17268) | `netpair_boss-down_on_host_trace.txt`, `netpair_boss-down_off_host_trace.txt` |
+| Boss-Down | `SKIP role=host id=15 kind=boss-down reason=shakeoff` (`netpair_boss-down_on_host_trace.txt`, host pid 32712, run after a230fc4) | `APPLY role=host id=15 kind=boss-down origin=(40.0,69.3) scale=1.000` (`netpair_boss-down_off_host_trace.txt`, host pid 31328, run after a230fc4) | `netpair_boss-down_on_host_trace.txt`, `netpair_boss-down_off_host_trace.txt` |
 
 Die Kill-Fälle und der Elite-Fall zeigen je SKIP mit `reason=shakeoff`. Die
 Zeilen `CAMERA IMPACT SEND` und `CAMERA IMPACT FIXTURE` stehen im selben Trace.
