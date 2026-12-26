@@ -1,6 +1,7 @@
 #include "WS2BossSignatures.h"
 
 #include "WS2Data.h"
+#include "WS2GroundMarkers.h"
 
 namespace WS2BossSignatures
 {
@@ -12,7 +13,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("kurhaus"), TEXT("Koloss-Tritt"), TEXT("boss_sig_kurhaus"), TEXT("Kronentor"),
 				EMotion::Stomp, EEmblem::CrownGate, 0,
-				FLinearColor(1.00f, 0.72f, 0.22f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigKurhaus),
 				0.18f, 4.4f, 0.f, 0.f, 3.2f, 2.1f, 1.6f,
 				0.24f, 0.72f, 7.0f, 4.6f, 0.034f, 3.2f, 3.4f, 12.f, 5.2f, 4.2f, 2.6f, 0.34f, 8.f, 0.f,
 				1.62f, 4.f, 0.10f, 10.f
@@ -21,7 +22,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("nerobahn"), TEXT("Wurmlauf"), TEXT("boss_sig_nerobahn"), TEXT("Windung"),
 				EMotion::Slither, EEmblem::Coil, 1,
-				FLinearColor(0.56f, 1.00f, 0.72f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigNerobahn),
 				0.52f, 2.35f, 0.35f, 0.16f, 1.f, 1.9f, 1.45f,
 				0.36f, 0.95f, 5.0f, 2.2f, 0.030f, 4.4f, 2.2f, 10.f, 3.4f, 4.0f, 7.0f, 0.46f, 21.f, 0.f,
 				1.48f, 14.f, 0.08f, 8.f
@@ -30,7 +31,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("kochbrunnen"), TEXT("Kesselgang"), TEXT("boss_sig_kochbrunnen"), TEXT("Kesselkranz"),
 				EMotion::KettleSway, EEmblem::Cauldron, 2,
-				FLinearColor(1.00f, 0.52f, 0.16f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigKochbrunnen),
 				0.30f, 1.05f, 1.20f, 0.f, 1.35f, 2.0f, 1.6f,
 				0.28f, 0.52f, 8.5f, 4.0f, 0.044f, 2.8f, 2.0f, 8.5f, 5.8f, 3.6f, 5.0f, 0.30f, 6.f, 0.f,
 				1.50f, -5.f, 0.07f, 7.f
@@ -39,7 +40,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("rogueki"), TEXT("Daten-Slip"), TEXT("boss_sig_rogueki"), TEXT("Datenraster"),
 				EMotion::GlitchStep, EEmblem::DataLattice, 3,
-				FLinearColor(1.00f, 0.36f, 0.82f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigRogueki),
 				0.44f, 5.8f, 0.6f, 0.18f, 11.f, 1.6f, 1.25f,
 				0.52f, 1.30f, 4.2f, 0.6f, 0.024f, 4.8f, 1.6f, 7.0f, 1.4f, 5.5f, 9.0f, 0.60f, 36.f, 18.f,
 				1.34f, 26.f, 0.06f, 5.f
@@ -48,7 +49,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("bergbahn"), TEXT("Schienenfahrt"), TEXT("boss_sig_bergbahn"), TEXT("Schienenpaar"),
 				EMotion::RailJink, EEmblem::RailTies, 4,
-				FLinearColor(0.64f, 0.92f, 1.00f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigBergbahn),
 				0.50f, 1.30f, 0.25f, 0.f, 16.f, 2.2f, 1.7f,
 				0.22f, 0.80f, 6.0f, 4.2f, 0.026f, 2.4f, 3.0f, 11.f, 4.6f, 4.8f, 3.2f, 0.28f, 5.f, 0.f,
 				1.68f, 7.f, 0.09f, 9.f
@@ -57,7 +58,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("sirenkollektiv"), TEXT("Chor-Kreisen"), TEXT("boss_sig_sirenkollektiv"), TEXT("Chorbogen"),
 				EMotion::ChoirOrbit, EEmblem::ChoirArcs, 5,
-				FLinearColor(0.82f, 0.56f, 1.00f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigSirenkollektiv),
 				0.62f, 1.55f, 0.0f, 0.58f, 1.f, 1.9f, 1.45f,
 				0.40f, 1.10f, 6.5f, 4.8f, 0.038f, 3.6f, 1.8f, 9.0f, 3.0f, 5.4f, 11.f, 0.44f, 16.f, 0.f,
 				1.56f, 16.f, 0.11f, 9.f
@@ -66,7 +67,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("thermalquelle"), TEXT("Dampfstoß"), TEXT("boss_sig_thermalquelle"), TEXT("Geysirstern"),
 				EMotion::SteamSurge, EEmblem::Geyser, 6,
-				FLinearColor(1.00f, 0.86f, 0.38f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigThermalquelle),
 				0.26f, 3.45f, 0.70f, 0.f, 2.8f, 1.7f, 1.3f,
 				0.34f, 1.55f, 5.5f, 1.8f, 0.036f, 3.0f, 2.4f, 8.0f, 6.8f, 3.8f, 7.5f, 0.38f, 11.f, 0.f,
 				1.44f, 12.f, 0.10f, 11.f
@@ -75,7 +76,7 @@ namespace WS2BossSignatures
 			{
 				TEXT("marktturm"), TEXT("Glocken-Prozession"), TEXT("boss_sig_marktturm"), TEXT("Turmglocke"),
 				EMotion::Procession, EEmblem::BellTower, 7,
-				FLinearColor(0.72f, 0.76f, 1.00f, 1.f),
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossSigMarktturm),
 				0.22f, 0.72f, 1.80f, 0.f, 1.f, 2.3f, 1.75f,
 				0.20f, 0.46f, 6.8f, 3.4f, 0.030f, 2.0f, 2.8f, 11.5f, 4.0f, 2.8f, 2.4f, 0.24f, 4.f, 0.f,
 				1.60f, 3.f, 0.09f, 9.f

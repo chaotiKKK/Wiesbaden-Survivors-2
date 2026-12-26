@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.73"),
+			{
+				TEXT("Keine gelben oder amber-farbenen Boden- und Zielmarkierungen mehr: Stun-Ring, Bresche-Ring, Shooter-Marker und alle übrigen Marker nutzen die neue zentrale Palette WS2GroundMarkers."),
+				TEXT("Klare Farben: Stun-Ring eis-cyan, Bresche-Füllung kühlweiß, Shooter-Marker himmelblau; Rollen-, Koop-, Upgrade-, Flow- und Boss-Akzente sind ohne Gelb, Gold oder Amber neu abgestimmt."),
+				TEXT("Tests: WS2.Visual.GroundMarkers.NoYellowAmber und Tools/test_marker_palette prüfen die Palette und alle Marker-Quellen und schlagen bei Gelb oder Amber fehl. Spielwerte und Balance bleiben gleich."),
+				TEXT("Android: Versionscode 90; das Update von 1.1.72 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.72"),
 			{
 				TEXT("Keine gelben Kreise mehr: Das perfekte Ausweichen zeigt keinen Goldring; Zeitlupe, Zugabe, Klang, Haptik und Banner bleiben."),

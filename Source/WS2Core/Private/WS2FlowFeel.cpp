@@ -1,5 +1,7 @@
 #include "WS2FlowFeel.h"
 
+#include "WS2GroundMarkers.h"
+
 namespace
 {
 	using namespace WS2FlowFeel;
@@ -37,15 +39,16 @@ namespace
 		return Style;
 	}
 
-	// Keep in stage order (0..MaxStage). Colours and shapes match the existing
-	// Flow light and the blue -> orange -> gold ramp; every aura value the pawn
-	// renders comes from this table (outline, ground height, bars and pips).
+	// Keep in stage order (0..MaxStage). Accents come from the shared
+	// WS2GroundMarkers palette and follow the blue -> violet -> magenta ramp;
+	// every aura value the pawn renders comes from this table (outline, ground
+	// height, bars and pips).
 	const FAuraStyle AuraStyles[MaxStage + 1] =
 	{
 		FAuraStyle(),
-		MakeArcAura(FLinearColor(0.42f, 0.78f, 1.00f, 1.f), 66.f, 3, 0.46f, 5, 3.8f, 0.04f, 1.6f),
-		MakeArcAura(FLinearColor(1.00f, 0.62f, 0.22f, 1.f), 76.f, 6, 0.30f, 4, 4.6f, 0.07f, 2.0f),
-		MakeRingAura(FLinearColor(1.00f, 0.86f, 0.36f, 1.f), 86.f, 18, 5.4f, 4, 0.14f, 2.4f)
+		MakeArcAura(WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage1), 66.f, 3, 0.46f, 5, 3.8f, 0.04f, 1.6f),
+		MakeArcAura(WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage2), 76.f, 6, 0.30f, 4, 4.6f, 0.07f, 2.0f),
+		MakeRingAura(WS2GroundMarkers::Color(WS2GroundMarkers::EColor::FlowStage3), 86.f, 18, 5.4f, 4, 0.14f, 2.4f)
 	};
 
 	void ClearCallout(FCalloutState& State)

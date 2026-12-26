@@ -1,4 +1,5 @@
 #include "WS2CoopSignals.h"
+#include "WS2GroundMarkers.h"
 
 namespace WS2CoopSignals
 {
@@ -7,29 +8,29 @@ namespace WS2CoopSignals
 		const FStyle Styles[KindCount] =
 		{
 			{ EKind::Down, TEXT("down"), TEXT("K. O."), TEXT("coop_down"),
-				FLinearColor(1.00f, 0.34f, 0.26f, 1.f), 2.60f, 1.20f, 0, EEmblem::DownCross },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopDown), 2.60f, 1.20f, 0, EEmblem::DownCross },
 			{ EKind::Revive, TEXT("revive"), TEXT("WIEDER DA"), TEXT("coop_revive"),
-				FLinearColor(0.40f, 0.95f, 0.66f, 1.f), 1.60f, 0.98f, 1, EEmblem::RevivePlus },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopRevive), 1.60f, 0.98f, 1, EEmblem::RevivePlus },
 			{ EKind::Ready, TEXT("ready"), TEXT("BEREIT"), TEXT("coop_ready"),
-				FLinearColor(0.38f, 0.82f, 1.00f, 1.f), 1.40f, 0.92f, 2, EEmblem::ReadyCheck },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopReady), 1.40f, 0.92f, 2, EEmblem::ReadyCheck },
 			{ EKind::Slap, TEXT("slap"), TEXT("SCHELLE"), TEXT("coop_slap"),
-				FLinearColor(1.00f, 0.84f, 0.32f, 1.f), 1.15f, 1.08f, 3, EEmblem::SlapRings },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopSlap), 1.15f, 1.08f, 3, EEmblem::SlapRings },
 			{ EKind::Ability, TEXT("ability"), TEXT("FÄHIGKEIT"), TEXT("coop_ability"),
-				FLinearColor(0.72f, 0.62f, 1.00f, 1.f), 1.10f, 0.95f, 4, EEmblem::AbilityBurst },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopAbility), 1.10f, 0.95f, 4, EEmblem::AbilityBurst },
 			{ EKind::ZugabeReady, TEXT("zugabe_ready"), TEXT("ZUGABE BEREIT"), TEXT("coop_zugabe_ready"),
-				FLinearColor(1.00f, 0.70f, 0.22f, 1.f), 1.90f, 1.22f, 5, EEmblem::ZugabeReadyCrown },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopZugabeReady), 1.90f, 1.22f, 5, EEmblem::ZugabeReadyCrown },
 			{ EKind::Zugabe, TEXT("zugabe"), TEXT("ZUGABE"), TEXT("coop_zugabe"),
-				FLinearColor(1.00f, 0.48f, 0.62f, 1.f), 1.65f, 1.25f, 6, EEmblem::ZugabeFlare },
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopZugabe), 1.65f, 1.25f, 6, EEmblem::ZugabeFlare },
 			{ EKind::Evade, TEXT("evade"), TEXT("AUSWEICHEN"), TEXT("coop_evade"),
-				FLinearColor(0.78f, 0.94f, 1.00f, 1.f), 1.00f, 0.88f, 7, EEmblem::EvadeSwish }
+				WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopEvade), 1.00f, 0.88f, 7, EEmblem::EvadeSwish }
 		};
 
 		const FLinearColor SlotColors[SlotCount] =
 		{
-			FLinearColor(1.00f, 0.80f, 0.30f, 1.f),
-			FLinearColor(0.36f, 0.84f, 1.00f, 1.f),
-			FLinearColor(1.00f, 0.48f, 0.74f, 1.f),
-			FLinearColor(0.52f, 0.94f, 0.56f, 1.f)
+			WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopSlot1),
+			WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopSlot2),
+			WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopSlot3),
+			WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopSlot4)
 		};
 
 		FString CleanSubject(const FString& SubjectName)

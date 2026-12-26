@@ -1,5 +1,7 @@
 #include "WS2UpgradeFeel.h"
 
+#include "WS2GroundMarkers.h"
+
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -11,22 +13,24 @@ namespace WS2UpgradeFeel
 {
 	namespace
 	{
+		using WS2GroundMarkers::Color;
+		using WS2GroundMarkers::EColor;
 		const FTierStyle TierStyles[TierCount] = {
 			// Stufe 1: neutraler Start, klare Silberkante.
-			{ 1, FLinearColor(0.82f, 0.85f, 0.92f, 1.f), 0.90f, 1.05f },
+			{ 1, Color(EColor::UpgradeTier1), 0.90f, 1.05f },
 			// Stufe 2: erste Aufwertung, gruener Aufwind.
-			{ 2, FLinearColor(0.42f, 0.92f, 0.62f, 1.f), 1.00f, 1.12f },
+			{ 2, Color(EColor::UpgradeTier2), 1.00f, 1.12f },
 			// Stufe 3: blaue Kernelinie.
-			{ 3, FLinearColor(0.36f, 0.76f, 1.00f, 1.f), 1.08f, 1.20f },
-			// Stufe 4: goldene Meisterstufe.
-			{ 4, FLinearColor(1.00f, 0.74f, 0.26f, 1.f), 1.16f, 1.28f },
+			{ 3, Color(EColor::UpgradeTier3), 1.08f, 1.20f },
+			// Stufe 4: violette Meisterstufe.
+			{ 4, Color(EColor::UpgradeTier4), 1.16f, 1.28f },
 			// Stufe 5: maximale Stufe, heller Magenta-Kern.
-			{ 5, FLinearColor(1.00f, 0.44f, 0.74f, 1.f), 1.26f, 1.36f }
+			{ 5, Color(EColor::UpgradeTier5), 1.26f, 1.36f }
 		};
 
 		const FFusionStyle Fallback = {
 			TEXT(""), TEXT(""), EEmblem::GenericFusion,
-			FLinearColor(0.94f, 0.80f, 0.52f, 1.f), 1.18f, 1.45f
+			Color(EColor::UpgradeFusionFallback), 1.18f, 1.45f
 		};
 
 		// Fusion names, tints and emblems come from Content/Data/fusion_recipes.json;

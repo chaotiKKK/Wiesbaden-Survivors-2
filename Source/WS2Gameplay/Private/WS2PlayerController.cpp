@@ -28,6 +28,7 @@
 #include "WS2StageOneFeel.h"
 #include "WS2CombatFeel.h"
 #include "WS2DangerLanguage.h"
+#include "WS2GroundMarkers.h"
 #include "WS2WhatsNew.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2Audio.h"
@@ -3506,7 +3507,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 						Tint = FLinearColor(0.16f, 0.62f, 0.18f);
 						break;
 					case EWS2IncomingDamage::Projectile:
-						Tint = FLinearColor(0.95f, 0.42f, 0.12f);
+						Tint = WS2GroundMarkers::Color(WS2GroundMarkers::EColor::RefProjectile);
 						break;
 					case EWS2IncomingDamage::BossCharge:
 						Tint = FLinearColor(0.95f, 0.10f, 0.55f);
@@ -5157,8 +5158,9 @@ bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetSta
 	const float Opacity = (0.82f + 0.18f * Severity) * static_cast<float>(1.0 - FMath::SmoothStep(0.35, 1.0, Phase));
 	const double Scale = FMath::Clamp(Height / 900.0, 0.85, 1.5);
 	const double Radius = (36.0 + 4.0 * Severity + 6.0 * Phase) * Scale;
-	const FLinearColor Tint = bPoison ? FLinearColor(0.76f, 0.96f, 0.30f, Opacity)
-		: FLinearColor(1.f, 0.27f, 0.20f, Opacity);
+	FLinearColor Tint = bPoison ? WS2GroundMarkers::Color(WS2GroundMarkers::EColor::StatusPoisonSpark)
+		: WS2GroundMarkers::Color(WS2GroundMarkers::EColor::RefProjectile);
+	Tint.A = Opacity;
 
 	const int32 FirstPath = Paths.Num();
 	const auto AddPath = [&](TConstArrayView<FVector2D> Points)
@@ -5260,13 +5262,15 @@ void AWS2PlayerController::AppendLocalBladePath(const AWS2PlayerPawn& LocalPawn,
 	FWS2AbilityScreenPath& EdgePath = Paths.AddDefaulted_GetRef();
 	if (bSaw)
 	{
-		EdgePath.Tint = FLinearColor(1.f, 0.73f, 0.34f, Opacity);
+		EdgePath.Tint = WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite);
+		EdgePath.Tint.A = Opacity;
 		EdgePath.Points = { Edge(0.34, 3.8), Edge(0.84, 3.8), Edge(0.96, 2.8), Edge(1.0, 0.0),
 			Edge(0.95, -2.6), Edge(0.84, -3.2), Edge(0.44, -3.2) };
 	}
 	else
 	{
-		EdgePath.Tint = FLinearColor(0.56f, 0.97f, 1.f, Opacity);
+		EdgePath.Tint = WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoopEvade);
+		EdgePath.Tint.A = Opacity;
 		EdgePath.Points = { Edge(0.30, 2.6), Edge(0.75, 2.6), Edge(1.0, 0.0), Edge(0.56, -1.9) };
 	}
 
@@ -5510,7 +5514,8 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				Anchor.Y = FMath::Max(PixelView.Min.Y + 29.0 * Unit, Anchor.Y - (22.0 + 14.0 * Phase) * Unit);
 				FWS2AbilityScreenPath& Word = Paths.AddDefaulted_GetRef();
 				Word.Label = TEXT("BULLSEYE");
-				Word.Tint = FLinearColor(1.f, 0.90f, 0.66f, Tint.A);
+				Word.Tint = WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite);
+				Word.Tint.A = Tint.A;
 				Word.LabelSubjectBounds = RingBounds;
 				Word.Points.Add(Normalize(Anchor));
 			}

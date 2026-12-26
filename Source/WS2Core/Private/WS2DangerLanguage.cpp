@@ -1,15 +1,19 @@
 #include "WS2DangerLanguage.h"
 
+#include "WS2GroundMarkers.h"
+
 namespace WS2Danger
 {
 	namespace
 	{
-		const FLinearColor EnemyBase(0.62f, 1.00f, 0.18f, 1.f);
-		const FLinearColor EnemyAlert(0.88f, 1.00f, 0.52f, 1.f);
-		const FLinearColor EnemyOutline(0.024f, 0.040f, 0.006f, 1.f);
-		const FLinearColor BossBase(1.00f, 0.12f, 0.76f, 1.f);
-		const FLinearColor BossAlert(1.00f, 0.55f, 0.92f, 1.f);
-		const FLinearColor BossOutline(0.045f, 0.006f, 0.032f, 1.f);
+		using WS2GroundMarkers::Color;
+		using WS2GroundMarkers::EColor;
+		const FLinearColor EnemyBase = Color(EColor::EnemyAttack);
+		const FLinearColor EnemyAlert = Color(EColor::EnemyAttackAlert);
+		const FLinearColor EnemyOutline = Color(EColor::EnemyAttackOutline);
+		const FLinearColor BossBase = Color(EColor::BossAttack);
+		const FLinearColor BossAlert = Color(EColor::BossAttackAlert);
+		const FLinearColor BossOutline = Color(EColor::BossAttackOutline);
 
 		const FStyle Styles[KindCount] = {
 			{ EKind::MeleeRunner, EShape::CapsuleRunner, EPattern::RunnerChevron, false,

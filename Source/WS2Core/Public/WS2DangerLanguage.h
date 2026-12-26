@@ -7,9 +7,9 @@
 /**
  * One shared danger language for every enemy attack. The table below is the
  * single source for shape, pattern, colour, label and sound cue of each hazard.
- * Enemy attacks use the lime EnemyAttack family, boss attacks use the magenta
+ * Enemy attacks use the green EnemyAttack family, boss attacks use the magenta
  * BossAttack family; status rings, Bresche and elite auras keep their own
- * colours and shapes in WS2CombatReadability.
+ * colours and shapes from the shared WS2GroundMarkers palette.
  */
 namespace WS2Danger
 {

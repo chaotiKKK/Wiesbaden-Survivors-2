@@ -3,6 +3,7 @@
 
 #include "WS2CombatFeel.h"
 #include "WS2EffectDensitySettings.h"
+#include "WS2GroundMarkers.h"
 #include "WS2FlowFeel.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2EnemyRoleMarker.h"
@@ -1290,7 +1291,7 @@ void AWS2Crowd::EnsureEnemyShotMeshes()
 		? FLinearColor(1.f, 0.28f, 0.33f) : FLinearColor(1.f, 0.22f, 0.22f));
 	if (Cube)
 	{
-		EnemyShotCoreMesh = CreateLayer(TEXT("EnemyShotCore"), FLinearColor(1.f, 0.96f, 0.78f));
+		EnemyShotCoreMesh = CreateLayer(TEXT("EnemyShotCore"), WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite));
 		SaucerLaserShell = CreateLayer(TEXT("SaucerLaserShell"), FLinearColor(0.76f, 0.045f, 0.83f));
 		SaucerLaserCore = CreateLayer(TEXT("SaucerLaserCore"), FLinearColor(1.f, 0.73f, 0.98f));
 	}
@@ -6773,29 +6774,6 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		return;
 	}
 	bEnemyStatusMeshesReady = true;
-	// Strong saturated colours for the floor ring; paler tints for the sparks.
-	const FLinearColor RingColors[WS2StatusGlyphs::StatusCount] = {
-		FLinearColor(0.16f, 0.90f, 0.08f), // poison
-		FLinearColor(1.00f, 0.24f, 0.03f), // burn
-		FLinearColor(0.10f, 0.50f, 1.00f), // slow
-		FLinearColor(1.00f, 0.08f, 0.24f), // mark
-		FLinearColor(1.00f, 0.74f, 0.06f), // stun
-		FLinearColor(0.90f, 0.82f, 1.00f)}; // brittle
-	const FLinearColor SparkColors[WS2StatusGlyphs::StatusCount] = {
-		FLinearColor(0.80f, 1.00f, 0.34f),
-		FLinearColor(1.00f, 0.76f, 0.24f),
-		FLinearColor(0.58f, 0.88f, 1.00f),
-		FLinearColor(1.00f, 0.62f, 0.72f),
-		FLinearColor(1.00f, 0.97f, 0.66f),
-		FLinearColor(0.92f, 0.90f, 1.00f)};
-	// Brighter fixed glyphs: the silhouette carries the meaning, the colour helps.
-	const FLinearColor GlyphColors[WS2StatusGlyphs::StatusCount] = {
-		FLinearColor(0.66f, 1.00f, 0.52f),
-		FLinearColor(1.00f, 0.62f, 0.32f),
-		FLinearColor(0.62f, 0.86f, 1.00f),
-		FLinearColor(1.00f, 0.56f, 0.68f),
-		FLinearColor(1.00f, 0.92f, 0.58f),
-		FLinearColor(0.94f, 0.94f, 1.00f)};
 	const auto CreateLayer = [this, Material](UStaticMesh* Shape, const FLinearColor& Color)
 	{
 		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
@@ -6816,11 +6794,12 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		Mesh->RegisterComponent();
 		return Mesh;
 	};
+	// Every ground-marker colour comes from the shared WS2GroundMarkers palette.
 	for (int32 Type = 0; Type < WS2StatusGlyphs::StatusCount; ++Type)
 	{
-		EnemyStatusRingLayers.Add(CreateLayer(Cube, RingColors[Type]));
-		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
-		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, GlyphColors[Type]));
+		EnemyStatusRingLayers.Add(CreateLayer(Cube, WS2GroundMarkers::StatusRing(Type)));
+		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, WS2GroundMarkers::StatusSpark(Type)));
+		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, WS2GroundMarkers::StatusGlyph(Type)));
 	}
 	// Role signs use one cube layer per special role; index 0 is the unused None slot.
 	EnemyRoleMarkerLayers.Reset();
@@ -6829,16 +6808,16 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 	{
 		EnemyRoleMarkerLayers.Add(CreateLayer(Cube, WS2EnemyRoleMarker::Color(static_cast<EWS2EnemyRoleMarker>(RoleIndex))));
 	}
-	// Bresche pressure ring: dark capacity track, warm amber fill, pale gain sparks.
-	BrescheTrackLayer = CreateLayer(Cube, FLinearColor(0.20f, 0.24f, 0.30f));
-	BrescheFillLayer = CreateLayer(Cube, FLinearColor(1.00f, 0.70f, 0.22f));
-	BreschePulseLayer = CreateLayer(Sphere, FLinearColor(1.00f, 0.94f, 0.70f));
+	// Bresche pressure ring: dark capacity track, cool-white fill, pale gain sparks.
+	BrescheTrackLayer = CreateLayer(Cube, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BrescheTrack));
+	BrescheFillLayer = CreateLayer(Cube, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BrescheFill));
+	BreschePulseLayer = CreateLayer(Sphere, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BreschePulse));
 	// Bulwark shield wall: same cube/sphere instanced layers as the status rings.
 	BossShieldLayers.Reset();
-	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.05f, 0.14f, 0.30f)));
-	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.16f, 0.72f, 1.00f)));
-	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.66f, 0.94f, 1.00f)));
-	BossShieldLayers.Add(CreateLayer(Sphere, FLinearColor(0.86f, 0.98f, 1.00f)));
+	BossShieldLayers.Add(CreateLayer(Cube, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossShieldDark)));
+	BossShieldLayers.Add(CreateLayer(Cube, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossShieldMid)));
+	BossShieldLayers.Add(CreateLayer(Cube, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossShieldLight)));
+	BossShieldLayers.Add(CreateLayer(Sphere, WS2GroundMarkers::Color(WS2GroundMarkers::EColor::BossShieldSpark)));
 	const WS2CombatReadability::FCombatMarkerStyle& EliteStyle =
 		WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EliteAura);
 	EliteAuraOutlineLayer = CreateLayer(Cube, EliteStyle.Outline);

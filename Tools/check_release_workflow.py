@@ -103,6 +103,7 @@ REQUIRED_RELEASE_TEST_MODULES = (
     "test_release_147_ux",
     "test_camera_impact_debug_gate",
     "test_bump_release",
+    "test_marker_palette",
 )
 
 

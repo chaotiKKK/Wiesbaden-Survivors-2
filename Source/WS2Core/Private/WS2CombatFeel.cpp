@@ -1,5 +1,7 @@
 #include "WS2CombatFeel.h"
 
+#include "WS2GroundMarkers.h"
+
 namespace
 {
 	// One tuning block for the whole hurt gesture. A hit arrives instantly, fades
@@ -124,27 +126,28 @@ namespace
 	using WS2CombatReadability::EMotion;
 	using WS2CombatReadability::FCombatMarkerStyle;
 
-	// Keep this table in enum order. Marker colours avoid amber (stun, Bresche,
-	// old attack warnings), green/blue hazard fields, red enemy shots and the
-	// dark floor; each marker owns a different motion and contour rule.
+	using WS2GroundMarkers::Color;
+	using WS2GroundMarkers::EColor;
+	// Keep this table in enum order. Every colour comes from the shared
+	// WS2GroundMarkers palette; no yellow, gold or amber tone is allowed.
 	const FCombatMarkerStyle MarkerStyles[] = {
 		// EliteAura: violet, rotating double outline with pulsing nodes.
-		{ FLinearColor(0.68f, 0.24f, 1.00f), FLinearColor(0.88f, 0.62f, 1.00f),
-		  FLinearColor(0.045f, 0.012f, 0.075f), EMotion::RotatePulse, EContour::DoubleOutlineNodes, 0.60f },
-		// EnemyAttack: bright lime, sweeping progress fill inside a wide dark outline.
-		{ FLinearColor(0.62f, 1.00f, 0.18f), FLinearColor(0.88f, 1.00f, 0.52f),
-		  FLinearColor(0.035f, 0.050f, 0.010f), EMotion::SweepProgress, EContour::WideDarkOutline, 0.60f },
+		{ Color(EColor::EliteAura), Color(EColor::EliteAuraAlert),
+		  Color(EColor::EliteAuraOutline), EMotion::RotatePulse, EContour::DoubleOutlineNodes, 0.60f },
+		// EnemyAttack: clear green, sweeping progress fill inside a wide dark outline.
+		{ Color(EColor::EnemyAttack), Color(EColor::EnemyAttackAlert),
+		  Color(EColor::EnemyAttackOutline), EMotion::SweepProgress, EContour::WideDarkOutline, 0.60f },
 		// BossAttack: magenta, dashed pulse with a dark dashed outline.
-		{ FLinearColor(1.00f, 0.12f, 0.76f), FLinearColor(1.00f, 0.55f, 0.92f),
-		  FLinearColor(0.055f, 0.010f, 0.040f), EMotion::DashedPulse, EContour::DashedDarkOutline, 0.60f },
+		{ Color(EColor::BossAttack), Color(EColor::BossAttackAlert),
+		  Color(EColor::BossAttackOutline), EMotion::DashedPulse, EContour::DashedDarkOutline, 0.60f },
 		// Reference palette used by the readability tests.
-		{ FLinearColor(0.07f, 0.075f, 0.085f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(0.33f, 0.40f, 0.10f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(0.13f, 0.34f, 0.43f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(1.00f, 0.28f, 0.33f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(0.30f, 0.88f, 1.00f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(1.00f, 0.74f, 0.06f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
-		{ FLinearColor(1.00f, 0.70f, 0.22f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::RefFloor), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::RefHazardPoison), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::RefHazardSpeed), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::RefProjectile), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::RefProjectileFriendly), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::StatusStunRing), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ Color(EColor::BrescheFill), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
 	};
 	static_assert(UE_ARRAY_COUNT(MarkerStyles) == static_cast<int32>(EMarker::Count), "MarkerStyles must match EMarker");
 }

@@ -17,6 +17,7 @@
 #include "WS2Arena.h"
 #include "WS2CombatFeel.h"
 #include "WS2EnemyMeleeTypes.h"
+#include "WS2GroundMarkers.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -485,11 +486,11 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 	}
 
 	TArray<FTransform> Outline;
-	TArray<FTransform> Amber;
+	TArray<FTransform> ShooterCue;
 	TArray<FTransform> Lime;
 	Outline.Reserve(Cues.Num() * 10);
 	const int32 SpitterCount = static_cast<int32>(Algo::CountIf(Cues, [](const FWS2ShooterCue& Cue) { return Cue.bSpitter; }));
-	Amber.Reserve((Cues.Num() - SpitterCount) * 10);
+	ShooterCue.Reserve((Cues.Num() - SpitterCount) * 10);
 	Lime.Reserve(SpitterCount * 3);
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
 	const FVector2D Extent = Arena ? Arena->GetExtent()
@@ -542,7 +543,7 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 		const FVector2D End = Cue.End - Offset;
 		const double Progress = 1.0 - FMath::Clamp(Remaining / Duration, 0.0, 1.0);
 		if (!BuildShooterLane(Projection, Start, End, Progress, Cue.BurstCount, Cue.bSpitter, Outline,
-			Cue.bSpitter ? Lime : Amber, ReduceScale))
+			Cue.bSpitter ? Lime : ShooterCue, ReduceScale))
 		{
 			continue;
 		}
@@ -567,7 +568,7 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 	}
 
 	UpdateCueInstances(*ShooterCueMeshes[0], Outline);
-	UpdateCueInstances(*ShooterCueMeshes[1], Amber);
+	UpdateCueInstances(*ShooterCueMeshes[1], ShooterCue);
 	UpdateCueInstances(*ShooterCueMeshes[2], Lime);
 	if (CaptureCue && !FScreenshotRequest::IsScreenshotRequested())
 	{
@@ -617,7 +618,7 @@ void AWS2Crowd::InitMortarCueMeshes()
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, ShellMesh, Material, TEXT("MortarShellTrail"),
 		MortarStyle.Color));
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("MortarShellCore"),
-		FLinearColor(1.f, 0.96f, 0.78f)));
+		WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite)));
 }
 
 void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)

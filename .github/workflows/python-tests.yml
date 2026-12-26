@@ -31,4 +31,4 @@ jobs:
         run: python -m pip install pillow qrcode zxing-cpp PyYAML
 
       - name: Asset-, Release-, QR-, Update-, LAN- und Layout-Werkzeuge prüfen
-        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release
+        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette

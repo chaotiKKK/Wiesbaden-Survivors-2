@@ -10,6 +10,7 @@
 #include "WS2Audio.h"
 #include "WS2DangerLanguage.h"
 #include "WS2GameState.h"
+#include "WS2GroundMarkers.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2PlayerPawn.h"
 
@@ -177,7 +178,7 @@ void AWS2Crowd::InitDangerMeshes()
 	const FLinearColor Colors[] = {
 		EnemyStyle.Outline, EnemyStyle.Color, EnemyStyle.AlertColor,
 		BossStyle.Outline, BossStyle.Color, BossStyle.AlertColor,
-		FLinearColor(1.f, 0.96f, 0.78f)
+		WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite)
 	};
 	for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Colors); ++Layer)
 	{

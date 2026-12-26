@@ -106,7 +106,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "PyYAML installation failed (exit $LASTEXITCODE); nothing was built or published."
           }
-          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release
+          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette
           if ($LASTEXITCODE -ne 0) {
             throw "Release tool tests failed (exit $LASTEXITCODE); nothing was built or published."
           }

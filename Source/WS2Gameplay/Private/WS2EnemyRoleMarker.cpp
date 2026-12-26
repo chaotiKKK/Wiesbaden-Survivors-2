@@ -1,6 +1,7 @@
 #include "WS2EnemyRoleMarker.h"
 
 #include "WS2Data.h"
+#include "WS2GroundMarkers.h"
 
 namespace
 {
@@ -55,13 +56,14 @@ EWS2EnemyRoleMarker WS2EnemyRoleMarker::ForDefIndex(int32 DefIndex)
 
 FLinearColor WS2EnemyRoleMarker::Color(EWS2EnemyRoleMarker Role)
 {
+	using WS2GroundMarkers::EColor;
 	switch (Role)
 	{
-	case EWS2EnemyRoleMarker::Shooter: return FLinearColor(1.00f, 0.72f, 0.20f);
-	case EWS2EnemyRoleMarker::Spitter: return FLinearColor(0.62f, 0.95f, 0.22f);
-	case EWS2EnemyRoleMarker::Mortar: return FLinearColor(1.00f, 0.32f, 0.22f);
-	case EWS2EnemyRoleMarker::Healer: return FLinearColor(0.30f, 0.92f, 0.72f);
-	case EWS2EnemyRoleMarker::Summoner: return FLinearColor(0.78f, 0.50f, 1.00f);
+	case EWS2EnemyRoleMarker::Shooter: return WS2GroundMarkers::Color(EColor::RoleShooter);
+	case EWS2EnemyRoleMarker::Spitter: return WS2GroundMarkers::Color(EColor::RoleSpitter);
+	case EWS2EnemyRoleMarker::Mortar: return WS2GroundMarkers::Color(EColor::RoleMortar);
+	case EWS2EnemyRoleMarker::Healer: return WS2GroundMarkers::Color(EColor::RoleHealer);
+	case EWS2EnemyRoleMarker::Summoner: return WS2GroundMarkers::Color(EColor::RoleSummoner);
 	default: return FLinearColor::White;
 	}
 }

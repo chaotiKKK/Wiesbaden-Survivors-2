@@ -1389,7 +1389,7 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusGlyphLayers;
 	/** Floor signs of the five special enemy roles, indexed by EWS2EnemyRoleMarker. */
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyRoleMarkerLayers;
-	/** Bresche pressure ring: dark track, amber fill and the short gain-pulse sparks. */
+	/** Bresche pressure ring: dark track, cool-white fill and the short gain-pulse sparks from WS2GroundMarkers. */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BrescheTrackLayer;
 	UPROPERTY()
