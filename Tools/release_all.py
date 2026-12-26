@@ -1144,8 +1144,13 @@ def publish_release_assets(repo: str, tag: str, version: str,
                            ue_root: Optional[Path] = None,
                            apk_verifier: Optional[Callable[[Asset], object]] = None,
                            require_latest: bool = True,
+                           stop_at_draft: bool = False,
                            echo: Callable[[str], None] = print) -> dict:
-    """Upload all assets to a draft, verify them completely, then publish."""
+    """Upload all assets to a draft, verify them completely, then publish.
+
+    With stop_at_draft the run ends after the draft is verified: nothing is
+    published and the draft stays private.
+    """
     names = network_asset_names(version)
     expected_names = {asset.name for asset in assets}
     missing = [name for name in names.values() if name not in expected_names]
@@ -1157,6 +1162,8 @@ def publish_release_assets(repo: str, tag: str, version: str,
     release = get_release(repo, tag, policy)
     if release is None:
         release = ensure_release(repo, tag, version, policy, echo=echo)
+    if stop_at_draft and not release.get("draft"):
+        raise ReleaseError("refusing draft-only run: release %s is already public" % tag)
     if not release.get("draft"):
         echo("PASS  release %s is already public; verifying without changes" % tag)
         verify_published(repo, tag, assets, policy, allow_draft=False, echo=echo,
@@ -1171,6 +1178,11 @@ def publish_release_assets(repo: str, tag: str, version: str,
     upload_assets(repo, tag, assets, policy, True,
                   fail_first=fail_first, echo=echo)
     echo("VERIFY draft release %s" % tag)
+    if stop_at_draft:
+        verify_published(repo, tag, assets, policy, allow_draft=True, echo=echo,
+                         ue_root=ue_root, apk_verifier=verifier)
+        echo("STOP  draft verified; not published: %s" % tag)
+        return release
     # publish_release() repeats the full draft verification itself before any
     # edit, then verifies the public release and releases/latest.
     return publish_release(repo, tag, policy, expected=assets, ue_root=ue_root,
@@ -1277,6 +1289,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--replace", action="store_true",
                         help="kept for compatibility; drafts are repaired automatically and "
                              "public releases stay immutable")
+    parser.add_argument("--draft-only", action="store_true",
+                        help="run the full publish path up to a verified DRAFT release, then stop; "
+                             "the release stays a private draft and is never made public")
     parser.add_argument("--fail-first-upload", action="store_true",
                         help="test only: make the first upload attempt fail through a dead "
                              "proxy to prove the retry path")
@@ -1285,6 +1300,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                         help="first retry delay; doubles up to the maximum")
     parser.add_argument("--max-delay", type=float, default=RetryPolicy.max_delay)
     args = parser.parse_args(argv)
+    if args.draft_only and args.stop_after_sim:
+        parser.error("--draft-only and --stop-after-sim cannot be used together")
 
     try:
         version = (args.version or read_project_version()).strip()
@@ -1377,7 +1394,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         print_banner(version, "publish")
         publish_release_assets(
             repo, tag, version, assets, policy,
-            fail_first=args.fail_first_upload, ue_root=ue_root)
+            fail_first=args.fail_first_upload, ue_root=ue_root,
+            stop_at_draft=args.draft_only)
+        if args.draft_only:
+            print("RELEASE_ALL_DRAFT_OK  %s verified as a private draft, not published (%d assets)"
+                  % (tag, len(assets)))
+            return 0
         print("RELEASE_ALL_OK  %s verified and public (%d assets)" % (tag, len(assets)))
         return 0
     except ReleaseError as error:

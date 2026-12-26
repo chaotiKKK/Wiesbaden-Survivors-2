@@ -1825,6 +1825,137 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertIsNone(release_all.parse_github_slug("https://example.com/a/b"))
 
 
+class DraftOnlySwitchTests(unittest.TestCase):
+    """`release_all.py --draft-only`: full draft path, no publish, no GitHub writes."""
+
+    def setUp(self):
+        self.names = release_all.network_asset_names("9.9.9")
+        self.assets = [release_all.Asset(name, Path(name), ("%02x" % index) * 32, 100 + index)
+                       for index, name in enumerate(self.names.values())]
+        by_name = {asset.name: asset for asset in self.assets}
+        apk = by_name[self.names["android_apk"]]
+        by_name[self.names["android_alias"]] = release_all.Asset(
+            self.names["android_alias"], Path(self.names["android_alias"]),
+            apk.sha256, apk.size)
+        self.assets = [by_name[name] for name in self.names.values()]
+
+    def _asset_dicts(self):
+        return [{"id": index, "name": asset.name, "size": asset.size,
+                 "state": "uploaded", "digest": "sha256:" + asset.sha256}
+                for index, asset in enumerate(self.assets)]
+
+    def _run_main(self, argv, *, draft, public_after=False):
+        """Run main() with GitHub stubbed; return (rc, state, stderr_text, stdout_text)."""
+        state = {"release": {"tag_name": "v9.9.9", "draft": draft, "prerelease": False},
+                 "uploads": [], "gh": [], "latest": []}
+
+        def fake_get(repo, tag, policy):
+            release = dict(state["release"])
+            release["assets"] = self._asset_dicts() if state["uploads"] or not draft else []
+            return release
+
+        def fake_ensure(repo, tag, version, policy, **kwargs):
+            return fake_get(repo, tag, policy)
+
+        def fake_upload(repo, tag, items, policy, replace, **kwargs):
+            state["uploads"].append(list(items))
+
+        def fake_gh(args, policy, timeout=180.0):
+            state["gh"].append(list(args))
+            if args[:2] == ["release", "edit"]:
+                state["release"]["draft"] = False
+            return ""
+
+        def fake_latest(repo, tag, policy, **kwargs):
+            state["latest"].append(tag)
+            return {"tag_name": tag, "draft": False, "prerelease": False}
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(release_all, "read_project_version", return_value="9.9.9"), \
+                patch.object(release_all, "check_version_contract",
+                             return_value=("9.9.9", "1")), \
+                patch.object(release_all, "android_versions", return_value=("9.9.9", "1")), \
+                patch.object(release_all, "check_store_version", return_value=None), \
+                patch.object(release_all, "check_repository_state"), \
+                patch.object(release_all, "check_github_access"), \
+                patch.object(release_all, "run_live"), \
+                patch.object(release_all, "build_release_delta", return_value=None), \
+                patch.object(release_all, "stable_tags", return_value=[]), \
+                patch.object(release_all, "previous_version", return_value=None), \
+                patch.object(release_all, "prepare_upload_assets", return_value=self.assets), \
+                patch.object(release_all, "get_release", side_effect=fake_get), \
+                patch.object(release_all, "ensure_release", side_effect=fake_ensure), \
+                patch.object(release_all, "upload_assets", side_effect=fake_upload), \
+                patch.object(release_all, "verify_apk_signature", lambda *a, **k: None), \
+                patch.object(release_all, "verify_published",
+                             side_effect=lambda *a, **k: state["release"]), \
+                patch.object(release_all, "gh", side_effect=fake_gh), \
+                patch.object(release_all, "verify_latest_release", side_effect=fake_latest), \
+                patch.object(release_all, "ROOT", Path(tempfile.gettempdir())), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = release_all.main(argv)
+        return rc, state, err.getvalue(), out.getvalue()
+
+    def test_draft_only_creates_uploads_verifies_and_skips_publish(self):
+        rc, state, err, out = self._run_main(
+            ["--version", "9.9.9", "--repo", "o/r", "--draft-only",
+             "--skip-build", "--skip-package", "--skip-sim"], draft=True)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(state["uploads"]), 1)
+        self.assertEqual(len(state["uploads"][0]), len(self.assets))
+        self.assertFalse([a for a in state["gh"] if a[:2] == ["release", "edit"]],
+                         "publish step must not run")
+        self.assertEqual(state["latest"], [], "releases/latest must not be checked or changed")
+        self.assertTrue(state["release"]["draft"])
+        self.assertIn("RELEASE_ALL_DRAFT_OK", out)
+        self.assertIn("not published", out)
+
+    def test_draft_only_with_stop_after_sim_is_rejected(self):
+        with patch.object(release_all, "gh") as gh, \
+                patch.object(release_all, "upload_assets") as upload, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(SystemExit) as caught:
+                release_all.main(["--version", "9.9.9", "--repo", "o/r",
+                                  "--draft-only", "--stop-after-sim"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("cannot be used together", err.getvalue())
+        gh.assert_not_called()
+        upload.assert_not_called()
+
+    def test_stop_at_draft_never_reaches_publish_release(self):
+        """The branch itself: a verified draft returns before publish_release."""
+        draft = {"tag_name": "v9.9.9", "draft": True, "prerelease": False}
+        with patch.object(release_all, "get_release", return_value=draft), \
+                patch.object(release_all, "upload_assets") as upload, \
+                patch.object(release_all, "verify_published") as verify, \
+                patch.object(release_all, "publish_release",
+                             side_effect=AssertionError("publish must not run")) as publish, \
+                patch.object(release_all, "verify_latest_release") as latest, \
+                patch.object(release_all, "gh") as gh:
+            result = release_all.publish_release_assets(
+                "o/r", "v9.9.9", "9.9.9", self.assets, release_all.RetryPolicy(),
+                apk_verifier=lambda _asset: None, stop_at_draft=True,
+                echo=lambda _line: None)
+        self.assertIs(result, draft)
+        upload.assert_called_once()
+        self.assertEqual(verify.call_args.kwargs.get("allow_draft"), True)
+        publish.assert_not_called()
+        latest.assert_not_called()
+        gh.assert_not_called()
+
+    def test_draft_only_refuses_an_already_public_release(self):
+        rc, state, err, out = self._run_main(
+            ["--version", "9.9.9", "--repo", "o/r", "--draft-only",
+             "--skip-build", "--skip-package", "--skip-sim"], draft=False)
+        self.assertEqual(rc, 1)
+        self.assertIn("RELEASE_ALL_FAILED", err)
+        self.assertIn("already public", err)
+        self.assertEqual(state["uploads"], [])
+        self.assertFalse([a for a in state["gh"] if a[:2] == ["release", "edit"]])
+        self.assertEqual(state["latest"], [])
+        self.assertNotIn("RELEASE_ALL_DRAFT_OK", out)
+
+
 class WeaponBalanceGateTests(unittest.TestCase):
     """Run the shipped-data balance caps inside the repository's Python gate.
 
