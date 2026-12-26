@@ -61,10 +61,10 @@ README release-run list against the real files:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e  427577845  WiesbadenSurvivors2-1.1.71.zip
-a80f35fba8e481d4f014ada10bf2ee098ad0f13cad9aff2e86d1a7b88bb86dab   76773838  WiesbadenSurvivors2-1.1.71-debug-symbols.zip
-a89a7f1b720d8cfda65ed9a5d0579f36723d4d4c46f7a8180af324c38b141639   21828121  WiesbadenSurvivors2-1.1.71-engine-extras.zip
-45564e5f5fdc7e1a5ee6181541ea292fcf61024774dc53805d7646530c8de6e3        319  WiesbadenSurvivors2-1.1.71.sha256
+6c66b897d9b6033638c6ccb4167615fb1cc3dfa7ae37625c7c66aa8f95338b9c  427578875  WiesbadenSurvivors2-1.1.72.zip
+694581e8f91038dcc862a850685fd5a6f354ae9dc515c3f1e046ea4b538ecf0f   76814959  WiesbadenSurvivors2-1.1.72-debug-symbols.zip
+8b5b013b72316f8402909f2c449ab7e60d276d1cf60261dfb216f3a3dd025d91   21828121  WiesbadenSurvivors2-1.1.72-engine-extras.zip
+9b64d5f0fa8b71be571e50e63cde298b92849bdea702d28374eae58c928ed6a0        319  WiesbadenSurvivors2-1.1.72.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

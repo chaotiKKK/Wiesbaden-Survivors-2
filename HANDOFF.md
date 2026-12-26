@@ -1,4 +1,48 @@
-﻿## Release 1.1.71 (26. Dezember 2026)
+﻿## Release 1.1.72 (26. Dezember 2026)
+
+1.1.72 entfernt die letzten gelben Bodenkreise und verbessert die
+Release-Werkzeuge. Version `1.1.72`, Android-Versionscode `89`; Details in
+`Docs/Release-1.1.72.md` und `Docs/Release/v1.1.72/NOTIZEN.md`.
+
+- **Änderungen:** Goldring beim perfekten Ausweichen entfernt (Zeitlupe,
+  Adrenalin, Erstattung, Klang, Haptik, Banner, Koop-Signal bleiben); goldene
+  Bodenkreise von Notfall-Geschütz, Powerchord, Power-Paket und Sprengsatz
+  entfernt; Abschleppkralle-Linie und Bullseye-Dart-Cue blau; Sprengsatz-Burst
+  magenta (statt orange). Werte und übrige Fähigkeitsfarben gleich.
+- **Release-Werkzeuge:** `Tools/bump_release.py --version <Version>` und
+  `--check`; neue Testmodule `test_release_runner_fallback`,
+  `test_release_147_ux`, `test_camera_impact_debug_gate` und
+  `test_bump_release` in beiden CI-Gates; `check_release_workflow.py` prüft die
+  Spiegelung der Testmodule; `PyYAML` wird in beiden Workflows installiert.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.72
+  --ue-root D:/Epic-Unreal/UE_5.9` → Exit 0, `RELEASE_ALL_OK v1.1.72 verified
+  and public (9 assets)`; Beleg `Build/release_all_1.1.72_local.log`. Der
+  Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
+  `DOWNLOAD_SIZE_OK 1.1.72 apk_bytes=232953311 budget_bytes=285000000
+  headroom_bytes=52046689`; Delta 1.1.71 → 1.1.72 `PASS` (6 geändert,
+  0 entfernt, 101.504.368 Bytes); Update-Simulation 1.1.71 → 1.1.72 `PASS`
+  (531.331.049 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+- **Windows-ZIP 1.1.72:** 427.578.875 Bytes, SHA-256
+  `6c66b897d9b6033638c6ccb4167615fb1cc3dfa7ae37625c7c66aa8f95338b9c`;
+  Debug-Symbole 76.814.959 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.72:** 232.953.311 Bytes, SHA-256
+  `4898bfdb8b3b401beed47181a8bbbcc36480db346307b10ca56841057b3644c3`, Paket
+  `de.wiesbadensurvivors.ws2`, Versionscode 89, native `arm64-v8a`, v2-Signatur;
+  Quelle `D:/WS2-Android-1.1.72/`, Spiegel `Dist/Android-1.1.72/` und
+  `Dist/WiesbadenSurvivors2-1.1.72-Android-arm64.apk`.
+- **Prüfungen:** Editor-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+  (`Build/release_all_1.1.72_local.log`); UE-Automation `WS2.Combat.Evade`
+  2 Tests, 0 Fehler (`Build/automation_evade_1.1.72.log`); Python-Tests
+  462 Tests OK, 2 Umgebungs-Skips (`Build/unittest_1.1.72.log`);
+  `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.72 (89)`;
+  `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;
+  `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`.
+- **Gerätecheck:** Für 1.1.72 nicht möglich (kein Gerät per ADB verbunden);
+  letzter bestandener Gerätecheck: 1.1.70 (87) auf dem Poco F7 Pro.
+- **Menschliche Testrunden bleiben offen:** Telefon-Testrunde und LAN-Test mit
+  zwei Geräten (`Docs/Plan-Naechstes-Release.md`).
+
+## Release 1.1.71 (26. Dezember 2026)
 
 1.1.71 ist ein Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in
 1.1.70. Version `1.1.71`, Android-Versionscode `88`; Details in

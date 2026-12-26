@@ -1,12 +1,12 @@
-﻿Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.71 für Windows und Android (26. Dezember 2026).
+﻿Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.72 für Windows und Android (26. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.71:** **[Windows x64 1.1.71 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.71/WiesbadenSurvivors2-1.1.71-Windows-x64.zip)** · **[Android ARM64 1.1.71 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.71/WiesbadenSurvivors2-1.1.71-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.71](Docs/Release/v1.1.71/NOTIZEN.md)
+**Aktuelle Downloads 1.1.72:** **[Windows x64 1.1.72 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.72/WiesbadenSurvivors2-1.1.72-Windows-x64.zip)** · **[Android ARM64 1.1.72 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.72/WiesbadenSurvivors2-1.1.72-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.72](Docs/Release/v1.1.72/NOTIZEN.md)
 
-**Release 1.1.71 (26. Dezember 2026):** Wartungsupdate. Spiel, Balance und Bedienung sind wie in 1.1.70; verbessert sind die Release-Werkzeuge (`--draft-only`, Ersatz-Runner). Enthalten ist alles aus 1.1.70 (Ergebnisstatistik „SCHADEN JE QUELLE“, Option „Bildschirm-Erschütterung aus“). Details: [Docs/Release/v1.1.71/NOTIZEN.md](Docs/Release/v1.1.71/NOTIZEN.md).
+**Release 1.1.72 (26. Dezember 2026):** Entfernt die letzten gelben Bodenkreise (Goldring beim perfekten Ausweichen, goldene Heldkreise) und verbessert die Release-Werkzeuge. Enthalten ist alles aus 1.1.71. Details: [Docs/Release/v1.1.72/NOTIZEN.md](Docs/Release/v1.1.72/NOTIZEN.md).
 
-Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia, Sebastian und das Wiesbadener Team verteidigen sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der Quellstand baut mit **Unreal Engine 5.9.0**.
+Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia, Sebastian und das Wiesbadener Team verteidigen acht Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der Quellstand baut mit **Unreal Engine 5.9.0**.
 
 ## Screenshots
 
@@ -36,12 +36,17 @@ Die folgende Aufnahme entstand mit dem Proof-Orbit `-ws2sebboorbit`: Die Kamera 
 | ![Sebbo Orbit Aufnahme 04](Docs/screenshots/sebbo_orbit_03.jpg) | ![Sebbo Orbit Aufnahme 05](Docs/screenshots/sebbo_orbit_04.jpg) | ![Sebbo Orbit Aufnahme 06](Docs/screenshots/sebbo_orbit_05.jpg) |
 | ![Sebbo Orbit Aufnahme 07](Docs/screenshots/sebbo_orbit_06.jpg) | ![Sebbo Orbit Aufnahme 08](Docs/screenshots/sebbo_orbit_07.jpg) | ![Sebbo Orbit Aufnahme 09](Docs/screenshots/sebbo_orbit_08.jpg) |
 
-Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Die Aufnahmen stammen aus den Quellständen 1.1.67 und 1.1.68 (1280×720 für Entwickler, Titel und Charakterauswahl; 1920×1080 für Shop und Bosskampf); für 1.1.69 und 1.1.70 wurde die Galerie nicht neu aufgenommen. Das Shop-Bild zeigt die Shop-Ansicht vor den Fusionszeilen; Belege für die 1.1.68-Fusionszeilen stehen unter `Docs/evidence/shop-rows-20261225/`, Sichtbelege der 1.1.69-Grafikpolitur unter `Docs/evidence/visual-look-20261225/` und der 1.1.70-Ergebnisstatistik samt Optionszeile unter `Docs/evidence/release-1.1.70-20261225/INDEX.md`.
+Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Die Aufnahmen stammen aus den Quellständen 1.1.67 und 1.1.68 (1280×720 für Entwickler, Titel und Charakterauswahl; 1920×1080 für Shop und Bosskampf); für 1.1.69 bis 1.1.72 wurde die Galerie nicht neu aufgenommen. Das Shop-Bild zeigt die Shop-Ansicht vor den Fusionszeilen; Belege für die 1.1.68-Fusionszeilen stehen unter `Docs/evidence/shop-rows-20261225/`, Sichtbelege der 1.1.69-Grafikpolitur unter `Docs/evidence/visual-look-20261225/` und der 1.1.70-Ergebnisstatistik samt Optionszeile unter `Docs/evidence/release-1.1.70-20261225/INDEX.md`.
 
-## Was ist neu in 1.1.71
+## Was ist neu in 1.1.72
 
-- **Wartungsupdate:** Spiel, Balance und Bedienung bleiben wie in 1.1.70. Version 1.1.71, Android-Versionscode 88.
-- **Release-Werkzeuge:** Neuer Schalter `--draft-only` für einen geprüften privaten Entwurf ohne Veröffentlichung; Ersatz-Runner über die Repository-Variable `RELEASE_RUNNER_LABELS` (Anleitung: [Docs/Runner-Ersatz.md](Docs/Runner-Ersatz.md)).
+- **Keine gelben Kreise mehr:** Das perfekte Ausweichen zeigt keinen Goldring mehr; Zeitlupe, Adrenalin, Abklingzeit-Erstattung, Klang, Haptik, Banner und Koop-Signal bleiben. Bei den Helden entfallen die goldenen Bodenkreise von Notfall-Geschütz, Powerchord, Power-Paket und Sprengsatz; die Abschleppkralle zeichnet blau statt gold, der Sprengsatz detoniert magenta statt orange. Die übrigen Fähigkeitsfarben und alle Werte bleiben gleich. Details: [Docs/Release/v1.1.72/NOTIZEN.md](Docs/Release/v1.1.72/NOTIZEN.md).
+- **Release-Werkzeuge:** `Tools/bump_release.py --version <Version>` setzt Spielversion, Android-Versionscode und die Erwartungen der Python-Werkzeuge in einem Schritt; `--check` prüft den Gleichstand. `Tools.test_release_runner_fallback`, `Tools.test_release_147_ux`, `Tools.test_camera_impact_debug_gate` und `Tools.test_bump_release` laufen jetzt in beiden CI-Gates.
+- **Version:** 1.1.72, Android-Versionscode 89. Veröffentlicht als GitHub-Release `v1.1.72`.
+
+### Enthalten aus 1.1.71
+
+- Wartungsupdate: Schalter `--draft-only` für geprüfte private Entwürfe und Ersatz-Runner über `RELEASE_RUNNER_LABELS`; Spiel, Balance und Bedienung wie 1.1.70. Details: [Docs/Release/v1.1.71/NOTIZEN.md](Docs/Release/v1.1.71/NOTIZEN.md).
 
 ### Enthalten aus 1.1.70
 
@@ -69,20 +74,22 @@ Die Rangfolge mischt eigene Vorschläge, Auftragspunkte und die UE-Grafiktipps; 
 | 6 | Normal-Mapping, Roughness, AO, Subsurface Scattering, Parallax-Occlusion, weiche gerichtete Schatten | In der unlit-Optik ohne dynamisches Licht und Schatten wirkungslos oder verwässernd; die helle, klare Farbpalette bleibt geschützt. | bewusst nicht eingebaut |
 | 7 | Ergebnisstatistik nach dem Lauf | Der Ergebnis-Bildschirm zeigt nach Sieg und Niederlage den Schaden je Waffe und Schadensweg mit Zahl und Anteil, sortiert und auf die stärksten Quellen begrenzt; die Daten gelten pro Lauf. | umgesetzt (1.1.70) |
 | 8 | Option „Bildschirm-Erschütterung aus“ unter Barrierefreiheit | Empfindliche Spieler schalten Kamera- und Trefferwackeln komplett ab, ohne auf Klang, Treffer-, Schadens- oder Warnfeedback zu verzichten; Standard AUS. | umgesetzt (1.1.70) |
+| 9 | Goldene Bodenkreise vollständig entfernen | Perfektes Ausweichen und vier Held-Fähigkeiten zeichneten noch gelbe Kreise; sie sind entfernt, die Wirkung bleibt. | umgesetzt (1.1.72) |
+| 10 | Release-Buchhaltung automatisieren und Test-Gates schließen | Der Versionssprung setzt alle Versionsdateien in einem Schritt; die neuen Testmodule laufen in beiden CI-Gates. | umgesetzt (1.1.72) |
 
 **Offen (extern blockiert):**
 
-1. **ARM64-Gerätecheck auf dem Poco F7 Pro:** Das Gerät ist nicht per ADB verbunden; `python Tools/check_android_arm64_device.py` prüft Version `1.1.70` (87) und wartet auf einen Geräteanschluss.
+1. **ARM64-Gerätecheck auf dem Poco F7 Pro:** Das Gerät ist nicht per ADB verbunden; `python Tools/check_android_arm64_device.py` prüft Version `1.1.72` (89) und wartet auf einen Geräteanschluss. Der letzte bestandene Gerätecheck war 1.1.70 (87).
 2. **Menschliche Testrunde:** u. a. BINKA-40-Hörbarkeit und Flash-Empfänger; bleibt extern.
 
 ## Spielinhalt
 
-- **Sieben Arenen:** Kurpark, Innenstadt, Schlachthof, Forschungslabor, Rheinufer, Warmer Damm und Neroberg-Arena; jede mit eigener Gegnerauswahl und eigenem Boss.
+- **Acht Arenen:** Kurpark, Innenstadt, Schlachthof, Forschungslabor, Rheinufer, Warmer Damm, Neroberg-Arena und Proberaum (schlichte Arena mit klarem Boden, ohne Gebäude und bewegte Gegenstände); die sieben Schauplätze haben eigene Gegnerauswahl und eigene Bosse.
 - **21 Helden** mit eigenen Startwaffen und Fähigkeiten, darunter Leonidas, Sylvia, Sebastian, GROXS, David, Baustellen-Petra und Denise McKay.
 - **48 Waffen** in fünf Stufen, Fusionen, 44 Items und 24 Werte; der Shop öffnet zwischen den Wellen.
 - **Wellen 1–20** mit Bossen in Welle 5, 10, 15 und 20, Wellenauftrag „Ohne Treffer", intelligenten Wellenrollen (Schwarm, Kessel, Belagerung) und Spawn-Warnungen.
 - **Modi:** Einzelspieler (Figur und Arena wählen), Endlosmodus, Täglich mit festem Seed, Mehrspieler online per Relay oder LAN, Brandmauer-Mod.
-- **Flow und Zugabe:** Perfektes Ausweichen und Flow füllen die Zugabe-Fähigkeit; Anzeige und Mechanik bleiben, der gelbe Kreis ist entfernt.
+- **Flow und Zugabe:** Perfektes Ausweichen und Flow füllen die Zugabe-Fähigkeit; Anzeige und Mechanik bleiben, gelbe Kreise und der Goldring sind entfernt.
 - **Barrierefreiheit und Komfort:** HUD-Profile VOLL/KOMPAKT/MINIMAL, Hochkontrast, Textskalierung, Beschriftungen, Audio-/Musiklautstärke, Option „Bildschirm-Erschütterung aus“, Update-Suche im Titelmenü, Phasenmarken auf der Bossleiste und geführte erste Minuten mit Steuerungs-Hinweis.
 
 ## Starten und gemeinsam spielen
@@ -98,8 +105,9 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 - Das Projekt läuft mit **Unreal Engine 5.9.0** (`WiesbadenSurvivors2.uproject` → `EngineAssociation 5.9`). Windows benötigt die C++-Werkzeuge von Visual Studio 2022. Für Android braucht der Paketbau ein von Unreal unterstütztes SDK, NDK und JDK.
 - Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md).
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK mit QR-Alias, Update-Simulation und Upload mit Wiederholung bei Netzfehlern. Alle Assets landen zuerst in einem Draft-Release; erst nach bestandener Prüfung von Vorhandensein, Größe, SHA-256, Prüfsummendateien, APK-v2-Signatur und `releases/latest` wird veröffentlicht.
-- **Prüfungen 1.1.70:** Editor-Build des Endstands erfolgreich (`Build/release_editor.log`, `Build/build_editor_1.1.70_r3.log`); UE-Automation `WS2.` (243 Tests, 0 Fehler, neu `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`, `WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`, `WS2.Options.ScreenShakeOff.Persistence` und `WS2.Options.ScreenShakeOff.CameraImpact`) und Python-Tests `Tools/test_*.py` (443 Tests OK, 2 Umgebungs-Skips) sind grün, Ergebnisse in `Build/automation_1.1.70.log` und `Build/unittest_1.1.70.log`. `python Tools/check_touch_controls.py` bestätigt 10 Bedienelemente und 6 Tests (`Build/check_touch_controls_1.1.70.log`). Sichtbelege der 1.1.70-Neuerungen (Ergebnisstatistik mit einer und mit mehreren Quellen: Sieg Desktop 1920×1080, Sieg Touch 1600×720 bei Text 100 % und 135 %, Niederlage Touch 135 % mit Todes-Coach, Optionszeile) liegen mit Startparametern unter `Docs/evidence/release-1.1.70-20261225/INDEX.md`. Der lokale Release-Lauf vom 25. Dezember 2026 (Stand vor dem Touch-Layout-Fix) bestand Shipping, BuildCookRun, Windows-ZIP, Android-APK, Delta 1.1.69 → 1.1.70 und Update-Simulation (`Build/release_all_1.1.70_local.log`); die dort erzeugten Pakete und die Paketprüfsummen müssen vor einer Veröffentlichung aus dem Endstand neu gebaut werden, Tag `v1.1.70` und GitHub-Release stehen noch aus. `python Tools/package_windows_release.py --check-docs` meldet `DOC_ARTIFACTS_OK`; `git diff --check` sauber.
-- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): `python Tools/check_android_arm64_device.py` prüft physisches ARM64-Gerät, installierte Version `1.1.70` (87), APK-Hash, Kaltstart, Vordergrund und Crash/ANR. Der Gerätecheck auf dem Poco F7 Pro ist bestanden (`ANDROID_ARM64_ACCEPTANCE_OK`, [Beleg](Docs/evidence/android-device-20261226-1.1.70/INDEX.md)); die Android-APK ist 232.951.727 Bytes groß, SHA-256 `DFF8F689636E86ABA1E4BB9B717772E802BD2C4665AEDE2F46F703895EE7BC73`.
+- Einen neuen Versionsstand setzt `python Tools/bump_release.py --version <Version>` in Konfiguration, Android-Prüfung, Test-Fixtures und Release-Plan; `python Tools/bump_release.py --check` prüft danach alle Versionsstellen.
+- **Prüfungen 1.1.72:** Editor-Build `RELEASE_BUILD_OK steps=3 attempts=3` im Release-Lauf (`Build/release_all_1.1.72_local.log`); UE-Automation `WS2.Combat.Evade` (2 Tests, 0 Fehler; `Build/automation_evade_1.1.72.log`); Python-Tests `Tools/test_*.py` (462 Tests OK, 2 Umgebungs-Skips; `Build/unittest_1.1.72.log`); `python Tools/bump_release.py --check` meldet `VERSION_SYNC_OK 1.1.72 (89)`. Der lokale Release-Lauf vom 26. Dezember 2026 bestand Shipping, Editor, BuildCookRun, Windows-ZIP, Android-APK, Größenprüfung (`DOWNLOAD_SIZE_OK 1.1.72 apk_bytes=232953311 budget_bytes=285000000 headroom_bytes=52046689`), Delta 1.1.71 → 1.1.72 (6 geändert, 0 entfernt) und Update-Simulation (531.331.049 Bytes, 30 Einträge, kein neuer Download nach Neustart) und endete mit `RELEASE_ALL_OK v1.1.72 verified and public (9 assets)`; `releases/latest` ist `v1.1.72`. `python Tools/package_windows_release.py --check-docs` meldet `DOC_ARTIFACTS_OK`; `python Tools/check_release_workflow.py` meldet `RELEASE_WORKFLOW_PREFLIGHT_OK`; `git diff --check` sauber.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): `python Tools/check_android_arm64_device.py` prüft physisches ARM64-Gerät, installierte Version `1.1.72` (89), APK-Hash, Kaltstart, Vordergrund und Crash/ANR. Der letzte bestandene Gerätecheck war 1.1.70 (87) auf dem Poco F7 Pro (`ANDROID_ARM64_ACCEPTANCE_OK`, [Beleg](Docs/evidence/android-device-20261226-1.1.70/INDEX.md)); die Android-APK 1.1.72 ist 232.953.311 Bytes groß, SHA-256 `4898BFDB8B3B401BEED47181A8BBBCC36480DB346307B10CA56841057B3644C3`.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Übergabe](HANDOFF.md) · [Mod-Beschreibung](Mods/Brandmauer/README.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
 
@@ -109,21 +117,22 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 
 ## Lokale Paketprüfsummen
 
-Stand der lokalen `Dist`-Pakete (1.1.71). Delta 1.1.70 → 1.1.71: 101.503.336 Bytes (`WiesbadenSurvivors2-1.1.70-to-1.1.71-Windows-x64-delta.zip`).
+Stand der lokalen `Dist`-Pakete (1.1.72). Delta 1.1.71 → 1.1.72: 101.504.368 Bytes (`WiesbadenSurvivors2-1.1.71-to-1.1.72-Windows-x64-delta.zip`).
 
-- **Android-APK 1.1.71 (`WiesbadenSurvivors2-1.1.71-Android-arm64.apk`):** 232.953.395 Bytes, SHA-256 `C29B7719A7EF8CC17DA91590C65FF28C1F286FB7ECCA72FCD58E470B8B7E1538`, Versionscode 88, minSdk 26, targetSdk 36.
+- **Android-APK 1.1.72 (`WiesbadenSurvivors2-1.1.72-Android-arm64.apk`):** 232.953.311 Bytes, SHA-256 `4898BFDB8B3B401BEED47181A8BBBCC36480DB346307B10CA56841057B3644C3`, Versionscode 89, minSdk 26, targetSdk 36.
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e  427577845  WiesbadenSurvivors2-1.1.71.zip
-a80f35fba8e481d4f014ada10bf2ee098ad0f13cad9aff2e86d1a7b88bb86dab   76773838  WiesbadenSurvivors2-1.1.71-debug-symbols.zip
-a89a7f1b720d8cfda65ed9a5d0579f36723d4d4c46f7a8180af324c38b141639   21828121  WiesbadenSurvivors2-1.1.71-engine-extras.zip
-45564e5f5fdc7e1a5ee6181541ea292fcf61024774dc53805d7646530c8de6e3        319  WiesbadenSurvivors2-1.1.71.sha256
+6c66b897d9b6033638c6ccb4167615fb1cc3dfa7ae37625c7c66aa8f95338b9c  427578875  WiesbadenSurvivors2-1.1.72.zip
+694581e8f91038dcc862a850685fd5a6f354ae9dc515c3f1e046ea4b538ecf0f   76814959  WiesbadenSurvivors2-1.1.72-debug-symbols.zip
+8b5b013b72316f8402909f2c449ab7e60d276d1cf60261dfb216f3a3dd025d91   21828121  WiesbadenSurvivors2-1.1.72-engine-extras.zip
+9b64d5f0fa8b71be571e50e63cde298b92849bdea702d28374eae58c928ed6a0        319  WiesbadenSurvivors2-1.1.72.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
 ## Frühere Releases
 
+- **1.1.71 (26. Dezember 2026):** Wartungsupdate: Schalter `--draft-only`, Ersatz-Runner, Spiel wie 1.1.70. [Notizen](Docs/Release/v1.1.71/NOTIZEN.md)
 - **1.1.70 (26. Dezember 2026):** Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“), scrollbarer Touch-Ergebnisbildschirm und Option „Bildschirm-Erschütterung aus“. [Notizen](Docs/Release/v1.1.70/NOTIZEN.md)
 - **1.1.69 (25. Dezember 2026):** Grafik-Politur: leicht nachgeschärfte Filmkurve, Bloom nur für helle Effekte, Höhennebel in der Stimmung jeder Arena, prozedurales Bodenrauschen; enthält die 1.1.68-Neuerungen (Angriffswarnung für normale Gegner, Shop-Fusionsvorschau). [Notizen](Docs/Release/v1.1.69/NOTIZEN.md)
 - **1.1.68 (25. Dezember 2026):** Option „Angriffswarnung für normale Gegner“ mit lauteren, klareren Warntönen; Shop-Fusionsvorschau mit Gewinnen und fehlenden Partnern. Nicht separat veröffentlicht, enthalten in 1.1.69. [Notizen](Docs/Release/v1.1.68/NOTIZEN.md)

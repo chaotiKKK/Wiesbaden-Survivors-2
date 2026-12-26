@@ -52,29 +52,35 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.71** (`StoreVersion=88`, Android version code 88), built
-locally on 26 December 2026 and published as public latest (tag `v1.1.71`).
-1.1.71 is a maintenance release: game, balance and controls are the same as
-1.1.70. It adds `--draft-only` to `Tools/release_all.py` (full publish path up
-to a verified private draft; refuses an already public release; cannot be
-combined with `--stop-after-sim`; ends with `RELEASE_ALL_DRAFT_OK`) and the
-`RELEASE_RUNNER_LABELS` fallback for the release runner
-(`Docs/Runner-Ersatz.md`). Tests cover both: `Tools/test_release_flow.py` and
-`Tools/test_release_runner_fallback.py`. Local release run
-(`Tools/release_all.py --version 1.1.71 --ue-root D:/Epic-Unreal/UE_5.9`) is
-recorded in `Build/release_all_1.1.71_local.log` (`RELEASE_ALL_OK v1.1.71
-verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.71 apk_bytes=232953395
-budget_bytes=285000000`, delta 1.1.70 -> 1.1.71 with 6 changed entries).
-Local `Dist` holds the final 1.1.71 packages, so the `DIST_ARTIFACTS` blocks
-describe 1.1.71. See `Docs/Release/v1.1.71/NOTIZEN.md` and
-`Docs/Release-1.1.71.md` for changes, sizes and SHA-256 values. The manual
+Current build: **1.1.72** (`StoreVersion=89`, Android version code 89), built
+locally on 26 December 2026 and published as public latest (tag `v1.1.72`).
+1.1.72 removes the last gold ground circles: the perfect-dodge gold ring and
+the gold field/ring cues of Notfall-Geschütz, Powerchord, Power-Paket and
+Sprengsatz; the Abschleppkralle line and the Bullseye dart cue are blue, the
+Sprengsatz burst is magenta. It also adds the new CI test modules
+(`test_release_runner_fallback`, `test_release_147_ux`,
+`test_camera_impact_debug_gate`, `test_bump_release`) to both workflows and
+`Tools/bump_release.py` (`--version`, `--check`); both workflows install
+PyYAML for the workflow checks. Local release run
+(`Tools/release_all.py --version 1.1.72 --ue-root D:/Epic-Unreal/UE_5.9`) is
+recorded in `Build/release_all_1.1.72_local.log` (`RELEASE_ALL_OK v1.1.72
+verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.72 apk_bytes=232953311
+budget_bytes=285000000 headroom_bytes=52046689`, delta 1.1.71 -> 1.1.72 with
+6 changed entries). Local `Dist` holds the final 1.1.72 packages, so the
+`DIST_ARTIFACTS` blocks describe 1.1.72. See `Docs/Release/v1.1.72/NOTIZEN.md`
+and `Docs/Release-1.1.72.md` for changes, sizes and SHA-256 values. The manual
 human test round (phone test round and the two-device LAN test, see
 `Docs/Plan-Naechstes-Release.md`) is the user's remaining step. Runner
 `WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to use a replacement
 runner.
 
 
-Previous release: **1.1.70** (`StoreVersion=87`, Android version code 87, tag
+Previous release: **1.1.71** (`StoreVersion=88`, Android version code 88, tag
+`v1.1.71`, published as public latest): maintenance release; game, balance
+and controls are the same as 1.1.70. It adds `--draft-only` and the
+`RELEASE_RUNNER_LABELS` fallback; see `Docs/Release/v1.1.71/NOTIZEN.md`.
+
+Earlier release: **1.1.70** (`StoreVersion=87`, Android version code 87, tag
 `v1.1.70`, published as public latest): post-run damage statistics (`SCHADEN JE
 QUELLE`) and the off-by-default option "Bildschirm-Erschütterung aus"; see
 `Docs/Release/v1.1.70/NOTIZEN.md`. Earlier release: **1.1.69**
@@ -520,10 +526,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e  427577845  WiesbadenSurvivors2-1.1.71.zip
-a80f35fba8e481d4f014ada10bf2ee098ad0f13cad9aff2e86d1a7b88bb86dab   76773838  WiesbadenSurvivors2-1.1.71-debug-symbols.zip
-a89a7f1b720d8cfda65ed9a5d0579f36723d4d4c46f7a8180af324c38b141639   21828121  WiesbadenSurvivors2-1.1.71-engine-extras.zip
-45564e5f5fdc7e1a5ee6181541ea292fcf61024774dc53805d7646530c8de6e3        319  WiesbadenSurvivors2-1.1.71.sha256
+6c66b897d9b6033638c6ccb4167615fb1cc3dfa7ae37625c7c66aa8f95338b9c  427578875  WiesbadenSurvivors2-1.1.72.zip
+694581e8f91038dcc862a850685fd5a6f354ae9dc515c3f1e046ea4b538ecf0f   76814959  WiesbadenSurvivors2-1.1.72-debug-symbols.zip
+8b5b013b72316f8402909f2c449ab7e60d276d1cf60261dfb216f3a3dd025d91   21828121  WiesbadenSurvivors2-1.1.72-engine-extras.zip
+9b64d5f0fa8b71be571e50e63cde298b92849bdea702d28374eae58c928ed6a0        319  WiesbadenSurvivors2-1.1.72.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
