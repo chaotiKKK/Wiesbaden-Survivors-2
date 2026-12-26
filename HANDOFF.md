@@ -1,3 +1,37 @@
+## Release 1.1.70 (26. Dezember 2026)
+
+1.1.70 bringt die Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“) mit
+scrollbarem Touch-Layout und die Option „Bildschirm-Erschütterung aus“; alles
+aus 1.1.69 ist enthalten. Version `1.1.70`, Android-Versionscode `87`;
+Details in `Docs/Release-1.1.70.md` und `Docs/Release/v1.1.70/NOTIZEN.md`.
+
+- **Lokaler Release-Lauf (Endstand mit Touch-Layout-Fix):** `python
+  Tools/release_all.py --version 1.1.70 --ue-root D:/Epic-Unreal/UE_5.9
+  --stop-after-sim` → Exit 0, `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.70_final_local.log`); Shipping, Editor, BuildCookRun
+  `PASS` (`RELEASE_BUILD_OK steps=3 attempts=3`), Windows-ZIP, Android-APK,
+  `DOWNLOAD_SIZE_OK 1.1.70 apk_bytes=232951727 budget_bytes=285000000
+  headroom_bytes=52048273`, Delta 1.1.69 → 1.1.70 `PASS` (6 geändert, 0
+  entfernt), Update-Simulation 1.1.69 → 1.1.70 `PASS` (531.362.356 Bytes, 30
+  Einträge, kein neuer Download nach Neustart).
+- **Android-APK 1.1.70:** 232.951.727 Bytes, SHA-256
+  `DFF8F689636E86ABA1E4BB9B717772E802BD2C4665AEDE2F46F703895EE7BC73`,
+  Paket `de.wiesbadensurvivors.ws2`, Versionscode 87, minSdk 26, targetSdk 36,
+  native `arm64-v8a`, v2-Signatur mit dem Release-Signer,
+  `ANDROID_ARTIFACT_OK`. Quelle `D:/WS2-Android-1.1.70/`, Spiegel
+  `Dist/Android-1.1.70/` und `Dist/WiesbadenSurvivors2-1.1.70-Android-arm64.apk`.
+- **Windows-ZIP 1.1.70:** 427.578.596 Bytes, SHA-256
+  `8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3`;
+  Debug-Symbole 76.855.024 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Gerätecheck Poco F7 Pro (`f030379a`, Android 17/API 37):**
+  `adb install -r` der 1.1.70-APK über 1.1.69 `Success`; Upgrade-Pfad
+  1.1.69 → 1.1.70 per `check_android_arm64_device.py --update-from-apk`
+  bestanden; frische Installation `ANDROID_ARM64_ACCEPTANCE_OK` (Kaltstart,
+  Vordergrund 15 s, kein `FATAL EXCEPTION`/ANR). Belege:
+  `Docs/evidence/android-device-20261226-1.1.70/INDEX.md`.
+- **Menschliche Testrunde bleibt offen** (z. B. BINKA-40-Hörbarkeit,
+  Flash-Empfänger, Spielgefühl auf dem Telefon); sie ist kein Agentenschritt.
+
 ## Nachtrag 23. Dezember 2026: In-App-Update 1.1.53 → 1.1.54 und Rueckkehr auf 1.1.55 am Poco F7 Pro
 
 Der In-App-Update-Weg **1.1.53 (Code 70) → 1.1.54 (Code 71)** wurde am

@@ -53,9 +53,8 @@ run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
 Current build: **1.1.70** (`StoreVersion=87`, Android version code 87), built
-locally on 25 December 2026; release publication is still pending (tag
-`v1.1.70` and GitHub release are not created yet, and the packages must be
-rebuilt from the current state). It adds the post-run damage statistics (`SCHADEN JE QUELLE` on
+locally on 26 December 2026 from the final state with the touch result layout
+fix and published as public latest (tag `v1.1.70`). It adds the post-run damage statistics (`SCHADEN JE QUELLE` on
 the result screen after victory and defeat): `WS2Core/WS2RunDamage` builds up
 to five source rows sorted by damage (weapons from the run-wide weapon credit,
 `Heldenfähigkeit` for hero ability damage, `Ohne Zuordnung` for
@@ -75,9 +74,11 @@ included: visual polish (retuned film curve, selective bloom, per-mood height
 fog, floor wash noise) and the 1.1.68 features (off-by-default danger markers
 with louder cues, shop fusion preview). Local release run
 (`Tools/release_all.py --version 1.1.70 ... --stop-after-sim`) is recorded in
-`Build/release_all_1.1.70_local.log` (run before the touch result layout fix;
-its packages in local `Dist` must be rebuilt before publishing, tag `v1.1.70`
-and GitHub release are still pending); UE automation `WS2.` 243/243 Success
+`Build/release_all_1.1.70_final_local.log` (`RELEASE_ALL_LOCAL_OK v1.1.70`);
+Android hosts gate `ANDROID_ARTIFACT_OK 1.1.70`, device check Poco F7 Pro
+`ANDROID_ARM64_ACCEPTANCE_OK` (fresh install and update 1.1.69 -> 1.1.70 with
+preserved data, `Docs/evidence/android-device-20261226-1.1.70/INDEX.md`);
+UE automation `WS2.` 243/243 Success
 (including `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`,
 `WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`,
 `WS2.Options.ScreenShakeOff.Persistence`, `WS2.Options.ScreenShakeOff.CameraImpact`),
@@ -87,13 +88,16 @@ the measured height reserve for >100 % text applies to the desktop panel only.
 The non-shipping run-outcome proof
 now expects the arena-rule starting materials on restart
 (`WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials)`, e.g. kurpark
-+8 = 54). Local `Dist` holds the 1.1.70 packages from the local run, so the
++8 = 54). Local `Dist` holds the final 1.1.70 packages, so the
 `DIST_ARTIFACTS` blocks describe 1.1.70. See `Docs/Release/v1.1.70/NOTIZEN.md`,
-`Docs/Release-1.1.70.md`, `Build/release_all_1.1.70_local.log`,
-`Build/automation_1.1.70.log`, `Build/unittest_1.1.70.log` and
-`Docs/evidence/release-1.1.70-20261225/` for changes, checks, sizes and
+`Docs/Release-1.1.70.md`, `Build/release_all_1.1.70_final_local.log`,
+`Build/automation_1.1.70.log`, `Build/unittest_1.1.70.log`,
+`Docs/evidence/release-1.1.70-20261225/` and
+`Docs/evidence/android-device-20261226-1.1.70/` for changes, checks, sizes and
 SHA-256 values. The Android preflight gate checks the 1.1.70 package in local
-`Dist`. Runner `WS2-HP-UE59` is offline.
+`Dist`. The manual human test round (BINKA-40 audibility, Flash receiver,
+game feel and LAN co-op on the phone) is the user's remaining step. Runner
+`WS2-HP-UE59` is offline.
 
 Previous release: **1.1.69** (`StoreVersion=86`, Android version code 86, tag
 `v1.1.69`, built locally on 25 December 2026 and published as public latest):
@@ -537,10 +541,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-234A07F0E6D56BE3A6567FDECEAA721163A116E7D2FF90C3D4D37EEAFBDE3C91  427574821  WiesbadenSurvivors2-1.1.70.zip
-53E322C8327184770A1BD46192EB41BE8E23FCE722CA4CEBF8328E57D4C90E76   77235941  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
+8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3  427578596  WiesbadenSurvivors2-1.1.70.zip
+FBE0BEE8D2AB2EEAA9A8C8CD8F53B163F86342FD5C884CC76948CA979C3E3BCC   76855024  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
 E325CAAF940451C071FE42B650FA1E4D92AEF438218F082E4F0DA8A5ABCDA631   21828121  WiesbadenSurvivors2-1.1.70-engine-extras.zip
-F6267D84E95C4237E1AD44DAAD4E635622B59B2B57C82015254D1E5B4B3924C9        319  WiesbadenSurvivors2-1.1.70.sha256
+365000404046725C24AF6678D611DA48A9B3E2C3ED20A9875136D58BF7190BE2        319  WiesbadenSurvivors2-1.1.70.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

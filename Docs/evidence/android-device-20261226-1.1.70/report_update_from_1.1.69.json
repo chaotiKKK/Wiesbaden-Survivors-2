@@ -1,0 +1,223 @@
+{
+  "timestamp": "2026-12-26T04:57:02+00:00",
+  "adb": "C:\\Users\\HP\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+  "min_sdk": 26,
+  "package": "de.wiesbadensurvivors.ws2",
+  "expected_version": "1.1.70",
+  "expected_version_code": "87",
+  "expected_sha256": "dff8f689636e86aba1e4bb9b717772e802bd2c4665aede2f46f703895ee7bc73",
+  "devices": [
+    {
+      "serial": "f030379a",
+      "adb_state": "device",
+      "kind": "hardware-arm64",
+      "reason": "physical ARM64 device",
+      "model": "24117RK2CG",
+      "release": "17",
+      "api": "37",
+      "abi": "arm64-v8a"
+    }
+  ],
+  "checks": {
+    "apk": true,
+    "update": true,
+    "installed": true,
+    "version": true,
+    "installed_abi": true,
+    "installed_hash": true,
+    "force_stop": true,
+    "start": true,
+    "crash_check": true,
+    "foreground": true
+  },
+  "errors": [],
+  "smoke_only": [],
+  "apk": {
+    "path": "D:\\WS2-Android-1.1.70\\WiesbadenSurvivors2-Android-arm64.apk",
+    "size": 232951727,
+    "sha256": "dff8f689636e86aba1e4bb9b717772e802bd2c4665aede2f46f703895ee7bc73",
+    "ok": true,
+    "package": "de.wiesbadensurvivors.ws2",
+    "version_code": 87,
+    "version_name": "1.1.70",
+    "native_code": [
+      "arm64-v8a"
+    ],
+    "min_sdk": "26",
+    "target_sdk": "36"
+  },
+  "target": {
+    "serial": "f030379a",
+    "adb_state": "device",
+    "kind": "hardware-arm64",
+    "reason": "physical ARM64 device",
+    "model": "24117RK2CG",
+    "release": "17",
+    "api": "37",
+    "abi": "arm64-v8a"
+  },
+  "update": {
+    "ok": true,
+    "old_apk": "D:\\WS2-Android-1.1.69\\WiesbadenSurvivors2-1.1.69-Android-arm64.apk",
+    "new_apk": "D:\\WS2-Android-1.1.70\\WiesbadenSurvivors2-Android-arm64.apk",
+    "steps": {
+      "install_old": {
+        "returncode": 0,
+        "output": "Performing Streamed Install\nSuccess"
+      },
+      "install_new": {
+        "returncode": 0,
+        "output": "Performing Streamed Install\nSuccess"
+      }
+    },
+    "errors": [],
+    "data_preserved": true,
+    "old_identity": {
+      "path": "D:\\WS2-Android-1.1.69\\WiesbadenSurvivors2-1.1.69-Android-arm64.apk",
+      "size": 232948267,
+      "sha256": "4365c01b22f7c78786f5543f38e9402f783c69ff8f39f1e374d71e7d6a78b7ad",
+      "ok": true,
+      "package": "de.wiesbadensurvivors.ws2",
+      "version_code": 86,
+      "version_name": "1.1.69",
+      "native_code": [
+        "arm64-v8a"
+      ],
+      "min_sdk": "26",
+      "target_sdk": "36"
+    },
+    "old_version_name": "1.1.69",
+    "old_version_code": "86",
+    "new_version_name": "1.1.70",
+    "new_version_code": "87",
+    "installed_old": {
+      "version_name": "1.1.69",
+      "version_code": "86",
+      "primary_cpu_abi": "arm64-v8a",
+      "first_install_time": "2026-12-09 19:53:40",
+      "last_update_time": "2026-12-26 05:57:11",
+      "data_dir": "/data/user/0/de.wiesbadensurvivors.ws2"
+    },
+    "installed_new": {
+      "version_name": "1.1.70",
+      "version_code": "87",
+      "primary_cpu_abi": "arm64-v8a",
+      "first_install_time": "2026-12-09 19:53:40",
+      "last_update_time": "2026-12-26 05:57:28",
+      "data_dir": "/data/user/0/de.wiesbadensurvivors.ws2"
+    },
+    "first_install_time_before": "2026-12-09 19:53:40",
+    "first_install_time_after": "2026-12-09 19:53:40",
+    "data_dir_before": "/data/user/0/de.wiesbadensurvivors.ws2",
+    "data_dir_after": "/data/user/0/de.wiesbadensurvivors.ws2"
+  },
+  "installed": {
+    "version_name": "1.1.70",
+    "version_code": "87",
+    "primary_cpu_abi": "arm64-v8a",
+    "first_install_time": "2026-12-09 19:53:40",
+    "last_update_time": "2026-12-26 05:57:28",
+    "data_dir": "/data/user/0/de.wiesbadensurvivors.ws2"
+  },
+  "installed_apk_path": "/data/app/~~IyShtJGtnHEqRwi0EO7cyw==/de.wiesbadensurvivors.ws2-Lo7uYxmpzTgDKtVs5CGQyA==/base.apk",
+  "installed_sha256": "dff8f689636e86aba1e4bb9b717772e802bd2c4665aede2f46f703895ee7bc73",
+  "force_stop": {
+    "command": "am force-stop de.wiesbadensurvivors.ws2",
+    "returncode": 0
+  },
+  "start": {
+    "command": "am start -W -n de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity",
+    "started_at": "2026-12-26T04:57:30+00:00",
+    "returncode": 0,
+    "output": "Starting: Intent { cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }\nStatus: ok\nLaunchState: COLD\nActivity: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity\nTotalTime: 544\nWaitTime: 548\nComplete",
+    "ok": true,
+    "status": "ok",
+    "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+    "wait_time_ms": 548,
+    "total_time_ms": 544,
+    "this_time_ms": null
+  },
+  "foreground": {
+    "samples": [
+      {
+        "at_seconds": 0.11,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 2.27,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 4.39,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 6.55,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 8.69,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 10.84,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 12.99,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 15.14,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      },
+      {
+        "at_seconds": 17.3,
+        "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+        "foreground": true,
+        "pid": "27863",
+        "error": null
+      }
+    ],
+    "first_foreground": true,
+    "first_foreground_seconds": 0.11,
+    "activity": "de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity",
+    "stable_pid": "27863",
+    "foreground_lost": false,
+    "pid_changed": false,
+    "query_errors": [],
+    "observed_seconds": 17.19,
+    "observation_polls": 8
+  },
+  "logcat": {
+    "lines": 5853,
+    "crash_buffer_included": true,
+    "crash_hits": []
+  },
+  "verdict": "ANDROID_ARM64_ACCEPTANCE_OK",
+  "exit_code": 0
+}

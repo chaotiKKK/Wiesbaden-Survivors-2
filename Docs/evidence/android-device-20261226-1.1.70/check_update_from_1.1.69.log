@@ -1,0 +1,13 @@
+ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+INFO device f030379a: physical ARM64 device (Android 17/API 37, arm64-v8a)
+PASS apk: de.wiesbadensurvivors.ws2 1.1.70 (87) minSdk=26 targetSdk=36 native=arm64-v8a 232951727 bytes sha256=dff8f689636e86aba1e4bb9b717772e802bd2c4665aede2f46f703895ee7bc73
+INFO target: using physical ARM64 device f030379a
+PASS update: 1.1.69 (86) -> 1.1.70 (87), data preserved (firstInstallTime=2026-12-09 19:53:40)
+PASS installed: de.wiesbadensurvivors.ws2 versionName=1.1.70 versionCode=87 primaryCpuAbi=arm64-v8a
+PASS installed-version: 1.1.70 (87)
+PASS installed-hash: dff8f689636e86aba1e4bb9b717772e802bd2c4665aede2f46f703895ee7bc73 matches expected
+PASS start: started_at=2026-12-26T04:57:30+00:00 Status=ok activity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity WaitTime=548ms TotalTime=544ms
+PASS foreground: activity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity pid=27863 first_foreground=0.11s observed=17.19s samples=9
+PASS crash-check: no FATAL EXCEPTION/ANR for de.wiesbadensurvivors.ws2 in 17.19s observation window
+ANDROID_ARM64_ACCEPTANCE_OK
+EXIT=0

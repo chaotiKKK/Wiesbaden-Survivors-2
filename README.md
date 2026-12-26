@@ -94,7 +94,7 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 - Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md).
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK mit QR-Alias, Update-Simulation und Upload mit Wiederholung bei Netzfehlern. Alle Assets landen zuerst in einem Draft-Release; erst nach bestandener Prüfung von Vorhandensein, Größe, SHA-256, Prüfsummendateien, APK-v2-Signatur und `releases/latest` wird veröffentlicht.
 - **Prüfungen 1.1.70:** Editor-Build des Endstands erfolgreich (`Build/release_editor.log`, `Build/build_editor_1.1.70_r3.log`); UE-Automation `WS2.` (243 Tests, 0 Fehler, neu `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`, `WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`, `WS2.Options.ScreenShakeOff.Persistence` und `WS2.Options.ScreenShakeOff.CameraImpact`) und Python-Tests `Tools/test_*.py` (443 Tests OK, 2 Umgebungs-Skips) sind grün, Ergebnisse in `Build/automation_1.1.70.log` und `Build/unittest_1.1.70.log`. `python Tools/check_touch_controls.py` bestätigt 10 Bedienelemente und 6 Tests (`Build/check_touch_controls_1.1.70.log`). Sichtbelege der 1.1.70-Neuerungen (Ergebnisstatistik mit einer und mit mehreren Quellen: Sieg Desktop 1920×1080, Sieg Touch 1600×720 bei Text 100 % und 135 %, Niederlage Touch 135 % mit Todes-Coach, Optionszeile) liegen mit Startparametern unter `Docs/evidence/release-1.1.70-20261225/INDEX.md`. Der lokale Release-Lauf vom 25. Dezember 2026 (Stand vor dem Touch-Layout-Fix) bestand Shipping, BuildCookRun, Windows-ZIP, Android-APK, Delta 1.1.69 → 1.1.70 und Update-Simulation (`Build/release_all_1.1.70_local.log`); die dort erzeugten Pakete und die Paketprüfsummen müssen vor einer Veröffentlichung aus dem Endstand neu gebaut werden, Tag `v1.1.70` und GitHub-Release stehen noch aus. `python Tools/package_windows_release.py --check-docs` meldet `DOC_ARTIFACTS_OK`; `git diff --check` sauber.
-- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): `python Tools/check_android_arm64_device.py` prüft physisches ARM64-Gerät, installierte Version `1.1.70` (87), APK-Hash, Kaltstart, Vordergrund und Crash/ANR. Der Gerätecheck auf dem Poco F7 Pro steht aus, weil das Gerät nicht per ADB verbunden ist.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): `python Tools/check_android_arm64_device.py` prüft physisches ARM64-Gerät, installierte Version `1.1.70` (87), APK-Hash, Kaltstart, Vordergrund und Crash/ANR. Der Gerätecheck auf dem Poco F7 Pro ist bestanden (`ANDROID_ARM64_ACCEPTANCE_OK`, [Beleg](Docs/evidence/android-device-20261226-1.1.70/INDEX.md)); die Android-APK ist 232.951.727 Bytes groß, SHA-256 `DFF8F689636E86ABA1E4BB9B717772E802BD2C4665AEDE2F46F703895EE7BC73`.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Übergabe](HANDOFF.md) · [Mod-Beschreibung](Mods/Brandmauer/README.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
 
@@ -104,14 +104,14 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 
 ## Lokale Paketprüfsummen
 
-Stand der lokalen `Dist`-Pakete (1.1.70). Delta 1.1.69 → 1.1.70: 101.500.310 Bytes (`WiesbadenSurvivors2-1.1.69-to-1.1.70-Windows-x64-delta.zip`).
+Stand der lokalen `Dist`-Pakete (1.1.70). Delta 1.1.69 → 1.1.70: 101.504.088 Bytes (`WiesbadenSurvivors2-1.1.69-to-1.1.70-Windows-x64-delta.zip`).
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-234A07F0E6D56BE3A6567FDECEAA721163A116E7D2FF90C3D4D37EEAFBDE3C91  427574821  WiesbadenSurvivors2-1.1.70.zip
-53E322C8327184770A1BD46192EB41BE8E23FCE722CA4CEBF8328E57D4C90E76   77235941  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
+8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3  427578596  WiesbadenSurvivors2-1.1.70.zip
+FBE0BEE8D2AB2EEAA9A8C8CD8F53B163F86342FD5C884CC76948CA979C3E3BCC   76855024  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
 E325CAAF940451C071FE42B650FA1E4D92AEF438218F082E4F0DA8A5ABCDA631   21828121  WiesbadenSurvivors2-1.1.70-engine-extras.zip
-F6267D84E95C4237E1AD44DAAD4E635622B59B2B57C82015254D1E5B4B3924C9        319  WiesbadenSurvivors2-1.1.70.sha256
+365000404046725C24AF6678D611DA48A9B3E2C3ED20A9875136D58BF7190BE2        319  WiesbadenSurvivors2-1.1.70.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

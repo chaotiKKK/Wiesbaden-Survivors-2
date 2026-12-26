@@ -93,10 +93,8 @@ Quelle, die ihn ausgelöst hat; bleibt kein Auslöser übrig, steht er unter
   scrollbarem Touch-Ergebnisbildschirm): Succeeded (`Build/release_editor.log`,
   zusätzlich `Build/build_editor_1.1.70_r3.log`). Shipping-Build,
   Windows-ZIP, Android-APK, Delta und Update-Simulation stammen aus dem
-  lokalen Release-Lauf vom 25. Dezember 2026 vor dem Touch-Layout-Fix
-  (`Build/release_shipping.log`, `Build/release_all_1.1.70_local.log`) und
-  müssen vor einer Veröffentlichung aus dem Endstand neu gebaut werden; Tag
-  `v1.1.70` und GitHub-Release sind noch nicht erfolgt.
+  lokalen Release-Lauf vom 26. Dezember 2026 aus dem Endstand mit dem
+  Touch-Layout-Fix (`Build/release_all_1.1.70_final_local.log`).
 - Neue UE-Automationstests:
   - `WS2.UI.Result.DamageBreakdown`: Aufstellung (Sortierung, deutsche Namen,
     Anteile, Zusammenführen, Grenze fünf plus Sammelzeile, `<1 %`, ungültige
@@ -178,29 +176,35 @@ Quelle, die ihn ausgelöst hat; bleibt kein Auslöser übrig, steht er unter
   (`WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials)`, z. B.
   Kurpark +8 = 54) statt starr 46; damit besteht `victory_quick` wieder mit
   `result=PASS`.
-- Lokaler Release-Lauf vom 25. Dezember 2026 (Stand **vor** dem
+- Lokaler Release-Lauf vom 26. Dezember 2026 (Endstand mit
   Touch-Layout-Fix): `python Tools/release_all.py --version 1.1.70
-  --stop-after-sim --ue-root D:/Epic-Unreal/UE_5.9 --zen-cache
-  D:/WS2-Android-Zen --android-out D:/WS2-Android-1.1.70` mit Shipping, Editor,
-  BuildCookRun, Windows-ZIP, Android-APK, Delta und Update-Simulation
-  1.1.69 → 1.1.70 (531.731.631 Bytes, 30 Einträge, kein neuer
-  Download nach Neustart); `RELEASE_ALL_LOCAL_OK v1.1.70`
-  (`Build/release_all_1.1.70_local.log`). Download-Gate: apk_bytes=232954059 budget_bytes=285000000 headroom_bytes=52045941.
-- Artefaktzahlen aus diesem Lauf vor dem Touch-Layout-Fix (nicht der Endstand;
-  im Release-Lauf neu zu erzeugen):
-  - Windows-ZIP: 427.574.821 Bytes, SHA-256
-    `234A07F0E6D56BE3A6567FDECEAA721163A116E7D2FF90C3D4D37EEAFBDE3C91`.
-  - Android-APK: 232.954.059 Bytes (Budget 285.000.000), SHA-256
-    `0FEC90906699E8F592D8E9E9417DB65CC308DAF775DC9D193DB01DDE34476FAC`.
-  - Debug-Symbole: 77.235.941 Bytes; Engine-Extras: 21.828.121 Bytes.
-  - Delta 1.1.69 → 1.1.70: 101.500.310 Bytes (6 geändert, 0 entfernt), SHA-256
-    `01ADC0C24DFA986B2EE49C559CA239B460A4412D2DB2A8C83BCF76F907432CCE`.
+  --stop-after-sim --ue-root D:/Epic-Unreal/UE_5.9` mit Shipping, Editor,
+  BuildCookRun (`PASS`), Windows-ZIP, Android-BuildCookRun, Android-APK,
+  Download-Größenbudget, Delta und Update-Simulation 1.1.69 → 1.1.70
+  (531.362.356 Bytes, 30 Einträge, kein neuer Download nach Neustart);
+  `RELEASE_ALL_LOCAL_OK v1.1.70` (`Build/release_all_1.1.70_final_local.log`).
+  Download-Gate: `DOWNLOAD_SIZE_OK 1.1.70 apk_bytes=232951727
+  budget_bytes=285000000 headroom_bytes=52048273`.
+- Artefakte aus diesem Lauf (Endstand):
+  - Windows-ZIP: 427.578.596 Bytes, SHA-256
+    `8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3`.
+  - Android-APK: 232.951.727 Bytes (Budget 285.000.000), SHA-256
+    `DFF8F689636E86ABA1E4BB9B717772E802BD2C4665AEDE2F46F703895EE7BC73`.
+  - Debug-Symbole: 76.855.024 Bytes; Engine-Extras: 21.828.121 Bytes.
+  - Delta 1.1.69 → 1.1.70: 101.504.088 Bytes (6 geändert, 0 entfernt), SHA-256
+    `DAAA9A8C74F864AB38A1116899E4A343E447189F63707B5CC99A41E01FDDBC5B`.
 - `python Tools/package_windows_release.py --check-docs`: `DOC_ARTIFACTS_OK`.
-- Tag `v1.1.70` und GitHub-Release stehen noch aus (in diesem Schritt nicht
-  veröffentlicht).
+- `python Tools/check_android_release.py --version 1.1.70`: `ANDROID_ARTIFACT_OK`
+  (Version, ABI, v2-Signatur, Fingerprint, Sidecar, Download-Größe).
+- Android-Gerätecheck auf dem Poco F7 Pro (`f030379a`, Android 17/API 37):
+  Installation der APK über 1.1.69 `Success`; Upgrade 1.1.69 (86) → 1.1.70 (87)
+  mit erhaltenen Daten und frischer Lauf enden mit
+  `ANDROID_ARM64_ACCEPTANCE_OK` (Kaltstart, Vordergrund, kein
+  `FATAL EXCEPTION`/ANR; `Docs/evidence/android-device-20261226-1.1.70/INDEX.md`).
+- Tag `v1.1.70` und GitHub-Release: Veröffentlichung als Release `v1.1.70`
+  (Latest) mit neun Assets.
 
 ## Offen
 
-- ARM64-Gerätecheck auf dem Poco F7 Pro (kein ADB-Gerät verbunden).
-- Menschliche Testrunde (u. a. BINKA-40-Hörbarkeit, Flash-Empfänger) bleibt
-  extern.
+- Menschliche Testrunde (u. a. BINKA-40-Hörbarkeit, Flash-Empfänger,
+  Spielgefühl und LAN-Koop auf dem Telefon) bleibt extern.
