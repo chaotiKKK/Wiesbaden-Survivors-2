@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Tests for the release runner fallback (RELEASE_RUNNER_LABELS).
+
+The tag workflow runs on the self-hosted UE 5.9 runner. If that runner is
+offline, a second runner with the same labels can take the job by setting the
+repository variable RELEASE_RUNNER_LABELS. These tests check the parser that
+the preflight uses, and that the real workflow file keeps the fallback valid.
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "Tools"))
+
+import check_release_workflow as preflight  # noqa: E402
+
+DEFAULT = '${{ fromJSON(vars.RELEASE_RUNNER_LABELS || \'["self-hosted","windows","x64","unreal-5.9"]\') }}'
+
+
+class RunnerLabelTests(unittest.TestCase):
+    def test_literal_list_is_returned_as_is(self):
+        self.assertEqual(preflight.runs_on_default_labels(["self-hosted", "unreal-5.9"]),
+                         ["self-hosted", "unreal-5.9"])
+
+    def test_fallback_expression_default_is_parsed(self):
+        self.assertEqual(preflight.runs_on_default_labels(DEFAULT),
+                         ["self-hosted", "windows", "x64", "unreal-5.9"])
+
+    def test_override_with_other_labels_still_parses_the_default(self):
+        # The default is what the file ships with; the variable only changes runtime.
+        self.assertIn("unreal-5.9", preflight.runs_on_default_labels(DEFAULT))
+
+    def test_unknown_expression_is_rejected(self):
+        for bad in ("${{ vars.OTHER }}", "${{ fromJSON(vars.RELEASE_RUNNER_LABELS) }}",
+                    "${{ fromJSON(vars.RELEASE_RUNNER_LABELS || '[\"self-hosted\"') }}"):
+            with self.subTest(bad=bad), self.assertRaises(preflight.PreflightError):
+                preflight.runs_on_default_labels(bad)
+
+    def test_default_must_not_be_the_retired_runner(self):
+        labels = preflight.runs_on_default_labels(
+            DEFAULT.replace("unreal-5.9", "unreal-5.8"))
+        self.assertIn("unreal-5.8", labels)
+        self.assertNotIn("unreal-5.9", labels)
+
+    def test_shipped_workflow_keeps_a_valid_fallback(self):
+        import yaml
+        workflow = yaml.safe_load(preflight.WORKFLOW_PATH.read_text(encoding="utf-8"))
+        labels = preflight.runs_on_default_labels(workflow["jobs"]["build"]["runs-on"])
+        for needed in ("self-hosted", "windows", "x64", "unreal-5.9"):
+            self.assertIn(needed, labels)
+        self.assertNotIn("unreal-5.8", labels)
+
+
+if __name__ == "__main__":
+    unittest.main()

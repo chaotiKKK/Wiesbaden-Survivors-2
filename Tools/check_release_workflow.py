@@ -437,14 +437,39 @@ def check_entry_point_retry(unreal_step: Any) -> None:
             "the mutex timeout repeats AutomationTool's misleading SDK label: %s" % cause)
 
 
+RUNS_ON_EXPR = re.compile(
+    r"^\$\{\{\s*fromJSON\(\s*vars\.RELEASE_RUNNER_LABELS\s*\|\|\s*'(\[[^']*\])'\s*\)\s*\}\}$"
+)
+
+
+def runs_on_default_labels(runs_on: Any) -> list[str]:
+    """Labels the release job uses when no RELEASE_RUNNER_LABELS override is set.
+
+    Accepts a literal list, or the fallback form that reads the
+    RELEASE_RUNNER_LABELS repository variable and falls back to a JSON list.
+    """
+    if isinstance(runs_on, list):
+        return [str(label) for label in runs_on]
+    require(isinstance(runs_on, str) and RUNS_ON_EXPR.match(runs_on.strip()) is not None,
+            "runs-on must be a label list or the RELEASE_RUNNER_LABELS fallback: %r"
+            % (runs_on,))
+    labels = json.loads(RUNS_ON_EXPR.match(runs_on.strip()).group(1))
+    require(isinstance(labels, list) and all(isinstance(item, str) for item in labels),
+            "RELEASE_RUNNER_LABELS default is not a JSON list of labels")
+    return labels
+
+
 def check_command_contract(workflow: dict[str, Any],
                            publish_step: dict[str, Any]) -> list[str]:
     job = workflow["jobs"]["build"]
     steps = job["steps"]
     runs_on = job.get("runs-on")
-    require(isinstance(runs_on, list) and "unreal-5.9" in runs_on,
-            "release workflow must run on the self-hosted unreal-5.9 runner: %r" % (runs_on,))
-    require("unreal-5.8" not in runs_on,
+    default_labels = runs_on_default_labels(runs_on)
+    require("unreal-5.9" in default_labels and "self-hosted" in default_labels
+            and "windows" in default_labels,
+            "release workflow must default to the self-hosted unreal-5.9 runner: %r"
+            % (runs_on,))
+    require("unreal-5.8" not in default_labels,
             "release workflow still targets the retired unreal-5.8 runner")
     locate = find_step(steps, "Validate tag and locate Unreal Engine", "UE locator")
     locate_command = normalized(locate["run"])

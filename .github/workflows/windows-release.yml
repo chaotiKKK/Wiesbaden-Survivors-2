@@ -18,7 +18,10 @@ jobs:
     # UE 5.9 is not available on GitHub-hosted runners. Register a Windows
     # runner with these labels and either set the repository variable UE_ROOT
     # or install UE 5.9 in a default location checked below.
-    runs-on: [self-hosted, windows, x64, unreal-5.9]
+    # Primary runner labels are the default. If WS2-HP-UE59 is offline, set the
+    # repository variable RELEASE_RUNNER_LABELS to the labels of a second Windows
+    # runner with UE 5.9, as JSON, e.g. ["self-hosted","windows","x64","unreal-5.9"].
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER_LABELS || '["self-hosted","windows","x64","unreal-5.9"]') }}
     timeout-minutes: 240
     defaults:
       run:
