@@ -52,30 +52,33 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.72** (`StoreVersion=89`, Android version code 89), built
-locally on 26 December 2026 and published as public latest (tag `v1.1.72`).
-1.1.72 removes the last gold ground circles: the perfect-dodge gold ring and
-the gold field/ring cues of Notfall-Geschütz, Powerchord, Power-Paket and
-Sprengsatz; the Abschleppkralle line and the Bullseye dart cue are blue, the
-Sprengsatz burst is magenta. It also adds the new CI test modules
-(`test_release_runner_fallback`, `test_release_147_ux`,
-`test_camera_impact_debug_gate`, `test_bump_release`) to both workflows and
-`Tools/bump_release.py` (`--version`, `--check`); both workflows install
-PyYAML for the workflow checks. Local release run
-(`Tools/release_all.py --version 1.1.72 --ue-root D:/Epic-Unreal/UE_5.9`) is
-recorded in `Build/release_all_1.1.72_local.log` (`RELEASE_ALL_OK v1.1.72
-verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.72 apk_bytes=232953311
-budget_bytes=285000000 headroom_bytes=52046689`, delta 1.1.71 -> 1.1.72 with
-6 changed entries). Local `Dist` holds the final 1.1.72 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.72. See `Docs/Release/v1.1.72/NOTIZEN.md`
-and `Docs/Release-1.1.72.md` for changes, sizes and SHA-256 values. The manual
+Current build: **1.1.73** (`StoreVersion=90`, Android version code 90), built
+locally on 26 December 2026 and published as public latest (tag `v1.1.73`).
+1.1.73 moves every ground and target marker colour into the shared
+`WS2GroundMarkers` palette (74 entries, no yellow/gold/amber), recolours the
+stun ring, Bresche ring, shooter marker and the remaining warm cues, and adds
+`Tools.test_marker_palette` plus `WS2.Visual.GroundMarkers.NoYellowAmber` to
+both CI gates and the preflight. Local release run
+(`Tools/release_all.py --version 1.1.73 --ue-root D:/Epic-Unreal/UE_5.9`) is
+recorded in `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_OK v1.1.73
+verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954271
+budget_bytes=285000000 headroom_bytes=52045729`, delta 1.1.72 -> 1.1.73 with
+6 changed entries). Local `Dist` holds the final 1.1.73 packages, so the
+`DIST_ARTIFACTS` blocks describe 1.1.73. See `Docs/Release/v1.1.73/NOTIZEN.md`
+and `Docs/Release-1.1.73.md` for changes, sizes and SHA-256 values. The manual
 human test round (phone test round and the two-device LAN test, see
 `Docs/Plan-Naechstes-Release.md`) is the user's remaining step. Runner
 `WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to use a replacement
-runner.
+runner. Python-Tests on tagged commit `d8694cf` passed (run 51979400395); the
+queued tag `Windows release` run 51979403555 was cancelled because the runner
+is offline.
 
+Previous release: **1.1.72** (`StoreVersion=89`, Android version code 89, tag
+`v1.1.72`, published as public latest): removed the last gold ground circles
+(perfect-dodge ring and four hero cues) and added `Tools/bump_release.py` plus
+four test modules to both CI gates; see `Docs/Release/v1.1.72/NOTIZEN.md`.
 
-Previous release: **1.1.71** (`StoreVersion=88`, Android version code 88, tag
+Earlier release: **1.1.71** (`StoreVersion=88`, Android version code 88, tag
 `v1.1.71`, published as public latest): maintenance release; game, balance
 and controls are the same as 1.1.70. It adds `--draft-only` and the
 `RELEASE_RUNNER_LABELS` fallback; see `Docs/Release/v1.1.71/NOTIZEN.md`.
@@ -526,10 +529,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-6c66b897d9b6033638c6ccb4167615fb1cc3dfa7ae37625c7c66aa8f95338b9c  427578875  WiesbadenSurvivors2-1.1.72.zip
-694581e8f91038dcc862a850685fd5a6f354ae9dc515c3f1e046ea4b538ecf0f   76814959  WiesbadenSurvivors2-1.1.72-debug-symbols.zip
-8b5b013b72316f8402909f2c449ab7e60d276d1cf60261dfb216f3a3dd025d91   21828121  WiesbadenSurvivors2-1.1.72-engine-extras.zip
-9b64d5f0fa8b71be571e50e63cde298b92849bdea702d28374eae58c928ed6a0        319  WiesbadenSurvivors2-1.1.72.sha256
+5bc182fafdab3dfae0a3ef205c95c8302057948c7d02dd06ff8477aada1715ec   427578220  WiesbadenSurvivors2-1.1.73.zip
+2d2db040ac0c047bbf8fd4530584e3cc14f0c4cd7b589deaecbaa8b6ca1775b0    76716474  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
+629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a    21828121  WiesbadenSurvivors2-1.1.73-engine-extras.zip
+62f2dd91c076ed0f517833c047f1a31f35a5f5222e5c11cb60396a26fd89518d         319  WiesbadenSurvivors2-1.1.73.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
@@ -542,5 +545,8 @@ Generating an asset:
   artifact upload, so that run concluded `failure` and the workflow artifact
   is missing. `v1.1.50`, `v1.1.51`, `v1.1.52`, `v1.1.53` and `v1.1.54` were built, verified and published
   locally because the runner is still offline; their queued tag runs were
-  cancelled. A real two-device LAN session has not been exercised in this
-  checkout. Do not claim the device session as verified.
+  cancelled. Later releases through `v1.1.73` were also built, verified and
+  published locally; the queued tag `Windows release` run for `v1.1.73`
+  (`51979403555`) was cancelled, while the tag `Python-Tests` run
+  (`51979400395`) passed. A real two-device LAN session has not been exercised
+  in this checkout. Do not claim the device session as verified.

@@ -1,4 +1,56 @@
-﻿## Release 1.1.72 (26. Dezember 2026)
+﻿## Release 1.1.73 (26. Dezember 2026)
+
+1.1.73 entfernt die letzten gelben und amber-farbenen Boden- und
+Zielmarkierungen, bündelt alle Markierungsfarben in der zentralen Palette
+`WS2GroundMarkers` und sichert das mit automatisierten Tests ab. Version
+`1.1.73`, Android-Versionscode `90`; Details in `Docs/Release-1.1.73.md` und
+`Docs/Release/v1.1.73/NOTIZEN.md`.
+
+- **Änderungen:** Neue zentrale Palette `WS2GroundMarkers` mit 74 Farben ohne
+  Gelb, Gold oder Amber; Stun-Ring eis-cyan, Bresche-Füllung kühlweiß,
+  Shooter-Marker himmelblau; Rollen-, Lesbarkeits-, Koop-, Upgrade-, Flow-,
+  Boss- und HUD-Cues aus der Palette; Fusionstints Lavendel/Korallenrot;
+  EnemyAttack klar grün, Core-Weiß für Schuss-, Danger-, Mortar- und
+  Boss-Defeat-Kerne. Spielwerte und Balance bleiben gleich.
+- **Tests:** `Tools.test_marker_palette` (10 Tests; Palette, strikte
+  Marker-Quellen, Crowd-Markerblock, Kontextzeilen, PlayerController,
+  Fusionstints und globale Quellprüfung) sowie
+  `WS2.Visual.GroundMarkers.NoYellowAmber`; `Tools.test_marker_palette` läuft
+  in `Python-Tests` und im Tag-Test-Gate.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.73
+  --ue-root D:/Epic-Unreal/UE_5.9` → Exit 0, `RELEASE_ALL_OK v1.1.73 verified
+  and public (9 assets)`; Beleg `Build/release_all_1.1.73_local.log`. Der
+  Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
+  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954271 budget_bytes=285000000
+  headroom_bytes=52045729`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
+  0 entfernt, 101.503.711 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
+  (531.239.308 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+- **Windows-ZIP 1.1.73:** 427.578.220 Bytes, SHA-256
+  `5bc182fafdab3dfae0a3ef205c95c8302057948c7d02dd06ff8477aada1715ec`;
+  Debug-Symbole 76.716.474 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.73:** 232.954.271 Bytes, SHA-256
+  `0804fe5beb55b60c143292148583426023edfe19aafa58a15f4664de67000d53`, Paket
+  `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
+  Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
+  `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
+- **Prüfungen:** Editor-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+  (`Build/release_all_1.1.73_local.log`); UE-Automation `WS2.Combat.Evade`
+  2 Tests, 0 Fehler (`Build/automation_evade_1.1.73.log`),
+  `WS2.Visual.GroundMarkers.NoYellowAmber` 1 Test, 0 Fehler
+  (`Build/automation_markers_1.1.73.log`); Python-Tests 369 Tests OK,
+  1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); GitHub-Python-Tests auf Tag
+  `d8694cf`: Lauf `51979400395` `success`; Windows-Release-Lauf `51979403555`
+  wegen offline Runner `WS2-HP-UE59` abgebrochen;
+  `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.73 (90)`;
+  `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;
+  `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;
+  `Tools/check_android_release.py --version 1.1.73` → `ANDROID_ARTIFACT_OK`.
+- **Gerätecheck:** Für 1.1.73 nicht möglich (kein Gerät per ADB verbunden);
+  letzter bestandener Gerätecheck: 1.1.70 (87) auf dem Poco F7 Pro.
+- **Menschliche Testrunden bleiben offen:** Telefon-Testrunde und LAN-Test mit
+  zwei Geräten (`Docs/Plan-Naechstes-Release.md`).
+
+## Release 1.1.72 (26. Dezember 2026)
 
 1.1.72 entfernt die letzten gelben Bodenkreise und verbessert die
 Release-Werkzeuge. Version `1.1.72`, Android-Versionscode `89`; Details in
