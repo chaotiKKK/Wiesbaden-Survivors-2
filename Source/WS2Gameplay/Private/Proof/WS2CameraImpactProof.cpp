@@ -125,7 +125,7 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 		Kind, WorldOrigin.X, WorldOrigin.Y, WeakOrigin.X, WeakOrigin.Y));
 	// Boss debug path only: the phase floor keeps a boss above its next threshold, so start the
 	// defeat from its last phase. The kill still goes through ordinary damage and defeat arbitration.
-	if (bBoss && Enemies.IsValidIndex(Strong))
+	if (bBoss)
 	{
 		Enemies[Strong].Phase = Boss->Phases.Num() - 1;
 	}

@@ -44,7 +44,7 @@ class CameraImpactDebugGateTest(unittest.TestCase):
         self.assertIn("if (!bRequested || !HasAuthority()", text)
         # Both boss-only changes must stay behind the boss case.
         self.assertIn("if (bBoss && FVector2D::Distance(", text)
-        self.assertIn("if (bBoss && Enemies.IsValidIndex(Strong))", text)
+        self.assertIn("if (bBoss)\n\t{\n\t\tEnemies[Strong].Phase", text)
         self.assertNotIn("TMPDBG", text)
 
     def test_no_search_probe_lines_remain(self):
