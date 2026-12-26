@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.71"),
+			{
+				TEXT("Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in 1.1.70."),
+				TEXT("Die Release-Werkzeuge sind verbessert: Der neue Schalter --draft-only prüft einen privaten Entwurf, ohne ihn zu veröffentlichen, und ein Ersatz-Runner kann über die Repository-Variable RELEASE_RUNNER_LABELS einspringen."),
+				TEXT("Aus 1.1.70 enthalten: Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“) und die Option „Bildschirm-Erschütterung aus“."),
+				TEXT("Android: Versionscode 88; das Update von 1.1.70 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.70"),
 			{
 				TEXT("Ergebnisstatistik: Nach Sieg und Niederlage zeigt der Ergebnis-Bildschirm „SCHADEN JE QUELLE“ – die stärksten Quellen (Waffen, Heldenfähigkeit, Ohne Zuordnung) sortiert nach Schaden, mit Zahl und Anteil in Prozent. Die Werte gelten pro Lauf und beginnen mit jedem neuen Lauf bei null."),

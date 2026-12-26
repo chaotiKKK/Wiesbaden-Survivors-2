@@ -2,7 +2,7 @@
 
 Stand: 26. Dezember 2026, nach Release 1.1.70.
 
-Dieser Plan ist nur eine Liste. Keine der Aufgaben ist begonnen.
+Stand: 26. Dezember 2026. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
 
 ## 1. Menschliche Testrunde auf dem Telefon
 
@@ -64,19 +64,20 @@ Dieser Plan ist nur eine Liste. Keine der Aufgaben ist begonnen.
 
 **Ziel:** Releases sind nicht mehr von einem einzigen PC abhängig.
 
-Hinweis: Der "Runner" ist der Rechner, der das Release baut. Der bisherige Runner `WS2-HP-UE59` ist offline.
+**Umgesetzt im Repository:**
+- Der Workflow liest die Runner-Labels aus der Repository-Variable
+  `RELEASE_RUNNER_LABELS`. Ohne Variable gelten die bisherigen Labels
+  `self-hosted, windows, x64, unreal-5.9`. Die Vorprüfung
+  `Tools/check_release_workflow.py` prüft den Standard, und
+  `Tools/test_release_runner_fallback.py` testet das Lesen der Labels.
+- `Docs/Runner-Ersatz.md` beschreibt das Einrichten und Umstellen in kurzen
+  Schritten, auch den lokalen Weg ohne Runner.
 
-**Schritte:**
-1. Einen zweiten Rechner mit Unreal Engine 5.9 einrichten (siehe `Docs/BUILD-UE59.md`). Oder den bisherigen Rechner wieder online bringen.
-2. Dort einen Probelauf mit `python Tools/release_all.py --version <Version> --ue-root <Pfad> --stop-after-sim` machen. Dieser Befehl baut, verpackt, prüft Größe und Update-Simulation und endet mit `RELEASE_ALL_LOCAL_OK ... (not published)`. Er lädt nichts hoch und ändert kein GitHub-Release. Er prüft aber auch nicht, ob der Git-Baum sauber ist und ob das Tag stimmt. Die Windows-Dateien landen in `Dist/`. Die Android-Dateien landen standardmäßig in `D:/WS2-Android-<Version>`, die Simulation in `D:/WS2-Update-Sim-<Version>`.
-3. Eine kurze Anleitung in `Docs/` schreiben: Wie man auf den Ersatz wechselt.
-4. Hinweis: `release_all.py` hat den Schalter `--draft-only`. Er führt den vollen Veröffentlichungsweg bis zu einem geprüften Entwurf (Draft) aus. Der Entwurf bleibt privat und wird nicht veröffentlicht. Der Lauf endet mit `RELEASE_ALL_DRAFT_OK`. `--draft-only` und `--stop-after-sim` dürfen nicht zusammen stehen.
-
-**Fertig, wenn:** Der Probelauf ist grün, und die Anleitung steht im Repository.
-
-**Bekannt:** Der Release-Workflow (`.github/workflows/windows-release.yml`) startet bei jedem Tag `v*` und läuft nur auf einem Rechner mit den Labels `self-hosted, windows, x64, unreal-5.9`. Der Ersatz-Rechner braucht dieses Label, sonst startet der Workflow dort nicht. Der Workflow ruft `release_all.py` mit `--skip-build --skip-sim` auf und veröffentlicht das Release danach.
-
-**Wer:** Eine Person mit Zugang zu beiden Rechnern.
+**Noch offen (nur der Nutzer):**
+- Einen zweiten Windows-Rechner mit UE 5.9 als Runner registrieren und dort
+  den Probelauf `python Tools/release_all.py --version <Version> --ue-root
+  <Pfad> --stop-after-sim` machen.
+- Dann `RELEASE_RUNNER_LABELS` auf die Labels dieses Runners setzen.
 
 ## Reihenfolge
 
@@ -88,4 +89,4 @@ Hinweis: Der "Runner" ist der Rechner, der das Release baut. Der bisherige Runne
 
 - Termin für die Telefon-Testrunde festlegen.
 - Zwei Geräte für den LAN-Test bereitstellen.
-- Entscheiden, welcher Rechner der Ersatz-Runner wird.
+- Ersatz-Runner registrieren und `RELEASE_RUNNER_LABELS` setzen.
