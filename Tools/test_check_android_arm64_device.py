@@ -39,10 +39,10 @@ GETPROP = """[ro.product.cpu.abi]: [arm64-v8a]
 [ro.dalvik.vm.native.bridge]: [0]
 """
 
-INSTALLED = """Packages:
+INSTALLED = f"""Packages:
   Package [de.wiesbadensurvivors.ws2] (abc):
-    versionCode=89 minSdk=26 targetSdk=36
-    versionName=1.1.72
+    versionCode={device_check.DEFAULT_VERSION_CODE} minSdk=26 targetSdk=36
+    versionName={device_check.DEFAULT_VERSION}
     primaryCpuAbi=arm64-v8a
     dataDir=/data/user/0/de.wiesbadensurvivors.ws2
     firstInstallTime=2026-12-15 18:00:00
@@ -139,8 +139,8 @@ def invoke_main(responder, args, bytes_responder=None):
 class ParseTests(unittest.TestCase):
     def test_parse_package_info(self) -> None:
         info = device_check.parse_package_info(INSTALLED)
-        self.assertEqual(info["version_name"], "1.1.72")
-        self.assertEqual(info["version_code"], "89")
+        self.assertEqual(info["version_name"], device_check.DEFAULT_VERSION)
+        self.assertEqual(info["version_code"], device_check.DEFAULT_VERSION_CODE)
         self.assertEqual(info["primary_cpu_abi"], "arm64-v8a")
         self.assertEqual(info["first_install_time"], "2026-12-15 18:00:00")
         self.assertEqual(info["data_dir"], "/data/user/0/de.wiesbadensurvivors.ws2")
@@ -576,7 +576,10 @@ class AcceptanceGateTests(unittest.TestCase):
             rc, out, _err, fake = invoke_main(responder, ["--apk", str(apk)])
         self.assertEqual(rc, 1)
         self.assertIn("ANDROID_ARM64_ACCEPTANCE_APK_FAILED", out)
-        self.assertIn("does not match expected 1.1.72 (89)", out)
+        self.assertIn(
+            f"does not match expected {device_check.DEFAULT_VERSION} ({device_check.DEFAULT_VERSION_CODE})",
+            out,
+        )
         self.assertFalse(any("am start" in command for command in fake.commands))
 
     def test_full_pass_with_local_apk_identity(self) -> None:
@@ -591,7 +594,7 @@ class AcceptanceGateTests(unittest.TestCase):
                 if key.startswith("aapt2 dump badging"):
                     return (
                         0,
-                        "package: name='de.wiesbadensurvivors.ws2' versionCode='89' versionName='1.1.72'\n"
+                        f"package: name='de.wiesbadensurvivors.ws2' versionCode='{device_check.DEFAULT_VERSION_CODE}' versionName='{device_check.DEFAULT_VERSION}'\n"
                         "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n",
                         "",
                     )
@@ -608,7 +611,7 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
         self.assertTrue(report["checks"]["apk"])
         self.assertEqual(report["apk"]["sha256"], sha)
-        self.assertEqual(report["apk"]["version_name"], "1.1.72")
+        self.assertEqual(report["apk"]["version_name"], device_check.DEFAULT_VERSION)
         self.assertEqual(report["apk"]["min_sdk"], "26")
         self.assertEqual(report["installed_sha256"], sha)
         self.assertEqual(report["expected_sha256"], sha)
@@ -643,8 +646,8 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertTrue(report["checks"]["foreground"])
         self.assertTrue(report["checks"]["crash_check"])
         self.assertTrue(report["checks"]["installed_hash"])
-        self.assertEqual(report["installed"]["version_name"], "1.1.72")
-        self.assertEqual(report["installed"]["version_code"], "89")
+        self.assertEqual(report["installed"]["version_name"], device_check.DEFAULT_VERSION)
+        self.assertEqual(report["installed"]["version_code"], device_check.DEFAULT_VERSION_CODE)
         self.assertEqual(report["installed_sha256"], SHA)
         self.assertEqual(report["start"]["status"], "ok")
         self.assertTrue(report["start"]["started_at"])
@@ -660,7 +663,7 @@ OLD_BADGING = (
     "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
 )
 NEW_BADGING = (
-    "package: name='de.wiesbadensurvivors.ws2' versionCode='89' versionName='1.1.72'\n"
+    f"package: name='de.wiesbadensurvivors.ws2' versionCode='{device_check.DEFAULT_VERSION_CODE}' versionName='{device_check.DEFAULT_VERSION}'\n"
     "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
 )
 SOAK_METRICS = {
@@ -727,7 +730,7 @@ class Rank9FeatureTests(unittest.TestCase):
         self.assertTrue(update["ok"])
         self.assertTrue(update["data_preserved"])
         self.assertEqual(update["old_version_name"], "1.1.46")
-        self.assertEqual(update["installed_new"]["version_name"], "1.1.72")
+        self.assertEqual(update["installed_new"]["version_name"], device_check.DEFAULT_VERSION)
         self.assertEqual(update["first_install_time_before"],
                          update["first_install_time_after"])
         self.assertIn("Success", update["steps"]["install_old"]["output"])

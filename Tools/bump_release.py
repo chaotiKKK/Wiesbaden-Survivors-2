@@ -13,8 +13,6 @@ matching constants in the Python tooling in one step:
 * Config/Android/AndroidEngine.ini (VersionDisplayName, StoreVersion)
 * Tools/check_android_arm64_device.py (docstring, DEFAULT_VERSION,
   DEFAULT_VERSION_CODE)
-* Tools/test_check_android_arm64_device.py (version fixtures, version code
-  fixtures; the battery level 88 is left alone)
 * Docs/Plan-Naechstes-Release.md (version references)
 
 The What's New table in Source/WS2Gameplay/Private/WS2WhatsNew.cpp carries
@@ -36,7 +34,6 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 DEFAULT_GAME = "Config/DefaultGame.ini"
 ANDROID_ENGINE = "Config/Android/AndroidEngine.ini"
 ANDROID_CHECK = "Tools/check_android_arm64_device.py"
-ANDROID_CHECK_TEST = "Tools/test_check_android_arm64_device.py"
 WHATS_NEW = "Source/WS2Gameplay/Private/WS2WhatsNew.cpp"
 PLAN = "Docs/Plan-Naechstes-Release.md"
 
@@ -87,7 +84,7 @@ def read_state(root: Path) -> dict[str, str]:
         return match.group(1)
 
     version = grab(game, r"^ProjectVersion=(\d+\.\d+\.\d+)[ \t]*\r?$", "ProjectVersion")
-    tag = grab(game, r"^Tag=v?(\d+\.\d+\.\d+)[ \t]*\r?$", "DefaultGame Tag")
+    tag = grab(game, r"^Tag=(v\d+\.\d+\.\d+)[ \t]*\r?$", "DefaultGame Tag")
     display = grab(android, r"^VersionDisplayName=(\d+\.\d+\.\d+)[ \t]*\r?$",
                    "VersionDisplayName")
     store_code = grab(android, r"^StoreVersion=(\d+)[ \t]*\r?$", "StoreVersion")
@@ -114,8 +111,8 @@ def check_sync(root: Path) -> dict[str, str]:
     state = read_state(root)
     version = state["version"]
     problems = []
-    if state["tag"] != version:
-        problems.append("DefaultGame Tag is v%s, expected v%s" % (state["tag"], version))
+    if state["tag"] != "v" + version:
+        problems.append("DefaultGame Tag is %s, expected v%s" % (state["tag"], version))
     if state["display"] != version:
         problems.append("Android VersionDisplayName is %s, expected %s"
                         % (state["display"], version))
@@ -135,12 +132,6 @@ def check_sync(root: Path) -> dict[str, str]:
     if "Version %s" % version not in plan:
         problems.append("Docs/Plan-Naechstes-Release.md does not mention `Version %s`"
                         % version)
-    test_text = read_text(root / ANDROID_CHECK_TEST)
-    if version not in test_text:
-        problems.append("%s does not mention version %s" % (ANDROID_CHECK_TEST, version))
-    expected = "expected %s (%s)" % (version, state["store_code"])
-    if expected not in test_text:
-        problems.append("%s does not check `%s`" % (ANDROID_CHECK_TEST, expected))
     if problems:
         fail("; ".join(problems))
     return state
@@ -170,7 +161,7 @@ def bump(root: Path, version: str, store_version: str | None = None) -> dict[str
     game = read_text(root / DEFAULT_GAME)
     game = sub_once(game, r"^ProjectVersion=\d+\.\d+\.\d+", "ProjectVersion=" + version,
                     "DefaultGame ProjectVersion")
-    game = sub_once(game, r"^Tag=v?\d+\.\d+\.\d+", "Tag=v" + version, "DefaultGame Tag")
+    game = sub_once(game, r"^Tag=v\d+\.\d+\.\d+", "Tag=v" + version, "DefaultGame Tag")
     new_texts[DEFAULT_GAME] = game
 
     android = read_text(root / ANDROID_ENGINE)
@@ -190,32 +181,7 @@ def bump(root: Path, version: str, store_version: str | None = None) -> dict[str
                      "check_android DEFAULT_VERSION_CODE")
     new_texts[ANDROID_CHECK] = check
 
-    test_text = read_text(root / ANDROID_CHECK_TEST)
     old_code_text = str(old_code)
-    test_text = sub_once(test_text, r"versionCode=%s\b" % re.escape(old_code_text),
-                         "versionCode=" + new_code_text,
-                         "test fixture versionCode")
-    updated, count = re.subn(r"versionCode='%s'" % re.escape(old_code_text),
-                             "versionCode='%s'" % new_code_text, test_text)
-    if count != 2:
-        fail("test fixture versionCode='%s': expected 2 matches, found %d"
-             % (old_code_text, count))
-    test_text = updated
-    updated, count = re.subn(r'version_code"\], "%s"\)' % re.escape(old_code_text),
-                             'version_code"], "%s")' % new_code_text, test_text)
-    if count != 2:
-        fail("test fixture version_code assertion: expected 2 matches, found %d" % count)
-    test_text = updated
-    test_text = sub_once(test_text, r"expected %s \(%s\)" % (re.escape(old_version),
-                                                              re.escape(old_code_text)),
-                         "expected %s (%s)" % (version, new_code_text),
-                         "test fixture version mismatch message")
-    if old_version not in test_text:
-        fail("test fixture has no version %s to update" % old_version)
-    test_text = test_text.replace(old_version, version)
-    if old_version in test_text:
-        fail("test fixture still contains version %s" % old_version)
-    new_texts[ANDROID_CHECK_TEST] = test_text
 
     plan = read_text(root / PLAN)
     if old_version not in plan:

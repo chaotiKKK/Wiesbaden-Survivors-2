@@ -98,6 +98,14 @@ def unittest_modules(command: str) -> list[str]:
     return sorted(set(re.findall(r"Tools\.(test_[A-Za-z0-9_]+)", command)))
 
 
+REQUIRED_RELEASE_TEST_MODULES = (
+    "test_release_runner_fallback",
+    "test_release_147_ux",
+    "test_camera_impact_debug_gate",
+    "test_bump_release",
+)
+
+
 def check_python_tests_workflow(release_gate_command: str) -> list[str]:
     """Every release gate test module must also run in the Python-Tests workflow."""
     require(PYTHON_TESTS_PATH.is_file(),
@@ -128,9 +136,7 @@ def check_python_tests_workflow(release_gate_command: str) -> list[str]:
     require(not missing,
             "python tests workflow is missing release gate modules: %s"
             % ", ".join(missing))
-    required = ("test_release_runner_fallback", "test_release_147_ux",
-                "test_camera_impact_debug_gate", "test_bump_release")
-    missing_required = [name for name in required if name not in listed]
+    missing_required = [name for name in REQUIRED_RELEASE_TEST_MODULES if name not in listed]
     require(not missing_required,
             "python tests workflow is missing new test modules: %s"
             % ", ".join(missing_required))
@@ -535,10 +541,8 @@ def check_command_contract(workflow: dict[str, Any],
     require_text(test_gate_command, "Tools.test_android_download_plan", "release tool test gate")
     require_text(test_gate_command, "Tools.test_update_delta", "release tool test gate")
     require_text(test_gate_command, "Tools.test_check_android_arm64_device", "release tool test gate")
-    require_text(test_gate_command, "Tools.test_release_runner_fallback", "release tool test gate")
-    require_text(test_gate_command, "Tools.test_release_147_ux", "release tool test gate")
-    require_text(test_gate_command, "Tools.test_camera_impact_debug_gate", "release tool test gate")
-    require_text(test_gate_command, "Tools.test_bump_release", "release tool test gate")
+    for module in REQUIRED_RELEASE_TEST_MODULES:
+        require_text(test_gate_command, "Tools." + module, "release tool test gate")
     require_text(test_gate_command, "$LASTEXITCODE", "release tool test gate exit-code guard")
     require_text(test_gate_command, "throw", "release tool test gate failure guard")
     shipping = find_step(steps, "Build Shipping target", "Shipping build")
