@@ -76,3 +76,58 @@ beendet sich selbst (`QuitGame`).
   -ws2shakeoffproof -ws2shakeoptionsproof -ws2proofdir=<dieses Verzeichnis>`
   (`-ws2shakeoffproof` schaltet die Option nur für den Proof-Lauf an und
   speichert sie nicht).
+
+## Echter Lauf: Kamera-Impuls mit und ohne Option
+
+Zwei kurze echte Läufe (je 30 s, dann beendet; `L_Arena?autostart=1?arena=kurpark?hero=leonidas`,
+`-ws2fast=40 -ws2noevents -ws2threat=1 -ws2cameraimpacttrace`, je frisches
+`-UserDir` im Temp-Ordner):
+
+- `shakeoff_enabled_trace.txt` (mit `-ws2shakeoffproof`): `CAMERA IMPACT SEND
+  id=1 kind=critical origin=(-272.6,-437.5) dilation=0.15`, danach
+  `CAMERA IMPACT SKIP role=solo id=1 kind=critical reason=shakeoff`; kein
+  `CAMERA IMPACT APPLY` im Lauf.
+- `shakeoff_disabled_trace.txt` (ohne Schalter): `CAMERA IMPACT SEND id=1
+  kind=critical origin=(-272.4,-437.3) dilation=0.15`, danach `CAMERA IMPACT
+  APPLY role=solo id=1 kind=critical origin=(-272.4,-437.3) scale=0.103`.
+
+Alle sechs Impakt-Arten (Kill, Elite-Hit, Kritisch, Fähigkeit, Elite-Down,
+Boss-Down) deckt `WS2.Options.ScreenShakeOff.CameraImpact` ab.
+
+## Neustart-Beleg: Option bleibt über einen Neustart
+
+- `shakeoff_persist_set_trace.txt`: Lauf 1 klickt die Option `options_shake_off_persist`
+  (`UI PROOF CLICK`), `OPTIONS SHAKE PROOF … result=PASS`; die Einstellung wird im
+  User-Dir gespeichert.
+- `shakeoff_persist_restart_trace.txt`: Neustart mit demselben `-UserDir` und dem
+  Schalter `-ws2shakeoffpersist` (ohne Klick); `CAMERA IMPACT SKIP role=solo id=1
+  kind=critical reason=shakeoff`.
+
+## Zwei-Client-Lauf: SKIP (Option an) und APPLY (Option aus)
+
+Start über `-ws2testhost=1` und `-ws2testjoin=127.0.0.1:7790` mit
+`-ws2netverify=1 -ws2invuln=1 -ws2netwindow=30 -ws2cameraimpactproof=1`.
+Der Fixture-Typ läuft über `-ws2cameraimpactkind=kill|elitehit` (nur Debug,
+nur außerhalb Shipping). Option an: `Options ScreenShakeOff` gespeichert
+(User-Dir mit `ScreenShakeOff=True`); Option aus: eigenes Verzeichnis mit
+`ScreenShakeOff=False`.
+
+| Typ | Option an (SKIP) | Option aus (APPLY) | Trace |
+| --- | --- | --- | --- |
+| Kritisch | `SKIP role=host … kind=critical reason=shakeoff` | `APPLY role=host … kind=critical scale=0.744` | `netpair_critical_on_host_trace.txt`, `netpair_critical_off_host_trace.txt` |
+| Kill | `SKIP role=host … kind=kill reason=shakeoff` | `APPLY role=host … kind=kill scale=0.753` | `netpair_kill_on_host_trace.txt`, `netpair_kill_off_host_trace.txt` |
+| Elite-Hit | `SKIP role=host id=11 kind=elite-hit reason=shakeoff` | `APPLY role=host id=13 kind=elite-hit scale=1.000` | `netpair_elitehit_on_host_trace.txt`, `netpair_elitehit_off_host_trace.txt` |
+| Elite-Down | `SKIP role=host id=9 kind=elite-down reason=shakeoff` | `APPLY role=host id=10 kind=elite-down scale=1.000` | `netpair_elitehit_on_host_trace.txt` (An), `netpair_default_off_host_trace.txt` (Aus) |
+| Boss-Down | **offen**: `CAMERA IMPACT PROOF ERROR kind=boss-down reason=no_shared_space` (kein gemeinsamer Platz für den Boss-Radius im Zeitfenster) | offen | keine gültige Trace; siehe Abschnitt Offen |
+
+Die Kill-Fälle und der Elite-Fall zeigen je SKIP mit `reason=shakeoff`. Die
+Zeilen `CAMERA IMPACT SEND` und `CAMERA IMPACT FIXTURE` stehen im selben Trace.
+
+## Offen
+
+- Boss-Down ist mit diesem Fixture nicht belegt: Der Platz für den Boss-Radius
+  (≥ 110 px) war im Zeitfenster nie frei. Der Fixture wartet bis zu 12 s und
+  protokolliert dann `reason=no_shared_space`. Eine Lösung betrifft die
+  Fixture-Geometrie und ist eine eigene Entscheidung.
+- Android-Geräteabnahme, menschliche Testrunde, Release-Tag und GitHub-Release
+  sind nicht Teil dieses Belegs.

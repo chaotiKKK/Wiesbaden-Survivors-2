@@ -58,14 +58,15 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 	{
 		return;
 	}
-	++CameraImpactProofCasesDone;
 
 	const TCHAR* Kind = bBoss ? TEXT("boss-down") : TEXT("elite-down");
+
 	const WS2::FDatabase& Data = WS2::FDatabase::Get();
 	const WS2::FEnemyDef* Runner = Data.FindEnemy(TEXT("runner"));
 	const WS2::FBossDef* Boss = bBoss ? Data.FindBoss(TEXT("thermalquelle")) : nullptr;
 	if (!Runner || (bBoss && !Boss))
 	{
+		++CameraImpactProofCasesDone;
 		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT PROOF ERROR kind=%s reason=missing_definition"), Kind));
 		return;
 	}
@@ -75,9 +76,16 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 	FVector2D StrongPosition;
 	if (!FindSharedImpactPosition(*Arena, Host, Client, bBoss ? Boss->Radius : Runner->Radius, nullptr, StrongPosition))
 	{
+		// Wait for a free spot; give up after 12 s and count the case as done so the run ends.
+		if (ElapsedSeconds < TriggerTime + 12.0f)
+		{
+			return;
+		}
+		++CameraImpactProofCasesDone;
 		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT PROOF ERROR kind=%s reason=no_shared_space"), Kind));
 		return;
 	}
+	++CameraImpactProofCasesDone;
 	const int32 Strong = bBoss ? SpawnBoss(*Boss, StrongPosition, 1.f) : SpawnEnemy(*Runner, StrongPosition, true, true);
 	if (!Enemies.IsValidIndex(Strong))
 	{
@@ -108,4 +116,76 @@ void AWS2Crowd::TickCameraImpactProof(float ElapsedSeconds)
 	// Generate both effects through ordinary damage and defeat arbitration.
 	DamageEnemy(Strong, 100000.f, false, FVector2D::ZeroVector, 0.f);
 	DamageEnemy(Weak, 100000.f, false, FVector2D::ZeroVector, 0.f);
+}
+
+// Evidence fixture for the two kinds the default fixture does not produce:
+//   -ws2cameraimpactkind=kill      one ordinary runner defeated (EWS2CameraImpactKind::Kill)
+//   -ws2cameraimpactkind=elitehit  one elite runner hit but not defeated (EliteHit)
+// Runs once, after the default cases, and only with -ws2cameraimpactproof=<n>.
+void AWS2Crowd::TickCameraImpactKindProof(float ElapsedSeconds)
+{
+	static const FString Kind = []()
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2cameraimpactkind="), Value);
+		if (!Value.Equals(TEXT("kill"), ESearchCase::IgnoreCase) && !Value.Equals(TEXT("elitehit"), ESearchCase::IgnoreCase))
+		{
+			return FString();
+		}
+		return Value;
+	}();
+	static bool bDone = false;
+	if (Kind.IsEmpty() || bDone || !HasAuthority() || !Arena || !GameMode)
+	{
+		return;
+	}
+	if (ElapsedSeconds < 1.15f)
+	{
+		return;
+	}
+
+	const bool bKill = Kind.Equals(TEXT("kill"), ESearchCase::IgnoreCase);
+	const bool bEliteHit = !bKill;
+	const TCHAR* Label = bKill ? TEXT("kill") : TEXT("elite-hit");
+
+	const TArray<AWS2PlayerPawn*>& Pawns = GameMode->GetPlayerPawns();
+	if (Pawns.Num() < 1 || !IsValid(Pawns[0]))
+	{
+		return;
+	}
+
+	const WS2::FDatabase& Data = WS2::FDatabase::Get();
+	const WS2::FEnemyDef* Runner = Data.FindEnemy(TEXT("runner"));
+	if (!Runner)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT KIND PROOF ERROR kind=%s reason=missing_definition"), Label));
+		return;
+	}
+
+	const FVector2D Host = Pawns[0]->GetArenaPos();
+	const FVector2D Client = Pawns.Num() > 1 && IsValid(Pawns[1]) ? Pawns[1]->GetArenaPos() : Host;
+	FVector2D Position;
+	if (!FindSharedImpactPosition(*Arena, Host, Client, Runner->Radius, nullptr, Position))
+	{
+		if (ElapsedSeconds < 12.0f)
+		{
+			return;
+		}
+		bDone = true;
+		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT KIND PROOF ERROR kind=%s reason=no_shared_space"), Label));
+		return;
+	}
+	bDone = true;
+	const int32 Index = SpawnEnemy(*Runner, Position, bEliteHit, true);
+	if (!Enemies.IsValidIndex(Index))
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT KIND PROOF ERROR kind=%s reason=spawn"), Label));
+		return;
+	}
+
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("CAMERA IMPACT KIND FIXTURE kind=%s origin=(%.1f,%.1f)"),
+		Label, Position.X, Position.Y));
+	// Kill: lethal damage through ordinary defeat arbitration. Elite-hit: a small non-lethal hit.
+	DamageEnemy(Index, bKill ? 100000.f : 1.f, false, FVector2D::ZeroVector, 0.f);
 }

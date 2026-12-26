@@ -1,0 +1,814 @@
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY TRACE START
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE PC pid=19884 auth=1 netmode=0 netverify=1 window=10.5 pawn=none
+Failed to read file 'C:/Users/HP/AppData/Local/Temp/ws2_persist/user_off/Saved/SaveGames/WS2Profile.sav' error.
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE offer code=2ZR0-000H-WRAP address=127.0.0.1:7777
+LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,IP_JOIN heroes=19 arenas=2 address=127.0.0.1:7777
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=1.1.70 heroes=19 arenas=2 address=127.0.0.1:7777
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN HOST bind=127.0.0.1:7777 local=127.0.0.1:7777 arena=kurpark
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN ADVERTISE ip=127.0.0.1 gamePort=7777 discoveryPort=7779 arena=kurpark started=1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE code=2ZR0-000H-WRAP address=127.0.0.1:7777
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3 fog=1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] KURPARK COURTYARD style=authored ground=1 blocks=12 digest=cbe90e7a fence=20 pavilions=2 planters=0 fountains=2 lamps=8
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=runner variant=authored mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral atlas=/Game/Art/VAT/SM_RunnerFeral_VAT.SM_RunnerFeral_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.860 radius=11.0 vertexColors=1668 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=swarm variant=authored mesh=/Game/Art/Enemies/Slice/SM_SwarmBrood.SM_SwarmBrood atlas=/Game/Art/VAT/SM_SwarmBrood_VAT.SM_SwarmBrood_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.677 radius=8.0 vertexColors=1549 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=walker variant=authored mesh=/Game/Art/Enemies/Slice/SM_WalkerWeathered.SM_WalkerWeathered atlas=/Game/Art/VAT/SM_WalkerWeathered_VAT.SM_WalkerWeathered_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=24 scale=0.583 radius=14.0 vertexColors=1719 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] INVASION SAUCER mesh=SM_InvaderSaucer
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=shooter variant=legacy mesh=/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer atlas=None material=/Game/Art/M_WS2VAT.M_WS2VAT frames=0 scale=0.591 radius=12.0 vertexColors=0 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=spitter variant=authored mesh=/Game/Art/Enemies/Slice/SM_SpitterReservoir.SM_SpitterReservoir atlas=/Game/Art/VAT/SM_SpitterReservoir_VAT.SM_SpitterReservoir_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.638 radius=13.0 vertexColors=2092 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK VISUAL variant=armored forcedLegacy=0 mesh=/Game/Art/Enemies/Slice/SM_TankFieldArmor.SM_TankFieldArmor atlas=/Game/Art/VAT/SM_TankFieldArmor_VAT.SM_TankFieldArmor_VAT frames=24 tankFrame=-1 scale=1.276
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK PAINT mode=field material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT vertexColors=676
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=healer variant=authored mesh=/Game/Art/Enemies/Slice/SM_HealerMedic.SM_HealerMedic atlas=/Game/Art/VAT/SM_HealerMedic_VAT.SM_HealerMedic_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.864 radius=13.0 vertexColors=1794 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=mortar variant=authored mesh=/Game/Art/Enemies/Slice/SM_EnemyMortar.SM_EnemyMortar atlas=/Game/Art/VAT/SM_EnemyMortar_VAT.SM_EnemyMortar_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.725 radius=16.0 vertexColors=1458 fixedFrame=-1
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell slots=3 scale=0.576 visualR=26.86
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY SHADOW mode=1 mesh=Cylinder color=0.012,0.010,0.016
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA LOOK tonemap=aces bloom=0.60 threshold=0.10 film=0.92/0.50/0.30
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] HERO RIG hero=leonidas mesh=SK_Leonidas clip=SK_Leonidas_Anim height=109.0 grip=RightHand forwardYaw=102.7 source=meshy separateClips=0 clips=1
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=arena_mood_kurpark type=180 frame=0 source=world loc=0.0,0.0,0.0 volume=0.76 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324670.730450
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=wave type=5 frame=0 source=world loc=0.0,0.0,0.0 volume=0.28 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324670.731651
+[2026-12-26 01:02:06 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN START players=1 full=0 arena=kurpark hero=Leonidas run=FE69E13F46CBF622D82987984148A07A serial=1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PRUNE player pawns 1 -> 0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOGOUT WS2PlayerController_0 pawn=0 players=0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY TRACE START
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE PC pid=19884 auth=1 netmode=2 netverify=1 window=10.5 pawn=none
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE offer code=2ZR0-000H-WRAP address=127.0.0.1:7777
+Failed to read file 'C:/Users/HP/AppData/Local/Temp/ws2_persist/user_off/Saved/SaveGames/WS2Profile.sav' error.
+LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,IP_JOIN heroes=19 arenas=2 address=127.0.0.1:7777
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=1.1.70 heroes=19 arenas=2 address=127.0.0.1:7777
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3 fog=1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] KURPARK COURTYARD style=authored ground=1 blocks=12 digest=cbe90e7a fence=20 pavilions=2 planters=0 fountains=2 lamps=8
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=runner variant=authored mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral atlas=/Game/Art/VAT/SM_RunnerFeral_VAT.SM_RunnerFeral_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.860 radius=11.0 vertexColors=1668 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=swarm variant=authored mesh=/Game/Art/Enemies/Slice/SM_SwarmBrood.SM_SwarmBrood atlas=/Game/Art/VAT/SM_SwarmBrood_VAT.SM_SwarmBrood_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.677 radius=8.0 vertexColors=1549 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=walker variant=authored mesh=/Game/Art/Enemies/Slice/SM_WalkerWeathered.SM_WalkerWeathered atlas=/Game/Art/VAT/SM_WalkerWeathered_VAT.SM_WalkerWeathered_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=24 scale=0.583 radius=14.0 vertexColors=1719 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] INVASION SAUCER mesh=SM_InvaderSaucer
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=shooter variant=legacy mesh=/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer atlas=None material=/Game/Art/M_WS2VAT.M_WS2VAT frames=0 scale=0.591 radius=12.0 vertexColors=0 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=spitter variant=authored mesh=/Game/Art/Enemies/Slice/SM_SpitterReservoir.SM_SpitterReservoir atlas=/Game/Art/VAT/SM_SpitterReservoir_VAT.SM_SpitterReservoir_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.638 radius=13.0 vertexColors=2092 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK VISUAL variant=armored forcedLegacy=0 mesh=/Game/Art/Enemies/Slice/SM_TankFieldArmor.SM_TankFieldArmor atlas=/Game/Art/VAT/SM_TankFieldArmor_VAT.SM_TankFieldArmor_VAT frames=24 tankFrame=-1 scale=1.276
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK PAINT mode=field material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT vertexColors=676
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=healer variant=authored mesh=/Game/Art/Enemies/Slice/SM_HealerMedic.SM_HealerMedic atlas=/Game/Art/VAT/SM_HealerMedic_VAT.SM_HealerMedic_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.864 radius=13.0 vertexColors=1794 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=mortar variant=authored mesh=/Game/Art/Enemies/Slice/SM_EnemyMortar.SM_EnemyMortar atlas=/Game/Art/VAT/SM_EnemyMortar_VAT.SM_EnemyMortar_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.725 radius=16.0 vertexColors=1458 fixedFrame=-1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell slots=3 scale=0.576 visualR=26.86
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY SHADOW mode=1 mesh=Cylinder color=0.012,0.010,0.016
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA LOOK tonemap=aces bloom=0.60 threshold=0.10 film=0.92/0.50/0.30
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=david pawn=WS2PlayerPawn_0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=david pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=arena_mood_kurpark type=180 frame=0 source=world loc=0.0,0.0,0.0 volume=0.76 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324673.636960
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=wave type=5 frame=0 source=world loc=0.0,0.0,0.0 volume=0.28 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324673.637416
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN START players=1 full=0 arena=kurpark hero=David run=AAA8C7AE416A2EF157F11B99152D375D serial=1
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE START wave=uws2atmosphere loop=8.0 rate=22050 device=0
+[2026-12-26 01:02:09 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.00 boss=0.00 interior=0.00 targetCombat=0.00 targetBoss=0.00 alive=0 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:10 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=timed seconds=20.00 wave=1 bossPhase=0 timed=1 boss=0 directorTimed=1
+[2026-12-26 01:02:10 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER WAIT players=1
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.28 boss=0.00 interior=0.00 targetCombat=0.43 targetBoss=0.00 alive=3 bossAlive=0 nearest=482 playing=0 channelOpen=0
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=557 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324675.001596
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=764,439
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=764,439
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=557 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=1.581
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=859 source=world loc=-142.7,-246.7,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324675.524263
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_critical type=16 frame=859 source=world loc=-142.7,-246.7,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324675.525113
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=9.4 hp=14.6 pos=807,503
+NETVERIFY SERVER DAMAGE enemy=0 applied=9.4 hp=14.6 pos=807,503
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=1 kind=critical origin=(-142.7,-246.7) dilation=1.00
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=1 kind=critical origin=(-142.7,-246.7) scale=0.744
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=925 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324675.651852
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=807,503
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=807,503
+[2026-12-26 01:02:11 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=925 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=2.232
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_chitter variation=0 frame=1058 source=world loc=-138.8,-240.9,0.0 volume=0.293 channelOpen=0 audioDevice=0 soundEnabled=0 time=2.502
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=1135 source=world loc=-125.0,-220.7,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.087750
+NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=6.9 pos=825,529
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=6.9 pos=825,529
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=1260 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.302228
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=843,556
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=843,556
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=1260 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=2.882
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.57 boss=0.00 interior=0.00 targetCombat=0.69 targetBoss=0.00 alive=6 bossAlive=0 nearest=311 playing=0 channelOpen=0
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=1447 source=world loc=-80.0,-154.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.628347
+NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=-0.7 pos=870,596
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=-0.7 pos=870,596
+NETVERIFY SERVER KILL enemy=0 pos=870,596 alive=5
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=0 pos=870,596 alive=5
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=1447 source=world loc=-80.0,-154.5,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.631240
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=1447 source=world loc=-80.0,-154.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.631585
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=2 kind=kill origin=(-80.0,-154.5) dilation=1.00
+[2026-12-26 01:02:12 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=2 kind=kill origin=(-80.0,-154.5) scale=0.754
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=3 hits=3 kills=1 wallHits=0 misses=0 expired=0 hitsPerFire=1.00 missRate=0.0%
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=55 playerId=257 slot=0 collectorCumulative=1
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=55 playerId=257 slot=0 collectorCumulative=1
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=1587 source=world loc=47.7,33.5,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.879455
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=1628 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324676.951463
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1273,761
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1273,761
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=1628 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=3.531
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=1778 source=world loc=288.3,20.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324677.194281
+NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=18.1 pos=1238,771
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=18.1 pos=1238,771
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=2014 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324677.601780
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1180,786
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1180,786
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=2014 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=4.182
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=2103 source=world loc=211.0,41.6,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324677.735873
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=2103 source=world loc=211.0,41.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324677.736847
+NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=12.2 pos=1161,792
+[2026-12-26 01:02:13 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=12.2 pos=1161,792
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=3 kind=critical origin=(211.0,41.6) dilation=1.00
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=3 kind=critical origin=(211.0,41.6) scale=1.000
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.64 boss=0.00 interior=0.00 targetCombat=0.67 targetBoss=0.00 alive=8 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=2489 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.251095
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1138,798
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1138,798
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=2489 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=4.831
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=2541 source=world loc=175.5,51.2,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.335070
+NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=4.6 pos=1126,801
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=4.6 pos=1126,801
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=2710 source=world loc=52.7,116.4,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.588319
+[2026-12-26 01:02:14 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=2710 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=5.168
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=2822 source=world loc=109.6,69.1,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.769671
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=2822 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=5.350
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=2874 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.901811
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1071,816
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1071,816
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=2874 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=5.481
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=2879 source=world loc=121.2,66.0,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.916810
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=-3.0 pos=1071,816
+NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=-3.0 pos=1071,816
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=1 pos=1071,816 alive=9
+NETVERIFY SERVER KILL enemy=1 pos=1071,816 alive=9
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=2879 source=world loc=121.2,66.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.919101
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=2879 source=world loc=121.2,66.0,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.919625
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=56 playerId=257 slot=0 collectorCumulative=2
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=56 playerId=257 slot=0 collectorCumulative=2
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=2879 source=world loc=118.2,66.8,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324678.921734
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=4 kind=kill origin=(121.2,66.0) dilation=1.00
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=4 kind=kill origin=(121.2,66.0) scale=1.000
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.77 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=10 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=3223 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324679.552638
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=3223 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=6.132
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=3229 source=world loc=53.3,115.5,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324679.567360
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=3229 source=world loc=53.3,115.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324679.568144
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=18.1 pos=1003,866
+NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=18.1 pos=1003,866
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=5 kind=critical origin=(53.3,115.5) dilation=1.00
+[2026-12-26 01:02:15 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=5 kind=critical origin=(53.3,115.5) scale=1.000
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=3387 source=world loc=61.9,34.8,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324679.853389
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=3387 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=6.433
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=3489 source=world loc=59.8,105.5,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.034301
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=3489 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=6.614
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=3584 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.202074
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=3584 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=6.782
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=3591 source=world loc=53.3,115.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.216366
+NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=10.5 pos=1003,866
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=10.5 pos=1003,866
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=3765 source=world loc=32.5,85.3,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.528165
+[2026-12-26 01:02:16 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=3765 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=7.108
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=3971 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.852354
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=3971 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=7.432
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=3978 source=world loc=53.3,115.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.866336
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=2.8 pos=1003,866
+NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=2.8 pos=1003,866
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.80 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=14 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=4009 source=world loc=66.3,46.8,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324680.925642
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=4009 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=7.505
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=4120 source=world loc=59.8,105.5,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324681.105814
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=4120 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=7.686
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW expire oldStage=0
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=4358 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324681.503594
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=4358 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.083
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=4359 source=world loc=33.4,85.1,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324681.506818
+NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=18.1 pos=983,835
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=18.1 pos=983,835
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=4418 source=world loc=45.2,83.2,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324681.599668
+[2026-12-26 01:02:17 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=4418 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.180
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=11 hits=11 kills=2 wallHits=0 misses=0 expired=0 hitsPerFire=1.00 missRate=0.0%
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=4683 source=world loc=66.3,46.8,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324681.997109
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=4683 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.577
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=4796 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.151968
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=4796 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.732
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=4797 source=world loc=33.5,84.6,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.155196
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_critical type=16 frame=4797 source=world loc=33.5,84.6,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.155744
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=9.4 hp=8.7 pos=983,835
+NETVERIFY SERVER DAMAGE enemy=0 applied=9.4 hp=8.7 pos=983,835
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=6 kind=critical origin=(33.5,84.6) dilation=1.00
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=6 kind=critical origin=(33.5,84.6) scale=1.000
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=4810 source=world loc=59.8,105.5,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.178260
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=4810 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.758
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_walker type=147 frame=4956 source=world loc=49.6,95.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.358871
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=4956 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.358 channelOpen=0 audioDevice=0 soundEnabled=0 time=8.939
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.80 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=17 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_walker type=147 frame=5091 source=world loc=99.1,64.6,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.540049
+[2026-12-26 01:02:18 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=5091 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=9.120
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY TRACE START
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE PC pid=19884 auth=1 netmode=2 netverify=1 window=10.5 pawn=none
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_1 local=0 worldReady=1 players=1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=david pawn=WS2PlayerPawn_1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=david pawn=WS2PlayerPawn_1 players=2 mod=0
+NETVERIFY SERVER START players=2 arena=kurpark
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER START players=2 arena=kurpark
+NETVERIFY HOST BEGIN players=2 wave=1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST BEGIN players=2 wave=1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST WAVE -1 -> 1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PLAYERS -1 -> 2
+NETVERIFY HOST LOCAL pawn=WS2PlayerPawn_0 pos=V(X=77.78, Y=77.78, Z=42.00)
+NETVERIFY HOST WAVE -1 -> 1
+NETVERIFY HOST PLAYERS -1 -> 2
+NETVERIFY HOST MATERIALS -1 -> 56
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS -1 -> 56
+NETVERIFY HOST PICKUPS FLOOR -1 -> 0
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR -1 -> 0
+NETVERIFY HOST ENEMIES -1 -> 18
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES -1 -> 18
+NETVERIFY HOST PROJECTILES -1 -> 0
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES -1 -> 0
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=5242 source=WS2PlayerPawn_1 loc=-77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.808006
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=872,828 target=927,859
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=872,828 target=927,859
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=5243 source=world loc=-28.5,106.0,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.812980
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_critical type=16 frame=5243 source=world loc=-28.5,106.0,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.813524
+NETVERIFY SERVER DAMAGE enemy=9 applied=9.4 hp=14.6 pos=922,856
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=9 applied=9.4 hp=14.6 pos=922,856
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=5243 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.816227
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1028,828 target=1003,866
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=5243 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=9.391
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=7 kind=critical origin=(-28.5,106.0) dilation=1.00
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=5244 source=world loc=33.6,83.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.821476
+NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=1.1 pos=984,834
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=1.1 pos=984,834
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=5270 source=world loc=82.1,45.1,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324682.880587
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=5270 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=9.461
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=5355 source=world loc=45.8,80.9,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324683.063618
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=5355 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=9.643
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=5402 source=world loc=-38.9,100.0,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324683.163438
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=5402 source=WS2PlayerPawn_0 loc=77.8,77.8,42.0 volume=0.329 channelOpen=0 audioDevice=0 soundEnabled=0 time=9.743
+NETVERIFY HOST ENEMIES 18 -> 19
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 18 -> 19
+NETVERIFY SERVER TARGET pawn=WS2PlayerPawn_0 slot=0 enemy=0 pos=178,828 hp=24
+NETVERIFY SERVER TARGET pawn=WS2PlayerPawn_1 slot=1 enemy=1 pos=1722,828 hp=24
+NETVERIFY HOST ENEMIES 19 -> 2
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 19 -> 2
+[2026-12-26 01:02:19 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 2 -> 3
+NETVERIFY HOST ENEMIES 2 -> 3
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.56 boss=0.00 interior=0.00 targetCombat=0.40 targetBoss=0.00 alive=3 bossAlive=0 nearest=614 playing=0 channelOpen=0
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT FIXTURE kind=elite-down origin=(40.0,147.1) weak=(-40.0,147.1)
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit type=1 frame=5908 source=world loc=40.0,147.1,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324683.932499
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=3 applied=100000.0 hp=-99976.0 pos=990,897
+NETVERIFY SERVER DAMAGE enemy=3 applied=100000.0 hp=-99976.0 pos=990,897
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=3 pos=990,897 alive=4
+NETVERIFY SERVER KILL enemy=3 pos=990,897 alive=4
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=5908 source=world loc=40.0,147.1,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324683.934387
+NETVERIFY SERVER DAMAGE enemy=4 applied=100000.0 hp=-99976.0 pos=910,897
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=4 applied=100000.0 hp=-99976.0 pos=910,897
+NETVERIFY SERVER KILL enemy=4 pos=910,897 alive=3
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=4 pos=910,897 alive=3
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=8 kind=elite-down origin=(40.0,147.1) dilation=1.00
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=8 kind=elite-down origin=(40.0,147.1) scale=1.000
+NETVERIFY HOST PICKUPS FLOOR 0 -> 2
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 0 -> 2
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=57 playerId=258 slot=1 collectorCumulative=1
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=57 playerId=258 slot=1 collectorCumulative=1
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=5919 source=world loc=-52.5,124.1,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324683.960791
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=58 playerId=257 slot=0 collectorCumulative=3
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=58 playerId=257 slot=0 collectorCumulative=3
+NETVERIFY HOST MATERIALS 56 -> 58
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 56 -> 58
+NETVERIFY HOST PICKUPS FLOOR 2 -> 0
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 2 -> 0
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_chitter variation=1 frame=6003 source=world loc=668.0,77.8,0.0 volume=0.268 channelOpen=0 audioDevice=0 soundEnabled=0 time=10.665
+NETVERIFY HOST ENEMIES 3 -> 4
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 3 -> 4
+NETVERIFY HOST ENEMIES 4 -> 5
+[2026-12-26 01:02:20 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 4 -> 5
+NETVERIFY HOST KEY A pressed move=1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST KEY A pressed move=1
+NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=4 materials=58 enemies=5
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=4 materials=58 enemies=5
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=6510 source=WS2PlayerPawn_0 loc=88.9,58.6,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324684.825320
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1039,809 target=1508,828
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1039,809 target=1508,828
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=6510 source=WS2PlayerPawn_0 loc=88.9,58.6,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.405
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=6557 source=WS2PlayerPawn_1 loc=-77.8,77.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324684.897667
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=872,828 target=402,828
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=872,828 target=402,828
+NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 2
+NETVERIFY SERVER MOVED pawn=WS2PlayerPawn_0 local=1 distance=60 pos=V(X=107.93, Y=25.56, Z=42.00)
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER MOVED pawn=WS2PlayerPawn_0 local=1 distance=60 pos=V(X=107.93, Y=25.56, Z=42.00)
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE INPUT pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 forward=0.00 right=1.00
+NETVERIFY SERVER INPUT pawn=WS2PlayerPawn_1 forward=0.00 right=1.00
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER INPUT pawn=WS2PlayerPawn_1 forward=0.00 right=1.00
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=stride_rustle variation=0 frame=6615 source=WS2PlayerPawn_0 loc=124.2,-2.6,42.0 volume=0.093 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.578
+NETVERIFY SERVER MOVED pawn=WS2PlayerPawn_1 local=0 distance=60 pos=V(X=-107.95, Y=130.04, Z=42.00)
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER MOVED pawn=WS2PlayerPawn_1 local=0 distance=60 pos=V(X=-107.95, Y=130.04, Z=42.00)
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE MOVE pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 distance=60 pos=V(X=-107.95, Y=130.04, Z=42.00)
+NETVERIFY HOST ENEMIES 5 -> 6
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 5 -> 6
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=0 frame=6714 source=WS2PlayerPawn_0 loc=160.4,-65.3,42.0 volume=0.264 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.755
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=gear_rattle variation=0 frame=6714 source=WS2PlayerPawn_0 loc=160.4,-65.3,42.0 volume=0.085 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.755
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=1 frame=6795 source=WS2PlayerPawn_1 loc=-160.3,220.7,42.0 volume=0.177 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.905
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=stride_rustle variation=1 frame=6805 source=WS2PlayerPawn_0 loc=195.5,-126.0,42.0 volume=0.100 channelOpen=0 audioDevice=0 soundEnabled=0 time=11.927
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=6820 source=world loc=482.2,54.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.370462
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=18.1 pos=1432,805
+NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=18.1 pos=1432,805
+NETVERIFY HOST PROJECTILES 2 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 2 -> 1
+NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=18.1 pos=475,843
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=18.1 pos=475,843
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.60 boss=0.00 interior=0.00 targetCombat=0.73 targetBoss=0.00 alive=6 bossAlive=0 nearest=192 playing=0 channelOpen=0
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=6881 source=WS2PlayerPawn_0 loc=221.9,-171.9,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.476968
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1172,578 target=1143,414
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1172,578 target=1143,414
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=6881 source=WS2PlayerPawn_0 loc=221.9,-171.9,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.057
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=2 frame=6906 source=WS2PlayerPawn_0 loc=230.4,-186.5,42.0 volume=0.266 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.098
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=gear_rattle variation=1 frame=6906 source=WS2PlayerPawn_0 loc=230.4,-186.5,42.0 volume=0.085 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.098
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=6927 source=WS2PlayerPawn_1 loc=-205.7,299.4,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.547740
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=744,1049 target=493,855
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=744,1049 target=493,855
+NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 6 -> 7
+NETVERIFY HOST ENEMIES 6 -> 7
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=6981 source=world loc=202.6,-308.1,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.633964
+NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=12.1 pos=1153,442
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=12.1 pos=1153,442
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 2 -> 1
+NETVERIFY HOST PROJECTILES 2 -> 1
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=0 frame=7004 source=WS2PlayerPawn_1 loc=-230.3,342.0,42.0 volume=0.161 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.248
+[2026-12-26 01:02:21 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=stride_rustle variation=2 frame=7017 source=WS2PlayerPawn_0 loc=265.4,-247.2,42.0 volume=0.100 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.269
+NETVERIFY SERVER PICKUP spawned pos=917,1132 amount=7
+NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=7139 source=world loc=-427.6,138.4,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.853071
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7139 source=world loc=-427.6,138.4,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324685.853810
+NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=12.2 pos=522,888
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=5.9 hp=12.2 pos=522,888
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=9 kind=critical origin=(-427.6,138.4) dilation=1.00
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=1 frame=7142 source=WS2PlayerPawn_0 loc=300.8,-308.5,42.0 volume=0.266 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.443
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=gear_rattle variation=2 frame=7142 source=WS2PlayerPawn_0 loc=300.8,-308.5,42.0 volume=0.085 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.443
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=2 frame=7218 source=WS2PlayerPawn_1 loc=-300.5,463.6,42.0 volume=0.143 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.592
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=stride_rustle variation=0 frame=7226 source=WS2PlayerPawn_0 loc=335.7,-369.0,42.0 volume=0.100 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.614
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=8 materials=66 playerId=258 slot=1 collectorCumulative=9
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=8 materials=66 playerId=258 slot=1 collectorCumulative=9
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=7234 source=world loc=-266.3,447.4,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.054805
+NETVERIFY HOST MATERIALS 58 -> 66
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 58 -> 66
+NETVERIFY HOST PICKUPS FLOOR 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 7 -> 8
+NETVERIFY HOST ENEMIES 7 -> 8
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7258 source=WS2PlayerPawn_0 loc=354.5,-401.5,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.126176
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1304,349 target=1230,429
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1304,349 target=1230,429
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=7258 source=WS2PlayerPawn_0 loc=354.5,-401.5,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.706
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7269 source=WS2PlayerPawn_1 loc=-338.8,529.8,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.199479
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=611,1280 target=522,888
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=611,1280 target=522,888
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 2
+NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=0 frame=7270 source=WS2PlayerPawn_0 loc=370.5,-429.3,42.0 volume=0.266 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.784
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=gear_rattle variation=0 frame=7270 source=WS2PlayerPawn_0 loc=370.5,-429.3,42.0 volume=0.085 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.784
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=7276 source=world loc=293.2,-336.3,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.232840
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7276 source=world loc=293.2,-336.3,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.233555
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=6.2 pos=1243,414
+NETVERIFY SERVER DAMAGE enemy=2 applied=5.9 hp=6.2 pos=1243,414
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=10 kind=critical origin=(293.2,-336.3) dilation=1.00
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=10 kind=critical origin=(293.2,-336.3) scale=1.000
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 2 -> 1
+NETVERIFY HOST PROJECTILES 2 -> 1
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=1 frame=7314 source=WS2PlayerPawn_1 loc=-370.9,585.6,42.0 volume=0.125 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.937
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=stride_rustle variation=1 frame=7320 source=WS2PlayerPawn_0 loc=406.0,-489.0,42.0 volume=0.097 channelOpen=0 audioDevice=0 soundEnabled=0 time=12.958
+NETVERIFY HOST ENEMIES 8 -> 9
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 8 -> 9
+NETVERIFY SERVER RESERVE pawn=WS2PlayerPawn_0 slot=0 enemy=9 pos=977,261 hp=120
+NETVERIFY SERVER RESERVE pawn=WS2PlayerPawn_1 slot=1 enemy=10 pos=954,1396 hp=120
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 9 -> 11
+NETVERIFY HOST ENEMIES 9 -> 11
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7409 source=world loc=-421.5,198.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.613197
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=4.6 pos=528,948
+NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=4.6 pos=528,948
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=footstep_thud variation=2 frame=7412 source=WS2PlayerPawn_0 loc=456.4,-489.0,42.0 volume=0.154 channelOpen=0 audioDevice=0 soundEnabled=0 time=13.205
+[2026-12-26 01:02:22 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=gear_rattle variation=1 frame=7412 source=WS2PlayerPawn_0 loc=456.4,-489.0,42.0 volume=0.050 channelOpen=0 audioDevice=0 soundEnabled=0 time=13.205
+NETVERIFY HOST KEY A released
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST KEY A released
+NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=4 materials=66 enemies=11
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=4 materials=66 enemies=11
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7469 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.777928
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1271,389
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1271,389
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=7469 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=13.357
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=21 hits=22 kills=4 wallHits=0 misses=0 expired=0 hitsPerFire=1.05 missRate=0.0%
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7492 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.848328
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=528,983
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=528,983
+NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 2
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.71 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=11 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7540 source=world loc=350.0,-383.0,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.970716
+NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=-1.4 pos=1300,367
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=2 applied=7.6 hp=-1.4 pos=1300,367
+NETVERIFY SERVER KILL enemy=2 pos=1300,367 alive=10
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=2 pos=1300,367 alive=10
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=7540 source=world loc=350.0,-383.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.975208
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=7540 source=world loc=350.0,-383.0,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324686.975827
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=11 kind=kill origin=(350.0,-383.0) dilation=1.00
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=11 kind=kill origin=(350.0,-383.0) scale=0.999
+NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 11 -> 10
+NETVERIFY HOST ENEMIES 11 -> 10
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 2 -> 1
+NETVERIFY HOST PROJECTILES 2 -> 1
+NETVERIFY HOST ENEMIES 10 -> 11
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 10 -> 11
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=67 playerId=257 slot=0 collectorCumulative=4
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=67 playerId=257 slot=0 collectorCumulative=4
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=7590 source=world loc=445.3,-456.9,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.104801
+NETVERIFY HOST MATERIALS 66 -> 67
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 66 -> 67
+NETVERIFY HOST PICKUPS FLOOR 1 -> 0
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 1 -> 0
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7669 source=world loc=-422.4,295.7,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.270291
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=-3.0 pos=528,1046
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=0 pos=528,1046 alive=10
+NETVERIFY SERVER DAMAGE enemy=0 applied=7.6 hp=-3.0 pos=528,1046
+NETVERIFY SERVER KILL enemy=0 pos=528,1046 alive=10
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=7669 source=world loc=-422.4,295.7,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.273712
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=7669 source=world loc=-422.4,295.7,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.274706
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=12 kind=kill origin=(-422.4,295.7) dilation=1.00
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+NETVERIFY HOST PICKUPS FLOOR 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 11 -> 10
+NETVERIFY HOST ENEMIES 11 -> 10
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7731 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.426624
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1398,280
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1398,280
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=7731 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=14.006
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT PROOF ERROR kind=boss-down reason=no_shared_space
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=7735 source=world loc=448.9,-470.6,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.443169
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7735 source=world loc=448.9,-470.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.444768
+NETVERIFY SERVER DAMAGE enemy=4 applied=5.9 hp=12.1 pos=1399,279
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=4 applied=5.9 hp=12.1 pos=1399,279
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=13 kind=critical origin=(448.9,-470.6) dilation=1.00
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=13 kind=critical origin=(448.9,-470.6) scale=1.000
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 10 -> 11
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 10 -> 11
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7754 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.499724
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=897,1396
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=897,1396
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:23 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST FIRE KEY pressed
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST FIRE KEY pressed
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7919 source=world loc=-78.4,646.0,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324687.901824
+NETVERIFY SERVER DAMAGE enemy=10 applied=3.8 hp=116.2 pos=872,1396
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=10 applied=3.8 hp=116.2 pos=872,1396
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE ACTION fire pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 weapon=pistol
+NETVERIFY HOST ENEMIES 11 -> 12
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 11 -> 12
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=7987 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.076608
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1399,279
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1399,279
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=7987 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=14.656
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=7992 source=world loc=448.9,-470.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.092087
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=4 applied=7.6 hp=4.5 pos=1399,279
+NETVERIFY SERVER DAMAGE enemy=4 applied=7.6 hp=4.5 pos=1399,279
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8017 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.150981
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=856,1396
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=856,1396
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST ENEMIES 12 -> 13
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 12 -> 13
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=timer_tick variation=0 frame=8130 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.160 channelOpen=0 audioDevice=0 soundEnabled=0 time=15.004
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.79 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=13 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8161 source=world loc=-115.7,646.0,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.503041
+NETVERIFY SERVER DAMAGE enemy=10 applied=3.8 hp=112.4 pos=834,1396
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=10 applied=3.8 hp=112.4 pos=834,1396
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8253 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.726787
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1399,279
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1399,279
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=8253 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=15.306
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:24 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8258 source=world loc=448.9,-470.6,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.744906
+NETVERIFY SERVER DAMAGE enemy=4 applied=7.6 hp=-3.2 pos=1399,279
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=4 applied=7.6 hp=-3.2 pos=1399,279
+NETVERIFY SERVER KILL enemy=4 pos=1399,279 alive=12
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=4 pos=1399,279 alive=12
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=8258 source=world loc=448.9,-470.6,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.748372
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=8258 source=world loc=448.9,-470.6,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.749101
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=68 playerId=257 slot=0 collectorCumulative=5
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=68 playerId=257 slot=0 collectorCumulative=5
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=8258 source=world loc=451.8,-472.1,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.751047
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=14 kind=kill origin=(448.9,-470.6) dilation=1.00
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=14 kind=kill origin=(448.9,-470.6) scale=1.000
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 67 -> 68
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 13 -> 12
+NETVERIFY HOST MATERIALS 67 -> 68
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 13 -> 12
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=7 materials=68 enemies=12
+NETVERIFY HOST STATE players=2 wave=1 levels=1,1 kills=7 materials=68 enemies=12
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8275 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.798700
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=652,1360
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=652,1360
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=8283 source=world loc=478.8,-443.7,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.823583
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=0 frame=8283 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=15.404
+NETVERIFY HOST ENEMIES 12 -> 13
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 12 -> 13
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8313 source=world loc=-317.0,615.2,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324688.902084
+NETVERIFY SERVER DAMAGE enemy=3 applied=5.9 hp=12.1 pos=633,1365
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=3 applied=5.9 hp=12.1 pos=633,1365
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=wave type=5 frame=8479 source=world loc=0.0,0.0,0.0 volume=0.28 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.281444
+NETVERIFY SERVER WAVE SHIFT 1 -> 2
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER WAVE SHIFT 1 -> 2
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=timed seconds=25.00 wave=2 bossPhase=0 timed=1 boss=0 directorTimed=1
+NETVERIFY HOST WAVE 1 -> 2
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST WAVE 1 -> 2
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8520 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.376883
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=8520 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=15.956
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=8521 source=world loc=477.5,-444.9,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.384473
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8521 source=world loc=477.5,-444.9,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.385490
+NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=12.2 pos=1427,305
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=5.9 hp=12.2 pos=1427,305
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=15 kind=critical origin=(477.5,-444.9) dilation=1.00
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=15 kind=critical origin=(477.5,-444.9) scale=1.000
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8542 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.449814
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=565,1385
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=565,1385
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8547 source=world loc=-385.1,634.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.468340
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=3 applied=5.9 hp=6.2 pos=565,1385
+NETVERIFY SERVER DAMAGE enemy=3 applied=5.9 hp=6.2 pos=565,1385
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 13 -> 14
+[2026-12-26 01:02:25 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 13 -> 14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW expire oldStage=0
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT KIND PROOF ERROR kind=critical reason=unknown_kind
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=8726 source=world loc=479.9,-456.7,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324689.895669
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=1 frame=8726 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=16.476
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.80 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=14 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8780 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.027055
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=8780 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=16.607
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=8781 source=world loc=477.5,-444.9,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.034946
+NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=4.6 pos=1427,305
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=4.6 pos=1427,305
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=8801 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.101385
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=565,1385
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=565,1385
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY SERVER DAMAGE enemy=3 applied=7.6 hp=-1.4 pos=565,1385
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=3 applied=7.6 hp=-1.4 pos=565,1385
+NETVERIFY SERVER KILL enemy=3 pos=565,1385 alive=14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=3 pos=565,1385 alive=14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=8806 source=world loc=-385.1,634.5,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.119326
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=8806 source=world loc=-385.1,634.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.120425
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=69 playerId=258 slot=1 collectorCumulative=10
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=69 playerId=258 slot=1 collectorCumulative=10
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=8806 source=world loc=-386.9,635.0,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.123333
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=16 kind=kill origin=(-385.1,634.5) dilation=1.00
+NETVERIFY HOST MATERIALS 68 -> 69
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 68 -> 69
+NETVERIFY HOST ENEMIES 15 -> 14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 15 -> 14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=8969 source=world loc=-380.1,640.4,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.573770
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9007 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.677832
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=9007 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=17.257
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=9008 source=world loc=477.5,-444.9,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.685387
+NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=-3.0 pos=1427,305
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=1 applied=7.6 hp=-3.0 pos=1427,305
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=1 pos=1427,305 alive=14
+NETVERIFY SERVER KILL enemy=1 pos=1427,305 alive=14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=9008 source=world loc=477.5,-444.9,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.688271
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=9008 source=world loc=477.5,-444.9,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.689366
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=70 playerId=257 slot=0 collectorCumulative=6
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=70 playerId=257 slot=0 collectorCumulative=6
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=9008 source=world loc=478.8,-451.4,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.690990
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=17 kind=kill origin=(477.5,-444.9) dilation=1.00
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=17 kind=kill origin=(477.5,-444.9) scale=1.000
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 69 -> 70
+NETVERIFY HOST MATERIALS 69 -> 70
+NETVERIFY HOST ENEMIES 15 -> 14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 15 -> 14
+[2026-12-26 01:02:26 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9024 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.748710
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=582,1389
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=582,1389
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST STATE players=2 wave=2 levels=1,1 kills=9 materials=70 enemies=14
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST STATE players=2 wave=2 levels=1,1 kills=9 materials=70 enemies=14
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=9032 source=world loc=-368.2,639.0,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.778698
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=9032 source=world loc=-368.2,639.0,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324690.780283
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=6 applied=5.9 hp=18.1 pos=582,1389
+NETVERIFY SERVER DAMAGE enemy=6 applied=5.9 hp=18.1 pos=582,1389
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=18 kind=critical origin=(-368.2,639.0) dilation=1.00
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 14 -> 15
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9271 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.327948
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=2 frame=9271 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=17.907
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=9272 source=world loc=480.2,-447.5,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.334812
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=9272 source=world loc=480.2,-447.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.335837
+NETVERIFY SERVER DAMAGE enemy=8 applied=5.9 hp=12.1 pos=1430,302
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=8 applied=5.9 hp=12.1 pos=1430,302
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=19 kind=critical origin=(480.2,-447.5) dilation=1.00
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=19 kind=critical origin=(480.2,-447.5) scale=1.000
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9292 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.400850
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=569,1391
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=569,1391
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 15 -> 16
+NETVERIFY HOST ENEMIES 15 -> 16
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_critical type=16 frame=9295 source=world loc=-380.8,640.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.414292
+NETVERIFY SERVER DAMAGE enemy=6 applied=12.2 hp=5.9 pos=569,1391
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=6 applied=12.2 hp=5.9 pos=569,1391
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.80 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=16 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:27 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=9396 source=world loc=-392.7,642.0,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.644692
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=36 hits=38 kills=9 wallHits=0 misses=0 expired=0 hitsPerFire=1.06 missRate=0.0%
+NETVERIFY HOST ENEMIES 16 -> 17
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 16 -> 17
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=9525 source=world loc=-384.4,625.6,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.976586
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9525 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.978177
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=0 frame=9525 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=18.557
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=9526 source=world loc=480.2,-447.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324691.988431
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=8 applied=7.6 hp=4.5 pos=1430,302
+NETVERIFY SERVER DAMAGE enemy=8 applied=7.6 hp=4.5 pos=1430,302
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9548 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.049527
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=569,1391
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=569,1391
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER DAMAGE enemy=6 applied=7.6 hp=-1.8 pos=569,1391
+NETVERIFY SERVER DAMAGE enemy=6 applied=7.6 hp=-1.8 pos=569,1391
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=6 pos=569,1391 alive=16
+NETVERIFY SERVER KILL enemy=6 pos=569,1391 alive=16
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=9552 source=world loc=-380.8,640.5,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.066749
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=9552 source=world loc=-380.8,640.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.067432
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=71 playerId=258 slot=1 collectorCumulative=11
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_1 amount=1 materials=71 playerId=258 slot=1 collectorCumulative=11
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=9552 source=world loc=-382.9,640.8,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.070354
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=20 kind=kill origin=(-380.8,640.5) dilation=1.00
+NETVERIFY HOST MATERIALS 70 -> 71
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 70 -> 71
+NETVERIFY HOST ENEMIES 17 -> 16
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 17 -> 16
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST PROJECTILES 1 -> 0
+NETVERIFY HOST ENEMIES 16 -> 17
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 16 -> 17
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=9777 source=world loc=470.9,-445.8,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.611837
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=enemy_swing variation=2 frame=9777 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.360 channelOpen=0 audioDevice=0 soundEnabled=0 time=19.191
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9782 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.629533
+NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-E7C2386E47D pawn=WS2PlayerPawn_0 manual=0 kind=projectile hits=1 from=1437,261 target=1446,302
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 sfx=weapon_action variation=1 frame=9782 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.110 channelOpen=0 audioDevice=0 soundEnabled=0 time=19.208
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=hit_weapon_pistol type=98 frame=9783 source=world loc=480.2,-447.5,0.0 volume=0.19 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.637455
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER KILL enemy=8 pos=1430,302 alive=16
+NETVERIFY SERVER KILL enemy=8 pos=1430,302 alive=16
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=kill type=2 frame=9783 source=world loc=480.2,-447.5,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.639994
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_break type=85 frame=9783 source=world loc=495.8,-448.0,0.0 volume=0.30 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.640998
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=bresche_shatter type=86 frame=9783 source=world loc=480.2,-447.5,0.0 volume=0.33 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.642454
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=flow_stage_up type=75 frame=9783 source=WS2PlayerPawn_0 loc=486.7,-489.0,42.0 volume=0.28 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.643051
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=72 playerId=257 slot=0 collectorCumulative=7
+NETVERIFY SERVER PICKUP collected by=WS2PlayerPawn_0 amount=1 materials=72 playerId=257 slot=0 collectorCumulative=7
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=pickup type=3 frame=9783 source=world loc=481.3,-454.9,12.0 volume=0.15 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.644347
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=21 kind=kill origin=(480.2,-447.5) dilation=1.00
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT APPLY role=host id=21 kind=kill origin=(480.2,-447.5) scale=1.000
+NETVERIFY HOST MATERIALS 71 -> 72
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST MATERIALS 71 -> 72
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 17 -> 16
+NETVERIFY HOST ENEMIES 17 -> 16
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=weapon_pistol type=17 frame=9799 source=WS2PlayerPawn_1 loc=-425.5,646.0,42.0 volume=0.20 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324692.698506
+NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=534,1355
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY SERVER FIRE owner=Omenbert-566F38F148C pawn=WS2PlayerPawn_1 manual=0 kind=projectile hits=1 from=524,1396 target=534,1355
+NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 0 -> 1
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMERA IMPACT SEND id=22 kind=critical origin=(-385.2,626.0) dilation=1.00
+NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST PROJECTILES 1 -> 0
+[2026-12-26 01:02:28 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 16 -> 17
+NETVERIFY HOST ENEMIES 16 -> 17
+NETVERIFY HOST STATE players=2 wave=2 levels=1,1 kills=11 materials=72 enemies=17
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST STATE players=2 wave=2 levels=1,1 kills=11 materials=72 enemies=17
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO STAGE3 AMBIENCE combat=0.80 boss=0.00 interior=0.00 targetCombat=0.80 targetBoss=0.00 alive=17 bossAlive=0 nearest=-1 playing=0 channelOpen=0
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] AUDIO TRIGGER sfx=danger_melee_runner type=146 frame=9942 source=world loc=-395.9,631.3,0.0 volume=0.31 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=17324693.055935
+NETVERIFY HOST ENEMIES 17 -> 18
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST ENEMIES 17 -> 18
+NETVERIFY HOST COMPLETE players=2 playersNow=2 wave=2 maxLevel=1 materials=72 pickups=1 enemies=18
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY HOST COMPLETE players=2 playersNow=2 wave=2 maxLevel=1 materials=72 pickups=1 enemies=18
+ - Result=HostClosedConnection, ErrorContext="HostClosedConnection"
+ - Result=Cleanup, ErrorContext="Cleanup"
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PRUNE player pawns 1 -> 0
+[2026-12-26 01:02:29 pid=19884 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOGOUT WS2PlayerController_0 pawn=1 players=0

@@ -1568,6 +1568,7 @@ void AWS2GameMode::NetVerifyTick(float RealTime)
 	}
 #if !UE_BUILD_SHIPPING
 	Crowd->TickCameraImpactProof(T);
+	Crowd->TickCameraImpactKindProof(T);
 #endif
 
 	if (bNetVerifySpawned && !bNetVerifyPickupSpawned && T >= 3.0f && PlayerPawns.Num() > 1 && IsValid(PlayerPawns[1]))

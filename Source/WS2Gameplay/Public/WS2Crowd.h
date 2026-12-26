@@ -337,6 +337,7 @@ public:
 
 	void RunStatCombatProof(AWS2PlayerPawn* Shooter);
 	void TickCameraImpactProof(float ElapsedSeconds);
+	void TickCameraImpactKindProof(float ElapsedSeconds);
 
 	void SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
 		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,

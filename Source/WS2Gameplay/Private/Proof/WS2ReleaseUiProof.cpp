@@ -3279,6 +3279,12 @@ void AWS2PlayerController::TickReleaseProof()
 		{
 			if (Now < Opt.At) return;
 			const TSharedPtr<SButton> Row = FindReleaseSettingRow(OptRoot, TEXT("Bildschirm-Erschütterung aus"));
+			// Persistence proof (-ws2shakeoffpersist=1): click the real row once so the
+			// normal save path writes "ScreenShakeOff" into GameUserSettings.ini.
+			if (WS2_PROOF_FLAG("ws2shakeoffpersist") && Row.IsValid() && !WS2InterfaceStyle::ScreenShakeOffEnabled())
+			{
+				ClickReleaseButton(Row, TEXT("options_shake_off_persist"));
+			}
 			const FString RowText = ReleaseButtonText(Row);
 			const bool bEnabled = WS2InterfaceStyle::ScreenShakeOffEnabled();
 			const TSharedPtr<STextBlock> Help = FindReleaseTextBlock(OptRoot, TEXT("BILDSCHIRM-ERSCHÜTTERUNG AUS unterdrückt"));
