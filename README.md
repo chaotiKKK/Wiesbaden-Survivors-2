@@ -1,10 +1,10 @@
-﻿Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.70 für Windows und Android (25. Dezember 2026).
+﻿Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.71 für Windows und Android (26. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.70:** **[Windows x64 1.1.70 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.70/WiesbadenSurvivors2-1.1.70-Windows-x64.zip)** · **[Android ARM64 1.1.70 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.70/WiesbadenSurvivors2-1.1.70-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.70](Docs/Release/v1.1.70/NOTIZEN.md)
+**Aktuelle Downloads 1.1.71:** **[Windows x64 1.1.71 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.71/WiesbadenSurvivors2-1.1.71-Windows-x64.zip)** · **[Android ARM64 1.1.71 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.71/WiesbadenSurvivors2-1.1.71-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.71](Docs/Release/v1.1.71/NOTIZEN.md)
 
-**Release 1.1.70 (25. Dezember 2026):** Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“ mit Schaden und Anteil je Waffe und Schadensweg auf dem Ergebnis-Bildschirm) und die Option „Bildschirm-Erschütterung aus“ (Standard: AUS) unter LESBARKEIT UND FARBEN, die Kamera-Impulse durch Waffen, Treffer, Explosionen und Boss-Aktionen vollständig unterdrückt. Enthalten ist die 1.1.69-Grafik-Politur (Filmkurve, selektiver Bloom, Höhennebel, Bodenrauschen). Version 1.1.70, Android-Versionscode 87. Der lokale Release-Lauf bestand mit Shipping, Editor, BuildCookRun, Windows-ZIP (427.574.821 Bytes), Android-APK (232.954.059 Bytes), Delta 1.1.69 → 1.1.70 (101.500.310 Bytes) und Update-Simulation (30 Einträge, kein neuer Download nach Neustart). Die Release-Notizen stehen in [Docs/Release/v1.1.70/NOTIZEN.md](Docs/Release/v1.1.70/NOTIZEN.md).
+**Release 1.1.71 (26. Dezember 2026):** Wartungsupdate. Spiel, Balance und Bedienung sind wie in 1.1.70; verbessert sind die Release-Werkzeuge (`--draft-only`, Ersatz-Runner). Enthalten ist alles aus 1.1.70 (Ergebnisstatistik „SCHADEN JE QUELLE“, Option „Bildschirm-Erschütterung aus“). Details: [Docs/Release/v1.1.71/NOTIZEN.md](Docs/Release/v1.1.71/NOTIZEN.md).
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia, Sebastian und das Wiesbadener Team verteidigen sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der Quellstand baut mit **Unreal Engine 5.9.0**.
 
@@ -38,13 +38,18 @@ Die folgende Aufnahme entstand mit dem Proof-Orbit `-ws2sebboorbit`: Die Kamera 
 
 Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Die Aufnahmen stammen aus den Quellständen 1.1.67 und 1.1.68 (1280×720 für Entwickler, Titel und Charakterauswahl; 1920×1080 für Shop und Bosskampf); für 1.1.69 und 1.1.70 wurde die Galerie nicht neu aufgenommen. Das Shop-Bild zeigt die Shop-Ansicht vor den Fusionszeilen; Belege für die 1.1.68-Fusionszeilen stehen unter `Docs/evidence/shop-rows-20261225/`, Sichtbelege der 1.1.69-Grafikpolitur unter `Docs/evidence/visual-look-20261225/` und der 1.1.70-Ergebnisstatistik samt Optionszeile unter `Docs/evidence/release-1.1.70-20261225/INDEX.md`.
 
-## Was ist neu in 1.1.70
+## Was ist neu in 1.1.71
+
+- **Wartungsupdate:** Spiel, Balance und Bedienung bleiben wie in 1.1.70. Version 1.1.71, Android-Versionscode 88.
+- **Release-Werkzeuge:** Neuer Schalter `--draft-only` für einen geprüften privaten Entwurf ohne Veröffentlichung; Ersatz-Runner über die Repository-Variable `RELEASE_RUNNER_LABELS` (Anleitung: [Docs/Runner-Ersatz.md](Docs/Runner-Ersatz.md)).
+
+### Enthalten aus 1.1.70
 
 - **Ergebnisstatistik nach dem Lauf:** Der Ergebnis-Bildschirm zeigt nach Sieg und Niederlage den Block **SCHADEN JE QUELLE** direkt unter „Beste Waffe“. Jede Zeile nennt Quelle, Schaden und Anteil am Gesamtschaden (z. B. `Löschwasserstrahl · 91 Schaden · 100 %`), sortiert nach Schaden. Die Quellen sind die im Lauf genutzten Waffen (Flächen- und Explosionsschaden zählt zu der Waffe bzw. Quelle, die ihn ausgelöst hat), Heldenschaden als eigene Zeile `Heldenfähigkeit` und Spielerschaden ohne Waffenzuordnung (z. B. Henry) als `Ohne Zuordnung`. Es erscheinen höchstens fünf Einzelquellen; weitere Quellen bündelt eine Sammelzeile `Weitere Quellen (N)` mit Anzahl, Schaden und Anteil. Die Werte werden pro Lauf gesammelt (`WS2RunDamage`), überleben den Ergebnis-Bildschirm, werden für die Koop-Anzeige mitgeführt und bei jedem neuen Lauf auf null gesetzt; ohne Schaden bleibt der Block ausgeblendet. Die Waffenliste im Rundenbericht kommt aus derselben Aufstellung.
 - **Option „Bildschirm-Erschütterung aus“ (Standard: AUS):** In `OPTIONEN` → `LESBARKEIT UND FARBEN` direkt unter „Angriffswarnung für normale Gegner“ (auch im Pausenmenü). Eingeschaltet unterdrückt sie jeden Kamera-Impuls (Wackeln und Schub) aus Waffen, Treffern, Explosionen und Boss-Aktionen vollständig (`AWS2ArenaCamera::ApplyCombatImpact`, Trace `shakeoff`); mit AUS bleibt alles wie bisher. Blitze, Klänge, Schaden, Warnungen und die Bewegungsdämpfung (`KAMERAEFFEKTE`) bleiben unverändert. Gespeichert in `GameUserSettings.ini` unter `[WS2.Interface] ScreenShakeOff`; ein vollständiges Zurücksetzen der Optionen stellt AUS wieder her.
 - **Touch-Ergebnisbildschirm:** Auf Touch-Geräten scrollt der Ergebnis-Bildschirm bei voller Designgröße (760 px) in einer Scroll-Box mit sichtbarer Scrollleiste, statt das Panel per Fit-to-Screen zu schrumpfen; dadurch bleiben Fortschritt, Ziel, Beste Waffe, Quellenblock, Todes-Coach, Bericht und Buttons bei Text 100 % und 135 % lesbar und überdecken sich nicht. Desktop behält das eingepasste Panel.
 - **Tests und Belege:** Neue UE-Automationstests `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`, `WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`, `WS2.Options.ScreenShakeOff.Persistence` und `WS2.Options.ScreenShakeOff.CameraImpact` prüfen Sortierung, Anteile, deutsche Benennung, Sammelzeile, Anzeige auf Sieg und Niederlage, die Rücksetzung zwischen zwei Läufen, das echte Slate-Layout bei 100 % und 135 % Text ohne Textüberdeckung (inklusive Scrollen zum Quellenblock und Todes-Coach), den Klick auf die echte Optionszeile, die Persistenz und die Kamera-Unterdrückung für alle Impulsarten. Sichtbelege (Sieg Desktop 1920×1080 mit einer und mit mehreren Quellen, Sieg Touch 1600×720 bei Text 100 % oben und unten sowie 135 %, Niederlage Touch 135 % mit Quellenblock und Todes-Coach, Optionszeile) und Startparameter stehen unter [Docs/evidence/release-1.1.70-20261225/INDEX.md](Docs/evidence/release-1.1.70-20261225/INDEX.md).
-- **Version:** 1.1.70, Android-Versionscode 87. Das Windows-Update von 1.1.69 auf 1.1.70 liegt lokal als Delta vor; die Veröffentlichung (Tag und GitHub-Release) steht noch aus.
+- **Version:** 1.1.70, Android-Versionscode 87. Veröffentlicht als GitHub-Release `v1.1.70`.
 
 ### Enthalten aus 1.1.69
 
@@ -104,19 +109,22 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 
 ## Lokale Paketprüfsummen
 
-Stand der lokalen `Dist`-Pakete (1.1.70). Delta 1.1.69 → 1.1.70: 101.504.088 Bytes (`WiesbadenSurvivors2-1.1.69-to-1.1.70-Windows-x64-delta.zip`).
+Stand der lokalen `Dist`-Pakete (1.1.71). Delta 1.1.70 → 1.1.71: 101.503.336 Bytes (`WiesbadenSurvivors2-1.1.70-to-1.1.71-Windows-x64-delta.zip`).
+
+- **Android-APK 1.1.71 (`WiesbadenSurvivors2-1.1.71-Android-arm64.apk`):** 232.953.395 Bytes, SHA-256 `C29B7719A7EF8CC17DA91590C65FF28C1F286FB7ECCA72FCD58E470B8B7E1538`, Versionscode 88, minSdk 26, targetSdk 36.
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3  427578596  WiesbadenSurvivors2-1.1.70.zip
-FBE0BEE8D2AB2EEAA9A8C8CD8F53B163F86342FD5C884CC76948CA979C3E3BCC   76855024  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
-E325CAAF940451C071FE42B650FA1E4D92AEF438218F082E4F0DA8A5ABCDA631   21828121  WiesbadenSurvivors2-1.1.70-engine-extras.zip
-365000404046725C24AF6678D611DA48A9B3E2C3ED20A9875136D58BF7190BE2        319  WiesbadenSurvivors2-1.1.70.sha256
+b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e  427577845  WiesbadenSurvivors2-1.1.71.zip
+a80f35fba8e481d4f014ada10bf2ee098ad0f13cad9aff2e86d1a7b88bb86dab   76773838  WiesbadenSurvivors2-1.1.71-debug-symbols.zip
+a89a7f1b720d8cfda65ed9a5d0579f36723d4d4c46f7a8180af324c38b141639   21828121  WiesbadenSurvivors2-1.1.71-engine-extras.zip
+45564e5f5fdc7e1a5ee6181541ea292fcf61024774dc53805d7646530c8de6e3        319  WiesbadenSurvivors2-1.1.71.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
 ## Frühere Releases
 
+- **1.1.70 (26. Dezember 2026):** Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“), scrollbarer Touch-Ergebnisbildschirm und Option „Bildschirm-Erschütterung aus“. [Notizen](Docs/Release/v1.1.70/NOTIZEN.md)
 - **1.1.69 (25. Dezember 2026):** Grafik-Politur: leicht nachgeschärfte Filmkurve, Bloom nur für helle Effekte, Höhennebel in der Stimmung jeder Arena, prozedurales Bodenrauschen; enthält die 1.1.68-Neuerungen (Angriffswarnung für normale Gegner, Shop-Fusionsvorschau). [Notizen](Docs/Release/v1.1.69/NOTIZEN.md)
 - **1.1.68 (25. Dezember 2026):** Option „Angriffswarnung für normale Gegner“ mit lauteren, klareren Warntönen; Shop-Fusionsvorschau mit Gewinnen und fehlenden Partnern. Nicht separat veröffentlicht, enthalten in 1.1.69. [Notizen](Docs/Release/v1.1.68/NOTIZEN.md)
 - **1.1.67 (25. Dezember 2026):** HUD und Kamera aufgeräumt, Fusiongewinne bei der Waffe, fester Brotato-Kamerastil, Denise McKay, prozedurale Laufanimation. [Notizen](Docs/Release/v1.1.67/NOTIZEN.md)

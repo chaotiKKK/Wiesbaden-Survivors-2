@@ -1,3 +1,27 @@
+﻿## Release 1.1.71 (26. Dezember 2026)
+
+1.1.71 ist ein Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in
+1.1.70. Version `1.1.71`, Android-Versionscode `88`; Details in
+`Docs/Release-1.1.71.md` und `Docs/Release/v1.1.71/NOTIZEN.md`.
+
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.71
+  --ue-root D:/Epic-Unreal/UE_5.9` → Exit 0, `RELEASE_ALL_OK v1.1.71 verified
+  and public (9 assets)`; Beleg `Build/release_all_1.1.71_local.log`. Der
+  Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
+  `DOWNLOAD_SIZE_OK 1.1.71 apk_bytes=232953395 budget_bytes=285000000
+  headroom_bytes=52046605`; Delta 1.1.70 → 1.1.71 `PASS` (6 geändert,
+  0 entfernt); Update-Simulation 1.1.70 → 1.1.71 `PASS` (531.277.262 Bytes,
+  30 Einträge, kein neuer Download nach Neustart).
+- **Windows-ZIP 1.1.71:** 427.577.845 Bytes, SHA-256
+  `b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e`.
+- **Android-APK 1.1.71:** 232.953.395 Bytes, SHA-256
+  `c29b7719a7ef8cc17da91590c65ff28c1f286fb7ecca72fcd58e470b8b7e1538`, Paket
+  `de.wiesbadensurvivors.ws2`, Versionscode 88, native `arm64-v8a`.
+- **Release-Werkzeuge:** `--draft-only` in `Tools/release_all.py`;
+  `RELEASE_RUNNER_LABELS`-Fallback für den Runner (`Docs/Runner-Ersatz.md`).
+- **Menschliche Testrunden bleiben offen:** Telefon-Testrunde und LAN-Test mit
+  zwei Geräten (`Docs/Plan-Naechstes-Release.md`).
+
 ## Release 1.1.70 (26. Dezember 2026)
 
 1.1.70 bringt die Ergebnisstatistik nach dem Lauf („SCHADEN JE QUELLE“) mit

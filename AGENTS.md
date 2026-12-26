@@ -52,55 +52,34 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.70** (`StoreVersion=87`, Android version code 87), built
-locally on 26 December 2026 from the final state with the touch result layout
-fix and published as public latest (tag `v1.1.70`). It adds the post-run damage statistics (`SCHADEN JE QUELLE` on
-the result screen after victory and defeat): `WS2Core/WS2RunDamage` builds up
-to five source rows sorted by damage (weapons from the run-wide weapon credit,
-`Heldenfähigkeit` for hero ability damage, `Ohne Zuordnung` for
-player-attributed damage without weapon origin) plus one aggregate row
-`Weitere Quellen (N)`; shares refer to the full total and the block is hidden
-without damage. Run-wide counters live in `AWS2Crowd`
-(`GetRunWeaponDamageByWeapon`, `GetRunAbilityDamage`,
-`GetRunUnattributedDamageForPlayer`), reset in `ResetForRun()`, travel in
-`FWS2RunState`/`FWS2CoopPlayer` after the outcome and feed the run report
-weapons. It also adds the off-by-default option "Bildschirm-Erschütterung
-aus" (`OPTIONEN` → `LESBARKEIT UND FARBEN`, `WS2.Interface` key
-`ScreenShakeOff`, non-shipping proof flag `ws2shakeoffproof`), which makes
-`AWS2ArenaCamera::ApplyCombatImpact` skip every camera shake/punch (trace
-reason `shakeoff`, sequence stays unconsumed) while flash scale, impact
-motion scale, sound, damage and warnings stay unchanged. All 1.1.69 work is
-included: visual polish (retuned film curve, selective bloom, per-mood height
-fog, floor wash noise) and the 1.1.68 features (off-by-default danger markers
-with louder cues, shop fusion preview). Local release run
-(`Tools/release_all.py --version 1.1.70 ... --stop-after-sim`) is recorded in
-`Build/release_all_1.1.70_final_local.log` (`RELEASE_ALL_LOCAL_OK v1.1.70`);
-Android hosts gate `ANDROID_ARTIFACT_OK 1.1.70`, device check Poco F7 Pro
-`ANDROID_ARM64_ACCEPTANCE_OK` (fresh install and update 1.1.69 -> 1.1.70 with
-preserved data, `Docs/evidence/android-device-20261226-1.1.70/INDEX.md`);
-UE automation `WS2.` 243/243 Success
-(including `WS2.UI.Result.DamageBreakdown`, `WS2.RunStats.ResultBreakdown`,
-`WS2.UI.Result.DamageBreakdownLayout`, `WS2.Options.ScreenShakeOff.UiRow`,
-`WS2.Options.ScreenShakeOff.Persistence`, `WS2.Options.ScreenShakeOff.CameraImpact`),
-443 Python tests OK (2 environment skips). Touch result screen now scrolls at
-full design width in an `SScrollBox` (desktop keeps the fitted `SScaleBox`);
-the measured height reserve for >100 % text applies to the desktop panel only.
-The non-shipping run-outcome proof
-now expects the arena-rule starting materials on restart
-(`WS2ArenaRules::StartMaterialsFor(ArenaId, StartingMaterials)`, e.g. kurpark
-+8 = 54). Local `Dist` holds the final 1.1.70 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.70. See `Docs/Release/v1.1.70/NOTIZEN.md`,
-`Docs/Release-1.1.70.md`, `Build/release_all_1.1.70_final_local.log`,
-`Build/automation_1.1.70.log`, `Build/unittest_1.1.70.log`,
-`Docs/evidence/release-1.1.70-20261225/` and
-`Docs/evidence/android-device-20261226-1.1.70/` for changes, checks, sizes and
-SHA-256 values. The Android preflight gate checks the 1.1.70 package in local
-`Dist`. The manual human test round (BINKA-40 audibility, Flash receiver,
-game feel and LAN co-op on the phone) is the user's remaining step. Runner
-`WS2-HP-UE59` is offline.
+Current build: **1.1.71** (`StoreVersion=88`, Android version code 88), built
+locally on 26 December 2026 and published as public latest (tag `v1.1.71`).
+1.1.71 is a maintenance release: game, balance and controls are the same as
+1.1.70. It adds `--draft-only` to `Tools/release_all.py` (full publish path up
+to a verified private draft; refuses an already public release; cannot be
+combined with `--stop-after-sim`; ends with `RELEASE_ALL_DRAFT_OK`) and the
+`RELEASE_RUNNER_LABELS` fallback for the release runner
+(`Docs/Runner-Ersatz.md`). Tests cover both: `Tools/test_release_flow.py` and
+`Tools/test_release_runner_fallback.py`. Local release run
+(`Tools/release_all.py --version 1.1.71 --ue-root D:/Epic-Unreal/UE_5.9`) is
+recorded in `Build/release_all_1.1.71_local.log` (`RELEASE_ALL_OK v1.1.71
+verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.71 apk_bytes=232953395
+budget_bytes=285000000`, delta 1.1.70 -> 1.1.71 with 6 changed entries).
+Local `Dist` holds the final 1.1.71 packages, so the `DIST_ARTIFACTS` blocks
+describe 1.1.71. See `Docs/Release/v1.1.71/NOTIZEN.md` and
+`Docs/Release-1.1.71.md` for changes, sizes and SHA-256 values. The manual
+human test round (phone test round and the two-device LAN test, see
+`Docs/Plan-Naechstes-Release.md`) is the user's remaining step. Runner
+`WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to use a replacement
+runner.
 
-Previous release: **1.1.69** (`StoreVersion=86`, Android version code 86, tag
-`v1.1.69`, built locally on 25 December 2026 and published as public latest):
+
+Previous release: **1.1.70** (`StoreVersion=87`, Android version code 87, tag
+`v1.1.70`, published as public latest): post-run damage statistics (`SCHADEN JE
+QUELLE`) and the off-by-default option "Bildschirm-Erschütterung aus"; see
+`Docs/Release/v1.1.70/NOTIZEN.md`. Earlier release: **1.1.69**
+(`StoreVersion=86`, Android version code 86, tag `v1.1.69`, built locally on
+25 December 2026 and published as public latest):
 visual polish — retuned film curve on `AWS2ArenaCamera` (engine-default ACES
 `ToneCurveAmount=1` and `SceneFringeIntensity=0` stay; FilmSlope 0.92 vs 0.88,
 FilmToe 0.50 vs 0.55, FilmShoulder 0.30 vs 0.26), selective bloom only on
@@ -541,10 +520,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-8D2F2D73BF8468D8365D4592195822FFC1ADC41D9F7F856041272B0E064C23B3  427578596  WiesbadenSurvivors2-1.1.70.zip
-FBE0BEE8D2AB2EEAA9A8C8CD8F53B163F86342FD5C884CC76948CA979C3E3BCC   76855024  WiesbadenSurvivors2-1.1.70-debug-symbols.zip
-E325CAAF940451C071FE42B650FA1E4D92AEF438218F082E4F0DA8A5ABCDA631   21828121  WiesbadenSurvivors2-1.1.70-engine-extras.zip
-365000404046725C24AF6678D611DA48A9B3E2C3ED20A9875136D58BF7190BE2        319  WiesbadenSurvivors2-1.1.70.sha256
+b0821ca34060de95b11470ef6203815b68d35c5f5e465f03d6ddc834f29add5e  427577845  WiesbadenSurvivors2-1.1.71.zip
+a80f35fba8e481d4f014ada10bf2ee098ad0f13cad9aff2e86d1a7b88bb86dab   76773838  WiesbadenSurvivors2-1.1.71-debug-symbols.zip
+a89a7f1b720d8cfda65ed9a5d0579f36723d4d4c46f7a8180af324c38b141639   21828121  WiesbadenSurvivors2-1.1.71-engine-extras.zip
+45564e5f5fdc7e1a5ee6181541ea292fcf61024774dc53805d7646530c8de6e3        319  WiesbadenSurvivors2-1.1.71.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
