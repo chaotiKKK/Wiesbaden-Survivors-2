@@ -31,6 +31,22 @@ class CameraImpactDebugGateTest(unittest.TestCase):
         self.assertIn('Value.Equals(TEXT("elitehit"), ESearchCase::IgnoreCase)', text)
         self.assertIn("return FString();", text)
 
+    def test_boss_fixture_is_flag_gated_and_called_only_outside_shipping(self):
+        game_mode = GAMEMODE.read_text(encoding="utf-8")
+        start = game_mode.index("#if !UE_BUILD_SHIPPING\n\tCrowd->TickCameraImpactProof(T);")
+        end = game_mode.index("#endif", start)
+        self.assertIn("Crowd->TickCameraImpactProof(T);", game_mode[start:end])
+        self.assertNotIn("Crowd->TickCameraImpactProof(T);", game_mode[:start] + game_mode[end:])
+
+        text = FIXTURE.read_text(encoding="utf-8")
+        # The command-line flag must gate the whole fixture before any boss work runs.
+        self.assertIn('TEXT("ws2cameraimpactproof=")', text)
+        self.assertIn("if (!bRequested || !HasAuthority()", text)
+        # Both boss-only changes must stay behind the boss case.
+        self.assertIn("if (bBoss && FVector2D::Distance(", text)
+        self.assertIn("if (bBoss && Enemies.IsValidIndex(Strong))", text)
+        self.assertNotIn("TMPDBG", text)
+
     def test_no_search_probe_lines_remain(self):
         text = FIXTURE.read_text(encoding="utf-8")
         self.assertNotIn("KIND PROOF GATE", text)
