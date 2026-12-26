@@ -34,13 +34,15 @@ Zielmarkierungen, bündelt alle Markierungsfarben in der zentralen Palette
   Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
 - **Prüfungen:** Editor-Build `RELEASE_BUILD_OK steps=3 attempts=3`
-  (`Build/release_all_1.1.73_local.log`); UE-Automation `WS2.Combat.Evade`
-  2 Tests, 0 Fehler (`Build/automation_evade_1.1.73.log`),
-  `WS2.Visual.GroundMarkers.NoYellowAmber` 1 Test, 0 Fehler
-  (`Build/automation_markers_1.1.73.log`); Python-Tests 369 Tests OK,
+  (`Build/release_all_1.1.73_local.log`); UE-Automation 20 Tests in 9 Gruppen
+  (Flow, Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
+  BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
+  (`Build/automation_marker_suites_1.1.73.log`); Python-Tests 369 Tests OK,
   1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); GitHub-Python-Tests auf Tag
-  `d8694cf`: Lauf `51979400395` `success`; Windows-Release-Lauf `51979403555`
-  wegen offline Runner `WS2-HP-UE59` abgebrochen;
+  `v1.1.73` (Commit `baf8506`): Lauf `51984476710` `success`;
+  Windows-Release-Lauf `51984740444` wegen offline Runner `WS2-HP-UE59`
+  abgebrochen; der Tag zeigt auf den Testfix-Commit `baf8506`, die
+  Release-Binärdateien sind unverändert;
   `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.73 (90)`;
   `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;
   `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;

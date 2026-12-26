@@ -69,9 +69,10 @@ and `Docs/Release-1.1.73.md` for changes, sizes and SHA-256 values. The manual
 human test round (phone test round and the two-device LAN test, see
 `Docs/Plan-Naechstes-Release.md`) is the user's remaining step. Runner
 `WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to use a replacement
-runner. Python-Tests on tagged commit `d8694cf` passed (run 51979400395); the
-queued tag `Windows release` run 51979403555 was cancelled because the runner
-is offline.
+runner. Python-Tests on tagged commit `baf8506` passed (run 51984476710); the
+queued tag `Windows release` run 51984740444 was cancelled because the runner
+is offline. The tag points at the test-fix commit; the release binaries are
+unchanged.
 
 Previous release: **1.1.72** (`StoreVersion=89`, Android version code 89, tag
 `v1.1.72`, published as public latest): removed the last gold ground circles
@@ -547,6 +548,6 @@ Generating an asset:
   locally because the runner is still offline; their queued tag runs were
   cancelled. Later releases through `v1.1.73` were also built, verified and
   published locally; the queued tag `Windows release` run for `v1.1.73`
-  (`51979403555`) was cancelled, while the tag `Python-Tests` run
-  (`51979400395`) passed. A real two-device LAN session has not been exercised
+  (`51984740444`) was cancelled, while the tag `Python-Tests` run
+  (`51984476710`) passed. A real two-device LAN session has not been exercised
   in this checkout. Do not claim the device session as verified.

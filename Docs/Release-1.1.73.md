@@ -19,18 +19,21 @@ Endstand aus dem Release-Lauf vom 26. Dezember 2026:
   Update-Simulation: 531.239.308 Bytes, 30 Einträge, kein neuer Download nach
   Neustart.
 - Tests: Python-Tests (369 Tests OK, 1 Umgebungs-Skip;
-  `Build/unittest_1.1.73.log`); UE-Automation `WS2.Combat.Evade`
-  (2 Tests, 0 Fehler; `Build/automation_evade_1.1.73.log`) und
-  `WS2.Visual.GroundMarkers.NoYellowAmber` (1 Test, 0 Fehler;
-  `Build/automation_markers_1.1.73.log`); `Tools/bump_release.py --check`
-  `VERSION_SYNC_OK 1.1.73 (90)`, `Tools/package_windows_release.py --check-docs`
-  `DOC_ARTIFACTS_OK`, `Tools/check_release_workflow.py`
-  `RELEASE_WORKFLOW_PREFLIGHT_OK`, `Tools/check_android_release.py --version
-  1.1.73` `ANDROID_ARTIFACT_OK`.
-- GitHub-CI auf Tag `v1.1.73` (Commit `d8694cf`): `Python-Tests` Lauf
-  `51979400395` `success` (16 Testmodule inkl. `Tools.test_marker_palette`);
-  `Windows release` Lauf `51979403555` abgebrochen, weil der selbst gehostete
-  Runner `WS2-HP-UE59` offline ist.
+  `Build/unittest_1.1.73.log`); UE-Automation 20 Tests in 9 Gruppen (Flow,
+  Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
+  BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
+  (`Build/automation_marker_suites_1.1.73.log`; Einzelläufe
+  `Build/automation_evade_1.1.73.log`, `Build/automation_markers_1.1.73.log`);
+  `Tools/bump_release.py --check` `VERSION_SYNC_OK 1.1.73 (90)`,
+  `Tools/package_windows_release.py --check-docs` `DOC_ARTIFACTS_OK`,
+  `Tools/check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`,
+  `Tools/check_android_release.py --version 1.1.73` `ANDROID_ARTIFACT_OK`.
+- GitHub-CI auf Tag `v1.1.73` (Commit `baf8506`): `Python-Tests` Lauf
+  `51984476710` `success` (16 Testmodule inkl. `Tools.test_marker_palette`);
+  `Windows release` Lauf `51984740444` abgebrochen, weil der selbst gehostete
+  Runner `WS2-HP-UE59` offline ist. Der Tag wurde nach dem Testfix für die
+  Flow-Aura-Erwartungen auf `baf8506` gesetzt; die Release-Binärdateien sind
+  unverändert und der Lauf `--verify-only` bestätigte sie.
 - Lokaler Lauf: `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`;
   `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954271 budget_bytes=285000000
   headroom_bytes=52045729`; Veröffentlichung als GitHub-Release `v1.1.73`
