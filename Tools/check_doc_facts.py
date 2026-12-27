@@ -12,11 +12,12 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   gelb.", "goldene Bodenkreise ... entfernt").  An exemption must govern the
   colour claim: it counts before or inside the match, or directly after it as
   an affirmative removal verb (policy key ``postfix_exemptions``) or a direct
-  copula negation ("Gelb ist nicht die Markierungsfarbe.").  A negation must sit
-  directly before the colour word; a later "und nicht ...", "und nicht
-  entfernt", "und war früher rot", "sowie kein ..." or "nicht nur gelb" does
-  not exempt a positive claim.  Historic words count only before the colour in
-  the same clause segment.
+  copula negation with a predicate nominal ("Gelb ist nicht die
+  Markierungsfarbe."); a negated removal state ("Gelb ist nicht entfernt.") is
+  flagged.  A negation must sit directly before the colour word; a later "und
+  nicht ...", "und nicht entfernt", "und war früher rot", "sowie kein ..." or
+  "nicht nur gelb" does not exempt a positive claim.  Historic words count only
+  before the colour in the same clause segment.
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 
@@ -113,8 +114,9 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
 COLOUR_WORD = re.compile(
     r"(?i)\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\w*)?\b"
 )
-COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden")
-DIRECT_FILLERS = r"(?:(?:mehr|länger|die|der|das|ein|eine|einen|einem|einer)\s+)?"
+COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden",
+                "is", "are")
+DIRECT_FILLERS = r"(?:(?:mehr|länger|die|der|das|ein|eine|einen|einem|einer|the|a|an|any)\s+)?"
 COLOUR_LIST_GAP = re.compile(r"[\s,/]*(?:(?:und|oder|and|or|nor)\b[\s,/]*)?", re.IGNORECASE)
 LOOKBACK = 24
 
@@ -164,9 +166,11 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     ("Die Markierung ist nicht gelb.") or a governing/history word before it in
     the clause ("Historisch war die Markierung gelb.") exempts the claim.  After
     the match only an affirmative removal verb ("wurden entfernt") or a direct
-    copula negation ("Gelb ist nicht ...") exempts it.  A later "und nicht gut
-    sichtbar", "und nicht entfernt", "und war früher rot" or "nicht nur gelb"
-    does not.  Exemptions must sit in the same clause segment as the colour.
+    copula negation with a predicate nominal ("Gelb ist nicht die
+    Markierungsfarbe.") exempts it; "Gelb ist nicht entfernt." stays flagged.
+    A later "und nicht gut sichtbar", "und nicht entfernt", "und war früher
+    rot" or "nicht nur gelb" does not.  Exemptions must sit in the same clause
+    segment as the colour.
     """
     for pattern in colour_patterns:
         for match in pattern.finditer(line):
@@ -215,7 +219,10 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
     negation_source = r"\b(?:" + "|".join(policy["colour"]["negation_words"]) + r")\b"
     negation = re.compile(negation_source, re.IGNORECASE)
     direct_before = re.compile(rf"(?:{negation_source})\s+{DIRECT_FILLERS}$", re.IGNORECASE)
-    direct_after = re.compile(rf"\s*(?:{negation_source})(?!\s+nur\b)", re.IGNORECASE)
+    removal_source = "|".join(policy["colour"].get("postfix_exemptions", [])) or r"(?!x)x"
+    direct_after = re.compile(
+        rf"\s*(?:{negation_source})(?!\s+(?:nur\b|(?:mehr\s+|länger\s+|wieder\s+)?(?:{removal_source})))",
+        re.IGNORECASE)
     splitters = re.compile(policy["colour"].get(
         "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
     for relative in colour_documents(root, policy):

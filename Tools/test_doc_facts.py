@@ -121,6 +121,14 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Die Markierung ist gelb und wurde nie entfernt.",
             "Der Rahmen ist gelb und wurde nicht umgestellt.",
             "Früher war die Markierung rot, heute ist sie gelb.",
+            "Gelb ist nicht entfernt.",
+            "Gelb ist nicht abgelöst.",
+            "Gelb ist nicht umgestellt.",
+            "Gelb ist nicht mehr entfernt.",
+            "The HUD is yellow.",
+            "The marker is yellow.",
+            "The marker is yellow and not removed.",
+            "Yellow is not removed.",
         )
         for sentence in flagged:
             with self.subTest(sentence=sentence):
@@ -146,6 +154,8 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Die gelbe Markierung wurde entfernt.",
             "Goldene Bodenkreise wurden entfernt.",
             "The palette has no yellow/gold/amber entries (removed previously).",
+            "The marker is not yellow.",
+            "Gelb ist nicht die Markierungsfarbe.",
         )
         for sentence in allowed:
             with self.subTest(sentence=sentence):

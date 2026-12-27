@@ -41,10 +41,13 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen müssen die
   Farbaussage im selben Satzteil regieren: Verneinung direkt vor der
   Farbnennung, regierendes Historien-/Entfernungswort davor, bejahendes
-  Entfernungsverb direkt danach oder direkte Verneinung „Gelb ist nicht …“;
-  Historienwörter zählen nur vor der Farbnennung; ein späteres „und nicht …“,
-  „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“ lässt eine
-  positive Aussage nicht durch) und Zahlen gegen `Content/Data`;
+  Entfernungsverb direkt danach oder direkte Verneinung mit Prädikatsnomen
+  „Gelb ist nicht die Markierungsfarbe.“; die Verneinung eines
+  Entfernungszustands wird gemeldet; Historienwörter zählen nur vor der
+  Farbnennung; ein späteres „und
+  nicht …“, „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“
+  lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
+  „yellow“) und Zahlen gegen `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
   historischen Arbeitsstände sind ausgenommen.

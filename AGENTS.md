@@ -369,10 +369,12 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   enforces `Config/WS2DocFactsPolicy.json`: colour claims in all current docs
   (an exemption must govern the claim in the same clause segment: a negation
   directly before the colour word, a governing history/removal word before it,
-  an affirmative removal verb directly after it, or a direct copula negation;
-  history words count only before the colour; a later "und nicht ...", "und
-  nicht entfernt", "und war früher rot" or "sowie kein ..." does not exempt a
-  positive claim) and totals
+  an affirmative removal verb directly after it, or a direct copula negation
+  with a predicate nominal ("Gelb ist nicht die Markierungsfarbe."); a negated
+  removal state is flagged; history words count only before the colour; a
+  later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
+  kein ..." does not exempt a positive claim; colour names include English
+  "yellow") and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
