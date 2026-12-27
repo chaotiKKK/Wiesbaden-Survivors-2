@@ -420,8 +420,12 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   clauses (after a finite preceding clause across dash, slash, ampersand or
   plus, and across comma or dash when the next colour starts its own
   predicate without a longer list or conjunction); parenthetical follow-ups
-  after removal do not negate it, double absence (nicht ohne) counts as a
-  positive claim, and post-clause history modifiers have no fixed word limit)
+  after removal do not negate it, double absence (nicht ohne/not without)
+  counts as a positive claim only when a negation directly precedes the
+  absence (fillers allowed between, hedges such as unbedingt/necessarily do
+  not assert the colour), while a repeated absence in a list across slash,
+  ampersand or plus stays negating, and post-clause history modifiers have
+  no fixed word limit)
   and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:

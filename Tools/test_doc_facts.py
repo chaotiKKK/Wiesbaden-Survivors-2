@@ -1728,6 +1728,40 @@ class DocFactsInjectionTests(unittest.TestCase):
             ),
         )
 
+    def test_round9_repeated_absence_lists_and_direct_double_absence(self):
+        self.assert_colour_batch(
+            flagged=(
+                "Das Menü ist nicht ohne helles Orange sichtbar.",
+                "The marker is not without pale amber.",
+                "Die Leiste ist nicht ganz ohne Amber.",
+                "Der Rahmen ist nicht gelb. Kein Amber, Orange leuchtet.",
+                "Der Rahmen ist nicht gelb. Kein Amber – Orange leuchtet.",
+                "Der Rahmen ist nicht gelb. Kein Amber, Gold leuchtet.",
+                "Ohne Gelb bleibt der Rahmen ruhig. Kein Amber, Orange leuchtet.",
+                "Die Leiste ist nicht etwa ohne Gelb.",
+                "Die Leiste ist nicht ganz und gar ohne Gelb.",
+            ),
+            allowed=(
+                "Ohne Gelb / ohne Orange wirkt die Palette klarer.",
+                "Ohne Gelb & ohne Orange wirkt die Palette klarer.",
+                "Ohne Gelb + ohne Orange wirkt die Palette klarer.",
+                "Ohne Gelb – ohne Orange wirkt die Palette klarer.",
+                "Ohne Amber / ohne Gold bleibt die Leiste ruhig.",
+                "Kein Gelb / kein Orange ist sichtbar.",
+                "Kein Gelb & kein Orange ist sichtbar.",
+                "Kein Gelb + kein Orange ist sichtbar.",
+                "Der Rahmen ist nicht ohne Grund nicht orange.",
+                "The marker is not without good reason not amber.",
+                "Der Rahmen ist nicht gelb. Kein Amber leuchtet.",
+                "Kein Gelb, kein Amber, Orange leuchtet.",
+                "Die Leiste ist nicht etwa Orange.",
+                "Die Leiste ist nicht unbedingt ohne Gelb.",
+                "The HUD is not necessarily without amber.",
+                "Die Leiste ist nicht ohne Weiteres Gelb.",
+                "Der Rahmen ist nicht sichtbar und ohne Amber.",
+            ),
+        )
+
     def test_weapon_compound_sentence_stays_clean(self):
         violations = self.scan_with(
             "Docs/Android-Download-Groesse.md", "# Größe\n\n15 Waffen-Texturen auf 1024.\n")

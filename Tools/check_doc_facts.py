@@ -79,8 +79,12 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   dash, slash, ampersand or plus, and across comma or dash when the next
   colour starts its own predicate without a longer list or conjunction);
   parenthetical follow-ups after removal do not negate it, double absence
-  (nicht ohne) counts as a positive claim, and post-clause history modifiers
-  have no fixed word limit.
+  (nicht ohne/not without) counts as a positive claim only when a negation
+  directly precedes the absence (fillers allowed between, while hedges such
+  as unbedingt/necessarily do not assert the colour), while a repeated
+  absence in a list across slash, ampersand or plus ("Ohne Gelb / ohne
+  Orange") stays negating, and post-clause history modifiers have no fixed
+  word limit.
   A later
   "und nicht ...", "und nicht entfernt", "und war früher
   rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
@@ -345,7 +349,8 @@ DIRECT_FILLERS = (
     r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
     r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
     rf"|{NEGATION_FILLER_PREPOSITIONS}"
-    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den)\s+){0,6}"
+    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den|etwa"
+    r"|weiteres|weiteren|weiterem|weiterer)\s+){0,6}"
 )
 COLOUR_LIST_GAP = re.compile(
     r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
@@ -541,13 +546,29 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     rot" or "nicht nur gelb" does not.  Exemptions must sit in the same clause
     segment as the colour.
     """
-    def context_governed(context: str, intro_history: bool = False) -> bool:
+    def context_governed(context: str, intro_history: bool = False,
+                          raw_before: str | None = None) -> bool:
         direct = direct_before.search(context)
         if direct:
+            base = raw_before if raw_before is not None and len(raw_before) >= len(context) else context
+            offset = len(base) - len(context)
             for absence in re.finditer(r"\b(?:ohne|without)\b", context, re.IGNORECASE):
                 if absence.start() == direct.start():
-                    if negation.search(context[:absence.start()]):
-                        direct = None
+                    if re.match(r"\s+(?:weiteres|weiteren|weiterem|weiterer)\b",
+                                context[absence.end():], re.IGNORECASE):
+                        break
+                    prefix = base[:offset + absence.start()]
+                    previous = list(negation.finditer(prefix))
+                    if previous:
+                        between = prefix[previous[-1].end():].strip()
+                        bridge = re.sub(r"\b(?:und|and)\s+gar\b", " ", between,
+                                        flags=re.IGNORECASE)
+                        hedged = re.search(r"\b(?:unbedingt|necessarily)\b",
+                                           between, re.IGNORECASE)
+                        if not hedged and (not between or re.fullmatch(
+                                rf"(?:{DIRECT_FILLERS})", bridge + " ",
+                                re.IGNORECASE)):
+                            direct = None
                     break
         return (bool(direct)
                 or bool(SUBJECT_NEGATION.search(context))
@@ -563,7 +584,8 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
         """Return True when the previous list colour in this clause is governed."""
         if depth > 8:
             return False
-        window_start = max(0, colour_start - 240)
+        sentence_start = max(line.rfind(mark, 0, colour_start) for mark in ".!?;") + 1
+        window_start = max(sentence_start, colour_start - 240)
         before = line[window_start:colour_start].lower()
         previous = list(COLOUR_WORD.finditer(before))
         if not previous:
@@ -614,6 +636,9 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 colour_end = match.start() + token.end()
                 segment_left, _ = clause_bounds(line, colour_start, colour_end, splitters)
                 context = line[segment_left:colour_start].lower()
+                sentence_start = max(line.rfind(mark, 0, colour_start)
+                                     for mark in ".!?;") + 1
+                sentence_before = line[sentence_start:colour_start].lower()
                 intro_history = bool(INTRO_HISTORY.search(
                     line[max(0, segment_left - 50):segment_left]))
                 _, token_right = clause_bounds(line, colour_start, colour_end, splitters)
@@ -623,7 +648,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                     bool(POSTFIX_HISTORY.fullmatch(token_after))
                     or bool(POSTFIX_CLAUSE_HISTORY.fullmatch(token_after))
                     or bool(TRAILING_HISTORY_TAG.match(token_tail)))
-                token_governed = (context_governed(context, intro_history)
+                token_governed = (context_governed(context, intro_history, sentence_before)
                                   or token_postfix_history)
                 if not token_governed and previous_governed:
                     gap = phrase[previous_end:token.start()]
