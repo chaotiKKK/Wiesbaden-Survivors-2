@@ -409,7 +409,13 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   history modifiers, arbitrary comma-clause removal modifiers (negation before
   or after the removal verb, including "fehlt nicht", and pending removal are
   flagged) and affirmative removal synonyms
-  (verschwunden/gelöscht/beseitigt/gone/deleted/fehlt) count) and totals
+  (verschwunden/gelöscht/beseitigt/gone/deleted/fehlt) count; removal
+  modifiers with ohne/without stay affirmative, a negation after the removal
+  verb (also after aber/but or a dash) is flagged, German/English
+  listed prepositions (including durch and seit), articles, inflected
+  adjectives and perfect auxiliaries (have/has/had) count as fillers, list governance carries across em dash,
+  comma and repeated conjunctions, and post-clause history modifiers have no
+  fixed word limit) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
