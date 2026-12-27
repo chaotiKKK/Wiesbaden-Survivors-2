@@ -58,34 +58,34 @@ Machine-checked artifact identity (`--check-docs`, also run by
 `Tools/check_release_workflow.py`; a mismatch fails the check). The same mode
 verifies inline `Dist/<file> — <bytes> bytes, SHA-256 <hash>` claims such as the
 README release-run list against the real files. The build manifest
-`Docs/Release/v1.1.73/manifest.json` is the single source; both blocks below are
-rendered by `python Tools/release_docs.py --sync --version 1.1.73` and checked
-by `python Tools/release_docs.py --check-docs --version 1.1.73`:
+`Docs/Release/v1.1.74/manifest.json` is the single source; both blocks below are
+rendered by `python Tools/release_docs.py --sync --version 1.1.74` and checked
+by `python Tools/release_docs.py --check-docs --version 1.1.74`:
 
 <!-- RELEASE_VALUES:BEGIN -->
-- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
-- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
-- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
-- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
-- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
-- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
-- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
-- Update-Simulation: 531.210.754 Bytes, 30 Einträge
-- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
-- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+- Windows-ZIP: 427.577.562 Bytes, SHA-256 `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106`
+- Android-APK: 232.961.011 Bytes, SHA-256 `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc`
+- Delta 1.1.73 → 1.1.74: 101.503.049 Bytes, SHA-256 `0d2e3282ed56c348f69b6ce4e0c89269ff57ae34be04fdb0a1e621422fdbf6cb`
+- Debug-Symbole: 76.685.417 Bytes, SHA-256 `3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7d874be6a4d9ea2c9db24bc4a4521f704447ad4c609417ffae29f10917e61618`
+- Update-Simulation: 531.198.315 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.961.011 Bytes, Luft 52.038.989 Bytes, Python-Tests 463 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.74 · Android-Versionscode 91 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
 
 | Artefakt | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
-| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
+| `WiesbadenSurvivors2-1.1.74-Windows-x64.zip` | 427.577.562 | `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106` |
+| `WiesbadenSurvivors2-1.1.74-Android-arm64.apk` | 232.961.011 | `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc` |
 <!-- RELEASE_VALUES:END -->
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282   427578951  WiesbadenSurvivors2-1.1.73.zip
-056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6    76700754  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
-629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a    21828121  WiesbadenSurvivors2-1.1.73-engine-extras.zip
-b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9         319  WiesbadenSurvivors2-1.1.73.sha256
+0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106   427577562  WiesbadenSurvivors2-1.1.74.zip
+3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449    76685417  WiesbadenSurvivors2-1.1.74-debug-symbols.zip
+8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46    21828121  WiesbadenSurvivors2-1.1.74-engine-extras.zip
+4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e         319  WiesbadenSurvivors2-1.1.74.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

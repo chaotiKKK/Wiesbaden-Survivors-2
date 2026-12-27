@@ -20,9 +20,9 @@ Published release notes are never rewritten so the release body stays
 byte-identical.
 
 Usage:
-    python Tools/release_docs.py --build-manifest --version 1.1.73
-    python Tools/release_docs.py --sync --version 1.1.73
-    python Tools/release_docs.py --check-docs --version 1.1.73
+    python Tools/release_docs.py --build-manifest --version 1.1.74
+    python Tools/release_docs.py --sync --version 1.1.74
+    python Tools/release_docs.py --check-docs --version 1.1.74
 """
 from __future__ import annotations
 

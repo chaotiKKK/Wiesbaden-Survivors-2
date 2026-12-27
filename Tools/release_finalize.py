@@ -26,9 +26,9 @@ access uses ``gh api``/the Actions API; the script never runs a direct release
 write itself, only ``Tools/release_all.py`` does.
 
 Usage:
-    python Tools/release_finalize.py --version 1.1.73 --dry-run
-    python Tools/release_finalize.py --version 1.1.73
-    python Tools/release_finalize.py --version 1.1.73 --verify-only
+    python Tools/release_finalize.py --version 1.1.74 --dry-run
+    python Tools/release_finalize.py --version 1.1.74
+    python Tools/release_finalize.py --version 1.1.74 --verify-only
 """
 from __future__ import annotations
 

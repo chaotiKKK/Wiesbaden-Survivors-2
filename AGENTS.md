@@ -53,40 +53,37 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.73** (`StoreVersion=90`, Android version code 90), built
-locally on 26 December 2026 and published as public latest (tag `v1.1.73`).
-1.1.73 moves every ground and target marker colour into the shared
-`WS2GroundMarkers` palette (74 entries, no yellow/gold/amber), recolours the
-stun ring, Bresche ring, shooter marker and all remaining warm literals in
-`Source`, and adds `Tools.test_marker_palette` plus
-`WS2.Visual.GroundMarkers.NoYellowAmber` to both CI gates and the preflight.
-Both guards read the single shared policy `Config/WS2MarkerPalettePolicy.json`
-and scan every configured `Source` file fully (only the palette test negative
-fixtures are excluded), including named colours and negative probes (red logs
-`Build/negative_probe_python.log`, `Build/negative_probe_ue.log`,
-`Build/negative_probe_named_python.log`, `Build/negative_probe_named_ue.log`).
-The arena accents in `Content/Data/arenas.json` match the atmosphere table
-(Warmer Damm is now `Abendrose`), and stale colour names in comments, proof
-helpers and the current design docs are cleaned. Local
-release rebuild (`Tools/release_all.py --version 1.1.73 --ue-root
+Current build: **1.1.74** (`StoreVersion=91`, Android version code 91), built
+locally on 27 December 2026 and published as public latest (tag `v1.1.74`).
+1.1.74 is a maintenance release: game, balance and controls are unchanged
+from 1.1.73. It adds the one-step release finalizer (`Tools/release_finalize.py`)
+with hosted verify-only workflow, manifest-based release docs
+(`Tools/release_docs.py`, `Docs/Release/v1.1.74/manifest.json`), the design
+document fact checker (`Tools/check_doc_facts.py` with
+`Config/WS2DocFactsPolicy.json`), the phone/LAN test round package
+(`Tools/run_phone_test_round.py`, `Docs/Pruefliste-Telefon-LAN-Test.md`) and
+the split Android fingerprint schema 2 (`code_sha256`/`support_sha256`).
+Local release build (`Tools/release_all.py --version 1.1.74 --ue-root
 D:/Epic-Unreal/UE_5.9 --stop-after-sim`) is recorded in
-`Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`, `DOWNLOAD_SIZE_OK
-1.1.73 apk_bytes=232955839 budget_bytes=285000000 headroom_bytes=52044161`,
-delta 1.1.72 -> 1.1.73 with 6 changed entries); publication from the prepared
-`Dist` packages is recorded in `Build/release_all_1.1.73_publish.log`
-(`RELEASE_ALL_OK v1.1.73 verified and public`, 9 assets). Local `Dist` holds
-the final 1.1.73 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.73. See
-`Docs/Release/v1.1.73/NOTIZEN.md` and `Docs/Release-1.1.73.md` for changes,
-sizes and SHA-256 values. The manual human test round (phone test round and
-the two-device LAN test, see `Docs/Plan-Naechstes-Release.md`) is the user's
-remaining step. Runner `WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to
-use a replacement runner. The tag workflow has a GitHub-hosted `preflight` job
-that runs the complete Python tests, version sync, docs artifact gate and
-workflow preflight, then skips the Windows `build` job cleanly and documents it
-when no matching self-hosted runner is online; the `Python-Tests` workflow also
-runs on tags `v*`.
+`Build/release_all_1.1.74_local.log`; publication from the prepared `Dist`
+packages is recorded in `Build/release_all_1.1.74_publish.log`. Local `Dist`
+holds the final 1.1.74 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.74. See `Docs/Release/v1.1.74/NOTIZEN.md` and `Docs/Release-1.1.74.md`
+for changes, sizes and SHA-256 values. The manual human test round (phone test
+round and the two-device LAN test, see `Docs/Plan-Naechstes-Release.md`) is
+the user's remaining step. Runner `WS2-HP-UE59` is offline; set
+`RELEASE_RUNNER_LABELS` to use a replacement runner. The tag workflow has a
+GitHub-hosted `preflight` job that runs the complete Python tests, version
+sync, docs artifact gate and workflow preflight, then skips the Windows `build`
+job cleanly and documents it when no matching self-hosted runner is online;
+the `Python-Tests` workflow also runs on tags `v*`.
 
-Previous release: **1.1.72** (`StoreVersion=89`, Android version code 89, tag
+Previous release: **1.1.73** (`StoreVersion=90`, Android version code 90, tag
+`v1.1.73`, published as public latest): moved every ground and target marker
+colour into the shared `WS2GroundMarkers` palette, recoloured warm literals and
+tightened the arena accents and docs; see `Docs/Release/v1.1.73/NOTIZEN.md`.
+
+Earlier release: **1.1.72** (`StoreVersion=89`, Android version code 89, tag
 `v1.1.72`, published as public latest): removed the last gold ground circles
 (perfect-dodge ring and four hero cues) and added `Tools/bump_release.py` plus
 four test modules to both CI gates; see `Docs/Release/v1.1.72/NOTIZEN.md`.
@@ -334,10 +331,10 @@ python -m unittest Tools.test_lan_session -v        # real LAN session, host res
 python Tools/check_release_workflow.py              # release-workflow preflight, prints RELEASE_WORKFLOW_PREFLIGHT_OK
 python Tools/package_windows_release.py --verify    # staged manifest + all archive manifests/hashes + outer .sha256
 python Tools/package_windows_release.py --check-docs  # DIST_ARTIFACTS block + inline Dist hash claims vs real Dist
-python Tools/release_docs.py --check-docs --version 1.1.73  # build manifest + generated blocks + release notes
+python Tools/release_docs.py --check-docs --version 1.1.74  # build manifest + generated blocks + release notes
 python Tools/check_doc_facts.py                     # current design docs: colour claims and data totals
-python Tools/check_android_release.py --version 1.1.73  # APK receipt/fingerprint; tooling drift is reported separately
-python Tools/release_finalize.py --version 1.1.73 --dry-run  # plan notes -> tag -> publish -> CI -> docs step -> verify
+python Tools/check_android_release.py --version 1.1.74  # APK receipt/fingerprint; tooling drift is reported separately
+python Tools/release_finalize.py --version 1.1.74 --dry-run  # plan notes -> tag -> publish -> CI -> docs step -> verify
 python Tools/run_phone_test_round.py --prepare-only  # phone test session folder with PRUEFLISTE.md
 python -m unittest Tools.test_package_fingerprint Tools.test_release_docs Tools.test_doc_facts Tools.test_phone_test_round Tools.test_release_finalize
 git diff --check                                    # whitespace
@@ -352,7 +349,7 @@ and then runs `package_windows_release.py --check-docs`, `release_docs.py
 byte size, colour claim or data total fails the preflight. The packager must
 have run before the preflight.
 
-Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
+Release tooling added for 1.1.74 (all run in both CI gates and the preflight):
 - `Tools/package_android.py` writes fingerprint schema 2: `code_sha256` covers
   only runtime/package inputs, `support_sha256` covers tools, tests, docs,
   workflows and the tooling-only policies `Config/WS2MarkerPalettePolicy.json`
@@ -651,8 +648,8 @@ Generating an asset:
   an old release.
 
 Sizes, hashes and check values come from the build manifest
-`Docs/Release/v1.1.73/manifest.json`; `python Tools/release_docs.py --sync
---version 1.1.73` renders both generated blocks and `--check-docs` verifies
+`Docs/Release/v1.1.74/manifest.json`; `python Tools/release_docs.py --sync
+--version 1.1.74` renders both generated blocks and `--check-docs` verifies
 them together with the release notes. `python Tools/check_doc_facts.py` checks
 all current docs for wrong colour claims (exemptions are scoped to the clause)
 and wrong totals against `Content/Data`; historical release notes
@@ -661,29 +658,29 @@ and wrong totals against `Content/Data`; historical release notes
 listed in the policy are excluded.
 
 <!-- RELEASE_VALUES:BEGIN -->
-- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
-- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
-- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
-- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
-- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
-- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
-- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
-- Update-Simulation: 531.210.754 Bytes, 30 Einträge
-- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
-- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+- Windows-ZIP: 427.577.562 Bytes, SHA-256 `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106`
+- Android-APK: 232.961.011 Bytes, SHA-256 `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc`
+- Delta 1.1.73 → 1.1.74: 101.503.049 Bytes, SHA-256 `0d2e3282ed56c348f69b6ce4e0c89269ff57ae34be04fdb0a1e621422fdbf6cb`
+- Debug-Symbole: 76.685.417 Bytes, SHA-256 `3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7d874be6a4d9ea2c9db24bc4a4521f704447ad4c609417ffae29f10917e61618`
+- Update-Simulation: 531.198.315 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.961.011 Bytes, Luft 52.038.989 Bytes, Python-Tests 463 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.74 · Android-Versionscode 91 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
 
 | Artefakt | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
-| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
+| `WiesbadenSurvivors2-1.1.74-Windows-x64.zip` | 427.577.562 | `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106` |
+| `WiesbadenSurvivors2-1.1.74-Android-arm64.apk` | 232.961.011 | `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc` |
 <!-- RELEASE_VALUES:END -->
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282   427578951  WiesbadenSurvivors2-1.1.73.zip
-056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6    76700754  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
-629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a    21828121  WiesbadenSurvivors2-1.1.73-engine-extras.zip
-b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9         319  WiesbadenSurvivors2-1.1.73.sha256
+0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106   427577562  WiesbadenSurvivors2-1.1.74.zip
+3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449    76685417  WiesbadenSurvivors2-1.1.74-debug-symbols.zip
+8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46    21828121  WiesbadenSurvivors2-1.1.74-engine-extras.zip
+4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e         319  WiesbadenSurvivors2-1.1.74.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
@@ -696,7 +693,7 @@ b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9         319  Wi
   artifact upload, so that run concluded `failure` and the workflow artifact
   is missing. `v1.1.50`, `v1.1.51`, `v1.1.52`, `v1.1.53` and `v1.1.54` were built, verified and published
   locally because the runner is still offline; their queued tag runs were
-  cancelled. Later releases through `v1.1.73` were also built, verified and
+  cancelled. Later releases through `v1.1.74` were also built, verified and
   published locally. Starting with `v1.1.73`, the tag workflow runs the
   complete Python tests, version sync, docs artifact gate and workflow
   preflight on a GitHub-hosted runner; the Windows build job depends on runner

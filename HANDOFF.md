@@ -1,7 +1,10 @@
-## Nacharbeiten 1.1.74 (27. Dezember 2026, kein Release-Tag angelegt)
+## Release 1.1.74 (27. Dezember 2026)
 
-Die vier priorisierten Werkzeug-Punkte sind im Repository umgesetzt, getestet
-und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
+1.1.74 ist ein Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in
+1.1.73. Version `1.1.74`, Android-Versionscode `91`; Details in
+`Docs/Release-1.1.74.md` und `Docs/Release/v1.1.74/NOTIZEN.md`.
+
+Die vier priorisierten Werkzeug-Punkte sind in 1.1.74 veröffentlicht.
 
 - **Release-Ablauf:** `Tools/release_finalize.py` prüft Notizen und Doku,
   setzt/schiebt Tag `v<Version>`, veröffentlicht über `Tools/release_all.py
@@ -32,10 +35,10 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   `TOOLING_FINGERPRINT_DRIFT` ohne Neubau und bleibt grün; Laufzeit-Drift bleibt
   ein Fehler. Schema-1-Fingerprints werden über `legacy_code_sha256` weiter
   akzeptiert. Tests: `Tools/test_package_fingerprint.py` (8 Tests).
-- **Release-Doku aus einer Quelle:** `Docs/Release/v1.1.73/manifest.json` hält
+- **Release-Doku aus einer Quelle:** `Docs/Release/v1.1.74/manifest.json` hält
   Größen, Hashes und Prüfwerte zentral; `Tools/release_docs.py --sync` füllt die
   Blöcke `RELEASE_VALUES` und `DIST_ARTIFACTS` in README, AGENTS, HANDOFF,
-  `Docs/Release-1.1.73.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`,
+  `Docs/Release-1.1.74.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`,
   `--check-docs` prüft Manifest, Blöcke und `NOTIZEN.md` gegen `Dist` bzw. eine
   Asset-Liste. `Tools/check_doc_facts.py` mit `Config/WS2DocFactsPolicy.json`
   prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen müssen die
@@ -71,7 +74,35 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
 - **Integration:** Die fünf neuen Testmodule laufen in beiden CI-Gates und im
   Preflight; `Tools/check_release_workflow.py` prüft zusätzlich
   `release_docs.py --check-docs`, `check_doc_facts.py` und den
-  Finalize-Workflow. Kein Tag und kein Release für diese Nacharbeiten angelegt.
+  Finalize-Workflow. Diese Nacharbeiten sind in Release 1.1.74 enthalten.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.74
+  --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.74_local.log`); Veröffentlichung `python
+  Tools/release_all.py --version 1.1.74 --skip-build --skip-package --skip-sim`
+  → `RELEASE_ALL_OK v1.1.74 verified and public (9 assets)`
+  (`Build/release_all_1.1.74_publish.log`).
+- **Werte aus dem Build-Manifest:** `Docs/Release/v1.1.74/manifest.json` ist
+  die einzige Quelle für Größen, Hashes und Prüfwerte; `python
+  Tools/release_docs.py --sync --version 1.1.74` setzt den folgenden Block in
+  die Dokumente ein.
+
+<!-- RELEASE_VALUES:BEGIN -->
+- Windows-ZIP: 427.577.562 Bytes, SHA-256 `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106`
+- Android-APK: 232.961.011 Bytes, SHA-256 `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc`
+- Delta 1.1.73 → 1.1.74: 101.503.049 Bytes, SHA-256 `0d2e3282ed56c348f69b6ce4e0c89269ff57ae34be04fdb0a1e621422fdbf6cb`
+- Debug-Symbole: 76.685.417 Bytes, SHA-256 `3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7d874be6a4d9ea2c9db24bc4a4521f704447ad4c609417ffae29f10917e61618`
+- Update-Simulation: 531.198.315 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.961.011 Bytes, Luft 52.038.989 Bytes, Python-Tests 463 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.74 · Android-Versionscode 91 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+
+| Artefakt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.74-Windows-x64.zip` | 427.577.562 | `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106` |
+| `WiesbadenSurvivors2-1.1.74-Android-arm64.apk` | 232.961.011 | `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc` |
+<!-- RELEASE_VALUES:END -->
 
 ## Release 1.1.73 (26. Dezember 2026)
 
@@ -117,27 +148,8 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
   and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
 - **Werte aus dem Build-Manifest:** `Docs/Release/v1.1.73/manifest.json` ist
-  die einzige Quelle für Größen, Hashes und Prüfwerte; `python
-  Tools/release_docs.py --sync --version 1.1.73` setzt den folgenden Block in
-  die Dokumente ein.
-
-<!-- RELEASE_VALUES:BEGIN -->
-- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
-- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
-- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
-- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
-- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
-- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
-- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
-- Update-Simulation: 531.210.754 Bytes, 30 Einträge
-- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
-- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
-
-| Artefakt | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
-| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
-<!-- RELEASE_VALUES:END -->
+  die einzige Quelle für Größen, Hashes und Prüfwerte; der aktuelle Block
+  steht im Abschnitt Release 1.1.74.
 
 - **Android-APK 1.1.73:** Paket `de.wiesbadensurvivors.ws2`, Versionscode 90,
   native `arm64-v8a`, v2-Signatur mit dem Release-Signer; Quelle

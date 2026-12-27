@@ -12,7 +12,7 @@ Sitzungsdaten, Screenshot). Die Prüfpunkte unten bleiben Handarbeit.
 - **Datum:** ____.____.________  **Beginn (Uhrzeit):** ________  **Ende:** ________
 - **Prüfer/in:** ____________________  **Telefonmodell:** ____________________
 - **Android-Version:** ________  **ADB-Seriennummer:** ____________________
-- **Spielversion laut Titel:** 1.1.73 (Versionscode 90)  **Titel zeigt Version 1.1.73:** [ ] ja [ ] nein
+- **Spielversion laut Titel:** 1.1.74 (Versionscode 91)  **Titel zeigt Version 1.1.74:** [ ] ja [ ] nein
 - **WLAN/LAN:** Host-IP ____________________  Gast-IP ____________________  Firewall-Regel gesetzt: [ ] ja [ ] nein
 
 ## A. Telefon-Testrunde (ein Gerät)

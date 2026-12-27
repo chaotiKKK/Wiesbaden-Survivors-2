@@ -17,7 +17,7 @@ from Tools import release_docs
 from Tools import release_finalize as finalize
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.1.73"
+VERSION = release_docs.default_version(ROOT)
 TAG = "v" + VERSION
 HEAD = "a" * 40
 OTHER = "b" * 40
@@ -193,7 +193,8 @@ class FakeEnvironment:
                 return 1, "RELEASE_DOCS_FAILED: manifest drift", ""
             return 0, f"RELEASE_DOCS_OK version={VERSION} artifacts=8 documents=5", ""
         if "bump_release.py" in joined:
-            return 0, f"VERSION_SYNC_OK {VERSION} (90)\n", ""
+            store_version = (self.manifest.get("checks") or {}).get("store_version", "")
+            return 0, f"VERSION_SYNC_OK {VERSION} ({store_version})\n", ""
         if "release_all.py" in joined:
             self.release_all_calls += 1
             if not self.publish_ok:
@@ -443,7 +444,8 @@ class FinalizeTests(unittest.TestCase):
 
     def test_release_verification_detects_missing_asset(self):
         env = FakeEnvironment(docs_skip_first=False)
-        missing = f"WiesbadenSurvivors2-1.1.72-to-{VERSION}-Windows-x64-delta.zip"
+        missing = next(name for name in env.manifest["artifacts"]
+                       if name.endswith("-Windows-x64-delta.zip"))
         env.release_missing = missing
         code, report = self.run_finalize(env)
         self.assertEqual(code, 1)

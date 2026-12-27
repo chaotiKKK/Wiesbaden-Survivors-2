@@ -14,6 +14,7 @@ matching constants in the Python tooling in one step:
 * Tools/check_android_arm64_device.py (docstring, DEFAULT_VERSION,
   DEFAULT_VERSION_CODE)
 * Docs/Plan-Naechstes-Release.md (version references)
+* Docs/Pruefliste-Telefon-LAN-Test.md (header version and version code)
 
 The What's New table in Source/WS2Gameplay/Private/WS2WhatsNew.cpp carries
 release prose, so this tool does not edit it. ``--check`` verifies that the
@@ -36,6 +37,7 @@ ANDROID_ENGINE = "Config/Android/AndroidEngine.ini"
 ANDROID_CHECK = "Tools/check_android_arm64_device.py"
 WHATS_NEW = "Source/WS2Gameplay/Private/WS2WhatsNew.cpp"
 PLAN = "Docs/Plan-Naechstes-Release.md"
+CHECKLIST = "Docs/Pruefliste-Telefon-LAN-Test.md"
 
 
 class BumpError(RuntimeError):
@@ -95,6 +97,15 @@ def read_state(root: Path) -> dict[str, str]:
     top_note = grab(notes, r'TEXT\("(\d+\.\d+\.\d+)"\)', "top What's New entry")
     plan = read_text(root / PLAN)
     plan_release = grab(plan, r"Release (\d+\.\d+\.\d+)", "release version in the plan")
+    checklist = read_text(root / CHECKLIST)
+    checklist_version = grab(
+        checklist, r"Spielversion laut Titel:\*\* (\d+\.\d+\.\d+) \(Versionscode (\d+)\)",
+        "checklist version")
+    checklist_code = grab(
+        checklist, r"Spielversion laut Titel:\*\* \d+\.\d+\.\d+ \(Versionscode (\d+)\)",
+        "checklist version code")
+    checklist_title = grab(
+        checklist, r"Titel zeigt Version (\d+\.\d+\.\d+)", "checklist title version")
     return {
         "version": version,
         "tag": tag,
@@ -104,6 +115,9 @@ def read_state(root: Path) -> dict[str, str]:
         "check_code": check_code,
         "top_note": top_note,
         "plan_release": plan_release,
+        "checklist_version": checklist_version,
+        "checklist_code": checklist_code,
+        "checklist_title": checklist_title,
     }
 
 
@@ -132,6 +146,15 @@ def check_sync(root: Path) -> dict[str, str]:
     if "Version %s" % version not in plan:
         problems.append("Docs/Plan-Naechstes-Release.md does not mention `Version %s`"
                         % version)
+    if state["checklist_version"] != version:
+        problems.append("Docs/Pruefliste-Telefon-LAN-Test.md names version %s, expected %s"
+                        % (state["checklist_version"], version))
+    if state["checklist_code"] != state["store_code"]:
+        problems.append("Docs/Pruefliste-Telefon-LAN-Test.md names version code %s, StoreVersion is %s"
+                        % (state["checklist_code"], state["store_code"]))
+    if state["checklist_title"] != version:
+        problems.append("Docs/Pruefliste-Telefon-LAN-Test.md title check is %s, expected %s"
+                        % (state["checklist_title"], version))
     if problems:
         fail("; ".join(problems))
     return state
@@ -187,6 +210,16 @@ def bump(root: Path, version: str, store_version: str | None = None) -> dict[str
     if old_version not in plan:
         fail("Docs/Plan-Naechstes-Release.md has no version %s to update" % old_version)
     new_texts[PLAN] = plan.replace(old_version, version)
+
+    checklist = read_text(root / CHECKLIST)
+    checklist = sub_once(
+        checklist,
+        r"Spielversion laut Titel:\*\* \d+\.\d+\.\d+ \(Versionscode \d+\)",
+        "Spielversion laut Titel:** %s (Versionscode %s)" % (version, new_code_text),
+        "checklist version")
+    checklist = sub_once(checklist, r"Titel zeigt Version \d+\.\d+\.\d+",
+                         "Titel zeigt Version %s" % version, "checklist title version")
+    new_texts[CHECKLIST] = checklist
 
     for relative, text in new_texts.items():
         write_text(root / relative, text)

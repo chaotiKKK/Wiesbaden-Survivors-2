@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.74"),
+			{
+				TEXT("Wartungsupdate: Spiel, Balance, Bedienung und Darstellung bleiben wie in 1.1.73."),
+				TEXT("Release-Werkzeuge: Ein Befehl schließt ein Release ab (Tag, Veröffentlichung, CI-Prüfung, Endkontrolle); Größen, Hashes und Prüfwerte kommen aus einem Manifest und werden in die Dokumente synchronisiert."),
+				TEXT("Prüfungen: Design-Dokumente werden auf Farbaussagen und Zahlen geprüft; Telefon- und LAN-Testrunden haben ein eigenes Paket; die Android-Prüfsumme trennt Laufzeit und Werkzeuge."),
+				TEXT("Android: Versionscode 91; das Update von 1.1.73 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.73"),
 			{
 				TEXT("Keine gelben oder amber-farbenen Boden- und Zielmarkierungen mehr: Stun-Ring, Bresche-Ring, Shooter-Marker und alle übrigen Marker nutzen die neue zentrale Palette WS2GroundMarkers."),

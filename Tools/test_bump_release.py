@@ -50,6 +50,11 @@ PLAN = (
     "- Die Android-Datei (APK) von Release 1.1.71 auf das Telefon installieren.\n"
     "- Prüfen, dass der Titel `Version 1.1.71` zeigt.\n"
 )
+CHECKLIST = (
+    "# Prüfliste\n\n"
+    "- **Spielversion laut Titel:** 1.1.71 (Versionscode 88)  "
+    "**Titel zeigt Version 1.1.71:** [ ] ja [ ] nein\n"
+)
 
 
 def make_fixture(root: Path) -> None:
@@ -59,6 +64,7 @@ def make_fixture(root: Path) -> None:
         "Tools/check_android_arm64_device.py": ANDROID_CHECK,
         "Source/WS2Gameplay/Private/WS2WhatsNew.cpp": WHATS_NEW,
         "Docs/Plan-Naechstes-Release.md": PLAN,
+        "Docs/Pruefliste-Telefon-LAN-Test.md": CHECKLIST,
     }
     for relative, text in files.items():
         path = root / relative
@@ -108,6 +114,11 @@ class BumpReleaseTests(unittest.TestCase):
         self.assertNotIn("1.1.71", plan)
         self.assertIn("nach Release 1.1.72", plan)
         self.assertIn("`Version 1.1.72`", plan)
+
+        checklist = read(self.root, "Docs/Pruefliste-Telefon-LAN-Test.md")
+        self.assertNotIn("1.1.71", checklist)
+        self.assertIn("1.1.72 (Versionscode 89)", checklist)
+        self.assertIn("Titel zeigt Version 1.1.72", checklist)
 
         with self.assertRaises(bump_release.BumpError):
             bump_release.check_sync(self.root)

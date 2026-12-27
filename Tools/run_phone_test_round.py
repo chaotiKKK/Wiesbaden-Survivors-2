@@ -23,7 +23,7 @@ user; record date, time, result and a photo per issue in ``PRUEFLISTE.md``.
 
 Usage:
     python Tools/run_phone_test_round.py --prepare-only
-    python Tools/run_phone_test_round.py --version 1.1.73 --version-code 90
+    python Tools/run_phone_test_round.py --version 1.1.74 --version-code 91
 """
 from __future__ import annotations
 

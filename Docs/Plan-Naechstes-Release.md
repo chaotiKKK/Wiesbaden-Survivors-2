@@ -1,6 +1,6 @@
 # Plan: Folgeaufgaben für das nächste Release
 
-Stand: 27. Dezember 2026, nach Release 1.1.73. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
+Stand: 27. Dezember 2026, nach Release 1.1.74. Release 1.1.74 ist veröffentlicht; die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
 
 **Werkzeugstand für die Testrunden:**
 - Telefon-Test in einem Schritt: `python Tools/run_phone_test_round.py` legt
@@ -15,7 +15,7 @@ Skript `PHONE_TEST_ROUND_BLOCKED`. Vorlage: `Docs/Pruefliste-Telefon-LAN-Test.md
 abwarten → Doku-Schritt nach der Veröffentlichung prüfen → Endkontrolle);
 `--dry-run` und `--verify-only` sind möglich, letzteres auch über den Workflow
 `Release nachprüfen` (`workflow_dispatch`).
-- Release-Doku und Paket-Prüfsumme: `Docs/Release/v1.1.73/manifest.json` ist die
+- Release-Doku und Paket-Prüfsumme: `Docs/Release/v1.1.74/manifest.json` ist die
 zentrale Wertquelle für `Tools/release_docs.py --sync/--check-docs`;
 `Tools/check_doc_facts.py` prüft Farbaussagen und Zahlen der aktuellen
 Designdokumente; `Tools/package_android.py` trennt Laufzeit- und
@@ -27,8 +27,8 @@ Werkzeug-Drift ohne Paket-Neubau.
 **Ziel:** Prüfen, was ein Mensch nur mit dem Telefon sehen oder hören kann.
 
 **Vorbereitung:**
-- Die Android-Datei (APK) von Release 1.1.73 auf das Telefon installieren.
-- Prüfen, dass der Titel `Version 1.1.73` zeigt.
+- Die Android-Datei (APK) von Release 1.1.74 auf das Telefon installieren.
+- Prüfen, dass der Titel `Version 1.1.74` zeigt.
 - Telefon laden, WLAN an, Ton an. Andere Apps schließen.
 
 **Schritte und Prüfpunkte:**
@@ -59,7 +59,7 @@ Durchführung der Runde bleibt beim Nutzer.
 **Ziel:** Prüfen, dass zwei Telefone oder PCs im selben Netzwerk (LAN) zusammen spielen können.
 
 **Vorbereitung:**
-- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.73.
+- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.74.
 - Auf dem Host: Firewall-Regel wie im `Docs/LAN_VALIDATION_RUNBOOK.md` (Abschnitt 1).
 - IP-Adresse des Hosts notieren (z. B. aus den Netzwerkeinstellungen).
 - Beide Geräte laden; Bildschirm bleibt an.

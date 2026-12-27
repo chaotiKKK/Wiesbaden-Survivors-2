@@ -233,16 +233,34 @@ class ReleaseDocsTests(ReleaseDocsFixture):
 
 class RepositoryReleaseDocsTests(unittest.TestCase):
     def test_repository_manifest_and_documents_are_consistent(self):
-        problems = release_docs.check_docs("1.1.73", root=ROOT)
+        version = release_docs.default_version(ROOT)
+        manifest = release_docs.load_manifest(version, ROOT)
+        dist = ROOT / "Dist"
+        if dist.is_dir():
+            problems = release_docs.check_docs(version, root=ROOT)
+        else:
+            # A hosted checkout has no Dist binaries. Verify the manifest,
+            # generated blocks and release notes against a project-local asset
+            # manifest; the tag preflight checks the published release assets.
+            assets = {
+                name: {"sha256": entry["sha256"], "size": entry["bytes"]}
+                for name, entry in release_docs.artifact_entries(manifest).items()
+            }
+            with tempfile.TemporaryDirectory(prefix="ws2-release-assets-") as temp:
+                asset_file = Path(temp) / "assets.json"
+                asset_file.write_text(json.dumps(assets), encoding="utf-8")
+                problems = release_docs.check_docs(
+                    version, root=ROOT, asset_manifest=asset_file)
         self.assertEqual(problems, [])
 
     def test_repository_sync_is_idempotent(self):
-        manifest = release_docs.load_manifest("1.1.73", ROOT)
+        version = release_docs.default_version(ROOT)
+        manifest = release_docs.load_manifest(version, ROOT)
         for template in release_docs.SUMMARY_DOCUMENTS:
-            relative = template.format(version="1.1.73")
+            relative = template.format(version=version)
             path = ROOT / relative
             self.assertEqual(
-                release_docs.render_document(relative, "1.1.73", manifest, ROOT),
+                release_docs.render_document(relative, version, manifest, ROOT),
                 path.read_text(encoding="utf-8"),
                 relative,
             )
