@@ -69,8 +69,9 @@ class DocFactsRepositoryTests(unittest.TestCase):
 
     def test_colour_grammar_lists_have_single_source(self):
         raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
-        self.assertEqual(raw["schema"], 3)
+        self.assertEqual(raw["schema"], 4)
         colour = raw["colour"]
+        self.assertNotIn("negation_words", colour)
         grammar = check_doc_facts.colour_grammar(raw)
         fragments = check_doc_facts.colour_fragments(raw)
         words = grammar["colour_words"]
@@ -99,33 +100,56 @@ class DocFactsRepositoryTests(unittest.TestCase):
         )
         red_alternatives.extend(red["fixed_forms"])
         expected_red = "(?:(?:" + "|".join(red_alternatives) + "))"
+        expected_claim_nouns = "|".join(
+            grammar["colour_nouns"] + grammar["colour_claim_nouns"])
+        expected_modifiers = "|".join(grammar["colour_modifiers"])
+        connectives = grammar["connectives"]
+        expected_clause_splitters = (
+            r"[.,;:!?()]|\b(?:"
+            + "|".join(connectives["clause_break"] + connectives["clause_extra"])
+            + r")\b"
+        )
+        expected_postfix_splitters = (
+            r"[.,;:!?()]|\b(?:" + "|".join(connectives["clause_break"]) + r")\b"
+        )
         self.assertEqual(fragments["COLOUR_WORD"], expected_colour_word)
         self.assertEqual(fragments["CAPITALISED_COLOUR_WORD"], expected_capitalised_word)
         self.assertEqual(fragments["COLOUR_NOUNS"], "|".join(grammar["colour_nouns"]))
+        self.assertEqual(fragments["COLOUR_CLAIM_NOUNS"], expected_claim_nouns)
+        self.assertEqual(fragments["COLOUR_MODIFIERS"], expected_modifiers)
         self.assertEqual(fragments["DOUBLE_ABSENCE_HEDGES"],
                          "|".join(grammar["double_absence_hedges"]))
         self.assertEqual(fragments["RED_COLOUR_WORD"], expected_red)
+        self.assertEqual(fragments["CLAUSE_SPLITTERS"], expected_clause_splitters)
+        self.assertEqual(fragments["POSTFIX_SPLITTERS"], expected_postfix_splitters)
 
         # Pattern templates use grammar placeholders, never copied regex fragments.
         self.assertEqual(len(colour["patterns"]), 5)
         self.assertIn("{COLOUR_WORD}", colour["patterns"][0])
-        self.assertIn("{COLOUR_NOUNS}", colour["patterns"][0])
+        self.assertIn("{COLOUR_CLAIM_NOUNS}", colour["patterns"][0])
+        self.assertNotIn("{COLOUR_NOUNS}", colour["patterns"][0])
         self.assertIn("{COLOUR_NOUNS}", colour["patterns"][1])
         self.assertIn("{COLOUR_WORD}", colour["patterns"][1])
         self.assertIn("{CAPITALISED_COLOUR_WORD}", colour["patterns"][2])
+        self.assertIn("{COLOUR_MODIFIERS}", colour["patterns"][3])
         for index in (3, 4):
             self.assertIn("{NEGATED_COPULAS}", colour["patterns"][index])
             self.assertIn("{COLOUR_VERBS}", colour["patterns"][index])
             self.assertIn("{COLOUR_WORD}", colour["patterns"][index])
             self.assertNotIn("isn['’]t", colour["patterns"][index])
-        self.assertEqual(colour["negation_words"].count("{NEGATED_COPULAS}"), 1)
-        self.assertNotIn("isn['’]t", colour["negation_words"])
+        negation_words = grammar["negation"]["words"]
+        self.assertEqual(negation_words.count("{NEGATED_COPULAS}"), 1)
+        self.assertNotIn("isn['’]t", negation_words)
         for index, pattern in enumerate(colour["patterns"]):
             if index not in (3, 4):
                 self.assertNotIn("{NEGATED_COPULAS}", pattern)
                 self.assertNotIn("{COLOUR_VERBS}", pattern)
-            if index not in (0, 1):
+            if index != 1:
                 self.assertNotIn("{COLOUR_NOUNS}", pattern)
+            if index != 0:
+                self.assertNotIn("{COLOUR_CLAIM_NOUNS}", pattern)
+            if index != 3:
+                self.assertNotIn("{COLOUR_MODIFIERS}", pattern)
             if index != 2:
                 self.assertNotIn("{CAPITALISED_COLOUR_WORD}", pattern)
 
@@ -142,7 +166,12 @@ class DocFactsRepositoryTests(unittest.TestCase):
             self.assertNotIn(fragment, source)
         for literal in ("goldgelb\\w*", "markierung|marker|ring",
                         "(?:[a-zäöüß]+-)*(?:", "Gelb|Gold|Yellow",
-                        "unbedingt|notwendigerweise"):
+                        "unbedingt|notwendigerweise", "betrachtet|gesehen",
+                        "(?:ohne|without)", "weiteres|weiteren|weiterem|weiterer",
+                        "getönt|gefärbt", "geringsten|mindesten|entferntesten",
+                        "nur|lediglich|bloß|only|just|merely|solely|erst",
+                        "weder|neither", "noch|nor", "und/oder|and/or",
+                        "war|waren|ist|sind|wurde|wurden|wird|werden"):
             self.assertNotIn(literal, source)
 
         # Verb, filler, history and colour regex entries are unique and disjoint.
@@ -174,6 +203,58 @@ class DocFactsRepositoryTests(unittest.TestCase):
         for field in ("prefixes", "suffixes", "inflected_forms", "fixed_forms"):
             self.assertEqual(len(red[field]), len(set(red[field])), field)
         self.assertTrue(red["prefixes"] and red["suffixes"] and red["inflected_forms"])
+        for field in ("colour_claim_nouns", "colour_modifiers"):
+            self.assertEqual(len(grammar[field]), len(set(grammar[field])), field)
+        self.assertTrue(grammar["colour_claim_nouns"] and grammar["colour_modifiers"])
+
+        history_markers = grammar["history_markers"]
+        self.assertEqual(set(history_markers), {"prefixes", "postfixes"})
+        self.assertEqual(len(history_markers["prefixes"]),
+                         len(set(history_markers["prefixes"])))
+        marker_texts = [entry["text"] for entry in history_markers["postfixes"]]
+        self.assertEqual(len(marker_texts), len(set(marker_texts)))
+        self.assertTrue(marker_texts)
+        for entry in history_markers["postfixes"]:
+            self.assertTrue(entry["text"])
+            self.assertTrue(set(entry) <= {"text", "intro"})
+            if "intro" in entry:
+                self.assertIsInstance(entry["intro"], bool)
+
+        negation = grammar["negation"]
+        self.assertEqual(set(negation), {
+            "words", "absence", "prepositions", "quantifiers", "inversion", "pair",
+            "continuation", "trailing_degree_prefix", "trailing_degree",
+            "trailing_conjunction", "blocked_followers", "late_excluded",
+            "late_absence_words", "absence_followup",
+        })
+        for field in ("absence", "prepositions", "quantifiers", "inversion",
+                      "trailing_degree_prefix", "trailing_degree",
+                      "trailing_conjunction", "blocked_followers", "late_excluded",
+                      "late_absence_words", "absence_followup"):
+            self.assertEqual(len(negation[field]), len(set(negation[field])), field)
+        for nested, fields in (("pair", ("start", "end")),
+                               ("continuation", ("connectors", "copulas"))):
+            self.assertEqual(set(negation[nested]), set(fields))
+            for field in fields:
+                values = negation[nested][field]
+                self.assertEqual(len(values), len(set(values)), f"{nested}.{field}")
+                self.assertTrue(values)
+        removal = grammar["removal"]
+        self.assertEqual(set(removal), {"pending_prefixes", "pending_verbs", "pending_to",
+                                        "pending_german", "passive_verbs",
+                                        "comma_auxiliaries"})
+        for field, values in removal.items():
+            self.assertEqual(len(values), len(set(values)), field)
+            self.assertTrue(values)
+        for field in ("tail_contrast", "tail_split", "late_scope", "list_gap",
+                      "list_previous", "list_next", "clause_break", "clause_extra"):
+            values = connectives[field]
+            self.assertEqual(len(values), len(set(values)), field)
+            self.assertTrue(values)
+        bridge = connectives["absence_bridge"]
+        self.assertEqual(set(bridge), {"connectors", "particle"})
+        self.assertEqual(len(bridge["connectors"]), len(set(bridge["connectors"])))
+        self.assertTrue(bridge["connectors"] and bridge["particle"])
 
         # Policy history terms are added from grammar, never listed twice.
         exemption_lower = {item.lower() for item in colour["exemptions"]}
@@ -185,10 +266,14 @@ class DocFactsRepositoryTests(unittest.TestCase):
             "COLOUR_WORD": expected_colour_word,
             "CAPITALISED_COLOUR_WORD": expected_capitalised_word,
             "COLOUR_NOUNS": "|".join(grammar["colour_nouns"]),
+            "COLOUR_CLAIM_NOUNS": expected_claim_nouns,
+            "COLOUR_MODIFIERS": expected_modifiers,
             "RED_COLOUR_WORD": expected_red,
             "DOUBLE_ABSENCE_HEDGES": "|".join(grammar["double_absence_hedges"]),
             "NEGATED_COPULAS": "|".join(verbs["negated_copula_patterns"]),
             "COLOUR_VERBS": "|".join(verbs["copula_claim"]),
+            "CLAUSE_SPLITTERS": expected_clause_splitters,
+            "POSTFIX_SPLITTERS": expected_postfix_splitters,
         }
         placeholder = re.compile(r"\{([A-Z][A-Z_]*)\}")
 
@@ -198,14 +283,30 @@ class DocFactsRepositoryTests(unittest.TestCase):
         self.assertEqual(len(resolved["colour"]["patterns"]), len(colour["patterns"]))
         self.assertEqual(resolved["colour"]["patterns"],
                          [expand(pattern) for pattern in colour["patterns"]])
+        self.assertEqual(resolved["colour"]["clause_splitters"], expected_clause_splitters)
+        self.assertEqual(resolved["colour"]["postfix_splitters"], expected_postfix_splitters)
+        resolved_negation_words: list[str] = []
+        for word in negation["words"]:
+            if word == "{NEGATED_COPULAS}":
+                resolved_negation_words.extend(verbs["negated_copula_patterns"])
+            else:
+                resolved_negation_words.append(expand(word))
+        self.assertEqual(resolved["colour"]["negation_words"], resolved_negation_words)
         for pattern in resolved["colour"]["patterns"]:
             self.assertIsNone(placeholder.search(pattern))
+        for value in (resolved["colour"]["clause_splitters"],
+                      resolved["colour"]["postfix_splitters"]):
+            self.assertIsNone(placeholder.search(value))
         for word in resolved["colour"]["negation_words"]:
             self.assertIsNone(placeholder.search(word))
         self.assertTrue(set(resolved["colour"]["negation_words"])
                         >= set(verbs["negated_copula_patterns"]))
         for token in verbs["negated_copula_patterns"]:
             self.assertIn(token, resolved["colour"]["negation_words"])
+        self.assertEqual(check_doc_facts.DEFAULT_RULES.absence_words,
+                         frozenset(negation["absence"]))
+        self.assertFalse(hasattr(check_doc_facts.DEFAULT_RULES, "subject_negation"))
+        self.assertFalse(hasattr(check_doc_facts.DEFAULT_RULES, "prepositional_negation"))
 
         # Derived module tables come from the same grammar source.
         self.assertIsNotNone(check_doc_facts.DEFAULT_RULES.colour_word.search(
@@ -278,6 +379,55 @@ class DocFactsRepositoryTests(unittest.TestCase):
         self.assertEqual(len(default), 1, default)
         self.assertIn("gelb", default[0])
 
+    def test_scan_uses_negation_modifier_and_marker_grammar_per_root(self):
+        raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
+        grammar = raw["colour"]["grammar"]
+        grammar["negation"]["words"].append("quark")
+        grammar["colour_modifiers"].append("quarkend")
+        grammar["history_markers"]["postfixes"].append({"text": "quark"})
+        raw["documents"]["colour_files"] = ["Doc.md"]
+        raw["documents"]["colour_roots"] = []
+        raw["documents"]["colour_exclude"] = []
+        raw["documents"]["number_exclude"] = []
+        raw["numbers"]["rules"] = []
+        text = ("# Test\n\n"
+                "Der Rahmen ist quark gelb.\n\n"
+                "Der Rahmen war gelb quarkend ist.\n\n"
+                "Der Rahmen war gelb historisch quark.\n")
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._write_policy_root(directory, raw)
+            (root / "Doc.md").write_text(text, encoding="utf-8")
+            violations = check_doc_facts.scan(root)
+            resolved = check_doc_facts.load_policy(root)
+        self.assertEqual(len(violations), 1, violations)
+        self.assertIn("gelb quarkend ist", violations[0])
+        self.assertIn("quark", resolved["colour"]["negation_words"])
+        self.assertIn("quarkend", check_doc_facts.colour_fragments(raw)["COLOUR_MODIFIERS"])
+        default = check_doc_facts.scan(
+            ROOT, overrides={"Docs/Sehhilfe-Modus-20261211.md": text})
+        self.assertEqual(len(default), 3, default)
+        self.assertTrue(any("quark gelb" in item for item in default), default)
+        self.assertTrue(any("gelb quarkend ist" in item for item in default), default)
+        self.assertTrue(any("historisch quark" in item for item in default), default)
+
+    def test_custom_grammar_alternations_and_absence_order_are_safe(self):
+        raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
+        grammar = raw["colour"]["grammar"]
+        grammar["negation"]["absence"].reverse()
+        grammar["removal"]["pending_to"].append("in")
+        grammar["negation"]["trailing_degree_prefix"].append("am")
+        grammar["negation"]["trailing_conjunction"].append("oder")
+        resolved = copy.deepcopy(raw)
+        check_doc_facts._resolve_colour_policy(resolved)
+        rules = check_doc_facts.compile_colour_rules(resolved)
+        self.assertIn("(?:to|in)", rules.pending_removal.pattern)
+        self.assertTrue(rules.pending_removal.search(" in be "))
+        self.assertIn("ohne", rules.late_followers.pattern)
+        self.assertNotIn("without", rules.late_followers.pattern)
+        self.assertTrue(rules.trailing_negation.search("nicht am geringsten."))
+        self.assertTrue(rules.subject_final_negation.search(
+            " ist der rahmen nicht oder keinerlei hell"))
+
     def test_malformed_policy_reports_doc_facts_error(self):
         raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
         cases: dict[str, dict] = {}
@@ -288,8 +438,35 @@ class DocFactsRepositoryTests(unittest.TestCase):
         del missing_words["colour"]["grammar"]["colour_words"]
         cases["missing colour words"] = missing_words
         old_schema = copy.deepcopy(raw)
-        old_schema["schema"] = 2
+        old_schema["schema"] = 3
         cases["old schema"] = old_schema
+        missing_negation = copy.deepcopy(raw)
+        del missing_negation["colour"]["grammar"]["negation"]
+        cases["missing negation grammar"] = missing_negation
+        missing_markers = copy.deepcopy(raw)
+        del missing_markers["colour"]["grammar"]["history_markers"]
+        cases["missing history markers"] = missing_markers
+        duplicate_modifiers = copy.deepcopy(raw)
+        duplicate_modifiers["colour"]["grammar"]["colour_modifiers"].append("getönt")
+        cases["duplicate colour modifiers"] = duplicate_modifiers
+        bad_marker = copy.deepcopy(raw)
+        bad_marker["colour"]["grammar"]["history_markers"]["postfixes"][0]["intro"] = "yes"
+        cases["bad history marker"] = bad_marker
+        bad_negation_field = copy.deepcopy(raw)
+        bad_negation_field["colour"]["grammar"]["negation"]["unexpected"] = []
+        cases["unknown negation field"] = bad_negation_field
+        bad_bridge = copy.deepcopy(raw)
+        del bad_bridge["colour"]["grammar"]["connectives"]["absence_bridge"]["particle"]
+        cases["missing bridge particle"] = bad_bridge
+        bad_grammar_regex = copy.deepcopy(raw)
+        bad_grammar_regex["colour"]["grammar"]["history_markers"]["prefixes"][0] = "("
+        cases["bad grammar regex"] = bad_grammar_regex
+        missing_late_absence = copy.deepcopy(raw)
+        del missing_late_absence["colour"]["grammar"]["negation"]["late_absence_words"]
+        cases["missing late absence words"] = missing_late_absence
+        unknown_grammar = copy.deepcopy(raw)
+        unknown_grammar["colour"]["grammar"]["unexpected"] = []
+        cases["unknown grammar field"] = unknown_grammar
         bad_regex = copy.deepcopy(raw)
         bad_regex["colour"]["patterns"][0] = "("
         cases["bad regex"] = bad_regex
