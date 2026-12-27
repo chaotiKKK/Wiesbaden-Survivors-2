@@ -46,6 +46,7 @@ class FakeEnvironment:
         self.docs_check_ok = options.get("docs_check_ok", True)
         self.corrupt_sums = options.get("corrupt_sums", False)
         self.corrupt_sidecar = options.get("corrupt_sidecar", False)
+        self.missing_asset_id = options.get("missing_asset_id", False)
         self.release_published = options.get("release_published", False)
         self.assets_uploaded = options.get("assets_uploaded", False)
         self.calls: list[list[str]] = []
@@ -121,6 +122,8 @@ class FakeEnvironment:
             if self.corrupt_sidecar and key == "windows_sha":
                 sidecar = release_all.sidecar_text(target, "1" * 64)
             self.asset_contents[assets[names[key]]["id"]] = sidecar
+        if self.missing_asset_id:
+            assets[names["sums"]].pop("id", None)
         raw_assets = list(assets.values())
         body = notes
         if self.release_body_mismatch:
@@ -456,6 +459,10 @@ class FinalizeTests(unittest.TestCase):
         code, report = self.run_finalize(env)
         self.assertEqual(code, 1)
         self.assertIn(".sha256: checksum content differs", report["error"])
+        env = FakeEnvironment(docs_skip_first=False, missing_asset_id=True)
+        code, report = self.run_finalize(env)
+        self.assertEqual(code, 1)
+        self.assertIn("release asset has no id", report["error"])
 
     def test_release_verification_detects_draft_and_notes_drift(self):
         env = FakeEnvironment(docs_skip_first=False, release_draft=True)

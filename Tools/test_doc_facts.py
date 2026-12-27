@@ -91,6 +91,13 @@ class DocFactsInjectionTests(unittest.TestCase):
         )
         self.assertTrue(any("Die Markierung ist gelb" in item for item in violations), violations)
 
+    def test_trailing_negation_about_another_property_does_not_hide_wrong_claim(self):
+        violations = self.scan_with(
+            "Docs/SecondaryWeapons-20261218.md",
+            "# HUD\n\nDie Markierung ist gelb und nicht gut sichtbar.\n",
+        )
+        self.assertTrue(any("Markierung ist gelb" in item for item in violations), violations)
+
     def test_wrong_hud_colour_claim_is_detected(self):
         violations = self.scan_with(
             "Docs/SecondaryWeapons-20261218.md",
@@ -104,6 +111,8 @@ class DocFactsInjectionTests(unittest.TestCase):
             "(früher goldene Bodenkreise wurden entfernt).\n\n"
             "Bei den Helden entfallen die goldenen Bodenkreise; sie sind entfernt.\n\n"
             "Die Markierung ist nicht gelb, sondern lavendel.\n\n"
+            "Gelb ist nicht die Markierungsfarbe.\n\n"
+            "Goldene Bodenkreise wurden entfernt.\n\n"
             "The palette has no yellow/gold/amber entries (removed previously).\n"
         )
         violations = self.scan_with("Docs/Sehhilfe-Modus-20261211.md", allowed)

@@ -475,7 +475,10 @@ def verify_release(runner, repo: str, version: str, root: Path, manifest: dict, 
     # verify-only also rejects corrupted sidecars or SHA256SUMS.txt without Dist.
     def asset_text(name: str) -> str | None:
         asset = assets.get(name)
-        if asset is None or not isinstance(asset.get("id"), int):
+        if asset is None:
+            return None
+        if not isinstance(asset.get("id"), int):
+            problems.append(f"{name}: release asset has no id; cannot verify checksum content")
             return None
         try:
             return _gh_api(runner, repo, f"repos/{{repo}}/releases/assets/{asset['id']}",

@@ -102,23 +102,44 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
     return counts
 
 
-def clause_around(line: str, start: int, end: int, splitters: re.Pattern) -> str:
-    """Return the clause that contains the match, so a negation elsewhere does not count."""
+COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden")
+DIRECT_NEGATION = re.compile(r"\s*(?:nicht|kein\w*|ohne)\b")
+
+
+def clause_bounds(line: str, start: int, end: int, splitters: re.Pattern) -> tuple[int, int]:
+    """Return the clause bounds around the match, so a negation elsewhere does not count."""
     left = 0
+    right = len(line)
     for splitter in splitters.finditer(line):
         if splitter.end() <= start:
             left = splitter.end()
         elif splitter.start() >= end:
-            return line[left:splitter.start()]
-    return line[left:]
+            right = splitter.start()
+            break
+    return left, right
 
 
 def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
-                     splitters: re.Pattern) -> str | None:
+                     postfix_exemptions: list[str], splitters: re.Pattern) -> str | None:
+    """Return a colour match unless its clause negates, removes or historicises it.
+
+    Exemptions before or inside the match always count ("nicht gelb", "früher
+    goldene ...").  After the match only removal/history verbs count ("wurden
+    entfernt") and a direct "Gelb ist nicht ..." negation; a later "und nicht
+    gut sichtbar" does not hide a positive colour claim.
+    """
     for pattern in colour_patterns:
         for match in pattern.finditer(line):
-            clause = clause_around(line, match.start(), match.end(), splitters).lower()
-            if any(word in clause for word in exemptions):
+            left, right = clause_bounds(line, match.start(), match.end(), splitters)
+            before = line[left:match.start()].lower()
+            within = match.group(0).lower()
+            after = line[match.end():right].lower()
+            if any(word in before or word in within for word in exemptions):
+                continue
+            if any(word in after for word in postfix_exemptions):
+                continue
+            words = within.split()
+            if words and words[-1] in COPULA_VERBS and DIRECT_NEGATION.match(after):
                 continue
             return match.group(0)
     return None
@@ -129,12 +150,15 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
     violations: list[str] = []
     colour_patterns = [re.compile(pattern) for pattern in policy["colour"]["patterns"]]
     exemptions = [item.lower() for item in policy["colour"]["exemptions"]]
+    postfix_exemptions = [item.lower()
+                          for item in policy["colour"].get("postfix_exemptions", [])]
     splitters = re.compile(policy["colour"].get(
         "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
     for relative in colour_documents(root, policy):
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
-            claim = colour_violation(line, colour_patterns, exemptions, splitters)
+            claim = colour_violation(line, colour_patterns, exemptions, postfix_exemptions,
+                                     splitters)
             if claim is not None:
                 violations.append(
                     f"{relative}:{number}: colour claim {claim!r} :: {line.strip()[:160]}"

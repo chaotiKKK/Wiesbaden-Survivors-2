@@ -39,6 +39,19 @@
       "(?i)\\b(?:ist|sind|bleibt|bleiben|war|waren|wird|werden)\\s+(?:gold(?:en)?|gelb|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\b"
     ],
     "clause_splitters": "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b",
+    "postfix_exemptions": [
+      "entfern",
+      "entfall",
+      "umgestellt",
+      "abgelöst",
+      "wurden",
+      "waren",
+      "früher",
+      "ehemals",
+      "removed",
+      "formerly",
+      "previously"
+    ],
     "exemptions": [
       "nicht",
       "kein",
