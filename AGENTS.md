@@ -372,14 +372,19 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   an affirmative removal verb directly after it, or a direct copula negation
   with a predicate nominal ("Gelb ist nicht die Markierungsfarbe."); a negated
   removal state is flagged; history words count before the colour or directly
-  at clause end ("Der Rahmen war gelb früher."), not in other clauses; a
+  at clause end ("Der Rahmen war gelb früher.", "Der Rahmen war gelb, historisch betrachtet.", "The HUD was yellow (formerly)."), not in other
+  clauses; a
   later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
   kein ..." does not exempt a positive claim; colour names include English
-  "yellow" with auxiliaries and contractions ("The HUD won't be yellow." is
-  clean; a negated removal state with a contraction is flagged); negations such as "weder ...
+  "yellow" with auxiliaries and contractions ("The HUD won't be yellow.",
+  "The HUD is no longer yellow.", "Formerly, the HUD was yellow." and
+  "Never has the HUD been yellow." are clean; a negated removal state with a
+  contraction is flagged); negations such as "weder ...
   noch", "isn't", "No HUD element is yellow.", "Weder Rahmen noch Ring sind
   gelb.", "Neither the frame nor the ring is yellow.", "Never is the HUD
-  yellow.", "The HUD is nowhere yellow." and "Gelb ist der Rahmen nicht."
+  yellow.", "The HUD is nowhere yellow.", "Der Rahmen ist nirgends gelb.",
+  "Niemals ist der Rahmen gelb.", "Weder ist der Rahmen gelb noch der Ring amber.", "Gelb ist der Rahmen nicht im Geringsten." and
+  "Gelb ist der Rahmen nicht."
   count; "Kein Rahmen ist gelb." and coordinated subject negation count too,
   a negated removal state does not; qualifiers such as "nicht ganz gelb" and
   "Gelb ist der Rahmen nicht ganz." count; nur/lediglich/bloß/only/just after

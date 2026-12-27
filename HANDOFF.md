@@ -44,19 +44,22 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   Entfernungsverb direkt danach oder direkte Verneinung mit Prädikatsnomen
   „Gelb ist nicht die Markierungsfarbe.“; die Verneinung eines
   Entfernungszustands wird gemeldet; Historienwörter zählen vor der
-  Farbnennung oder direkt danach am Satzende („Der Rahmen war gelb früher.“),
-  nicht in anderen Teilsätzen; ein späteres „und
+  Farbnennung oder direkt danach am Satzende („Der Rahmen war gelb früher.“,
+  „Der Rahmen war gelb, historisch betrachtet.“, „The HUD was yellow (formerly).“), nicht in anderen Teilsätzen; ein späteres „und
   nicht …“, „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“
   lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
-  „yellow“ samt Hilfsverben und Kontraktionen („The HUD won't be yellow.“ bleibt
-  sauber; die Verneinung eines Entfernungszustands mit Kontraktion wird
-  gemeldet); Verneinungen wie „weder …
+  „yellow“ samt Hilfsverben und Kontraktionen („The HUD won't be yellow.“,
+  „The HUD is no longer yellow.“, „The HUD has not been yellow.“ und
+  „Formerly, the HUD was yellow.“ bleiben sauber; die Verneinung eines Entfernungszustands
+  mit Kontraktion wird gemeldet); Verneinungen wie „weder …
   noch“, „isn't“, „No HUD element is yellow.“, „Weder Rahmen noch Ring sind
   gelb.“, „Neither the frame nor the ring is yellow.“, „Never is the HUD
-  yellow.“, „The HUD is nowhere yellow.“ und „Gelb ist der Rahmen nicht.“ zählen
-  ebenfalls, die Verneinung eines Entfernungszustands dagegen nicht;
+  yellow.“, „The HUD is nowhere yellow.“, „Der Rahmen ist nirgends gelb.“,
+  „Niemals ist der Rahmen gelb.“, „Never has the HUD been yellow.“,
+  „Weder ist der Rahmen gelb noch der Ring amber.“ und „Gelb ist der Rahmen nicht.“ zählen ebenfalls,
+  die Verneinung eines Entfernungszustands dagegen nicht;
   „nicht ganz/vollständig/teilweise“ vor der Farbnennung und in Nachstellung
-  („Der Rahmen ist nicht ganz gelb.“, „Gelb ist der Rahmen nicht ganz.“) zählen; „nur/lediglich/bloß/only/just“
+  („Der Rahmen ist nicht ganz gelb.“, „Gelb ist der Rahmen nicht ganz.“, „Gelb ist der Rahmen nicht im Geringsten.“) zählen; „nur/lediglich/bloß/only/just“
   nach einer Verneinung hebt sie auf, Adverbien vor einem verneinten
   Entfernungsverb werden gemeldet, „und/and/sowie“ trennen Satzteile für
   Historienausnahmen; „Kein Rahmen ist gelb.“ und „No HUD element is yellow and

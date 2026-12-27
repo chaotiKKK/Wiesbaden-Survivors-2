@@ -190,6 +190,15 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Der Rahmen ist gelb, historisch war er blau.",
             "Der Rahmen ist gelb, aber früher war er blau.",
             "Der Rahmen ist gelb und früher war er blau.",
+            "Yellow has not been removed.",
+            "Yellow has never been removed.",
+            "Yellow hasn't been removed.",
+            "Yellow may not be removed.",
+            "Yellow might not be removed.",
+            "Never has the HUD been yellow, but the ring is amber.",
+            "Weder ist der Rahmen gelb, aber der Ring ist amber.",
+            "Gelb ist der Rahmen nicht im Geringsten entfernt.",
+            "Der Rahmen ist gelb, früher war der Ring amber.",
         )
         for sentence in flagged:
             with self.subTest(sentence=sentence):
@@ -279,6 +288,25 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Der Rahmen war früher gelb und der Ring ist nicht amber.",
             "Der Rahmen war gelb früher.",
             "The HUD was yellow formerly.",
+            "The HUD is no longer yellow.",
+            "The HUD has not been yellow.",
+            "The HUD hasn't been yellow.",
+            "The HUD has never been yellow.",
+            "The HUD doesn't appear to be yellow.",
+            "Formerly, the HUD was yellow.",
+            "Never has the HUD been yellow.",
+            "Der Rahmen ist nirgends gelb.",
+            "Der Rahmen ist nirgendwo gelb.",
+            "Niemals ist der Rahmen gelb.",
+            "Weder ist der Rahmen gelb noch der Ring amber.",
+            "Gelb ist der Rahmen nicht im Geringsten.",
+            "Neither is the HUD yellow.",
+            "Der Rahmen war gelb, historisch betrachtet.",
+            "The HUD was yellow (formerly).",
+            "Yellow has been removed.",
+            "Yellow may be removed.",
+            "Yellow might be removed.",
+            "Yellow hasn't been visible.",
         )
         for sentence in allowed:
             with self.subTest(sentence=sentence):
