@@ -53,7 +53,7 @@ jobs:
       - name: Run complete Python-Tests gate
         run: |
           $ErrorActionPreference = "Stop"
-          python -B -m unittest Tools.test_asset_pipeline Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette
+          python -B -m unittest Tools.test_asset_pipeline Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette Tools.test_package_fingerprint Tools.test_release_docs Tools.test_doc_facts Tools.test_phone_test_round Tools.test_release_finalize
           if ($LASTEXITCODE -ne 0) {
             throw "Python tests failed (exit $LASTEXITCODE)."
           }
@@ -102,6 +102,14 @@ jobs:
           python Tools/package_windows_release.py --check-docs --version $version
           if ($LASTEXITCODE -ne 0) {
             throw "Documented artifacts failed (exit $LASTEXITCODE)."
+          }
+          python Tools/release_docs.py --check-docs --version $version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release manifest/docs check failed (exit $LASTEXITCODE)."
+          }
+          python Tools/check_doc_facts.py
+          if ($LASTEXITCODE -ne 0) {
+            throw "Design document facts check failed (exit $LASTEXITCODE)."
           }
 
       - name: Release workflow preflight
@@ -253,7 +261,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "PyYAML installation failed (exit $LASTEXITCODE); nothing was built or published."
           }
-          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette
+          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette Tools.test_package_fingerprint Tools.test_release_docs Tools.test_doc_facts Tools.test_phone_test_round Tools.test_release_finalize
           if ($LASTEXITCODE -ne 0) {
             throw "Release tool tests failed (exit $LASTEXITCODE); nothing was built or published."
           }

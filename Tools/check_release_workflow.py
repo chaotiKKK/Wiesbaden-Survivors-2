@@ -104,6 +104,11 @@ REQUIRED_RELEASE_TEST_MODULES = (
     "test_camera_impact_debug_gate",
     "test_bump_release",
     "test_marker_palette",
+    "test_package_fingerprint",
+    "test_release_docs",
+    "test_doc_facts",
+    "test_phone_test_round",
+    "test_release_finalize",
 )
 
 
@@ -193,6 +198,8 @@ def check_tag_preflight(workflow: dict[str, Any], python_tests_modules: list[str
     docs = find_step(steps, "package_windows_release.py --check-docs", "hosted docs artifact check")
     docs_command = normalized(docs["run"])
     require_text(docs_command, "--check-docs", "hosted docs artifact check")
+    require_text(docs_command, "Tools/release_docs.py --check-docs", "hosted docs artifact check")
+    require_text(docs_command, "Tools/check_doc_facts.py", "hosted docs artifact check")
     docs_env = docs.get("env") or {}
     require("WS2_DOC_ARTIFACT_MANIFEST" in docs_env,
             "hosted docs artifact check must use the release asset manifest")
@@ -973,20 +980,57 @@ def check_packaging(workflow: dict[str, Any],
         return {"assets": [asset.name for asset in assets], "checks": checks}
 
 
-def check_documented_artifacts() -> None:
-    """The docs' DIST_ARTIFACTS table must match the real packaged Dist files."""
+def run_doc_gate(script: str, args: list[str], marker: str, label: str) -> None:
     completed = subprocess.run(
-        [sys.executable, str(ROOT / "Tools" / "package_windows_release.py"), "--check-docs",
-         "--version", current_project_version()],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=180,
+        [sys.executable, str(ROOT / "Tools" / script)] + args,
+        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
     )
     output = ((completed.stdout or "") + (completed.stderr or "")).strip()
-    require(completed.returncode == 0,
-            "documented Dist artifacts do not match Dist:\n%s" % output)
-    require("DOC_ARTIFACTS_OK" in output,
-            "package_windows_release.py --check-docs did not print DOC_ARTIFACTS_OK")
+    require(completed.returncode == 0, "%s failed:\n%s" % (label, output))
+    require(marker in output, "%s did not print %s" % (label, marker))
+
+
+def check_documented_artifacts() -> None:
+    """The docs' artifact blocks, build manifest and design facts must match."""
+    version = current_project_version()
+    run_doc_gate("package_windows_release.py", ["--check-docs", "--version", version],
+                 "DOC_ARTIFACTS_OK", "documented Dist artifacts")
     print("PASS docs: README.md, AGENTS.md and Docs/LAN_VALIDATION_RUNBOOK.md "
           "match the packaged Dist artifacts")
+    run_doc_gate("release_docs.py", ["--check-docs", "--version", version],
+                 "RELEASE_DOCS_OK", "release manifest/docs check")
+    print("PASS manifest: build manifest, generated value blocks and release notes match")
+    run_doc_gate("check_doc_facts.py", [], "DOC_FACTS_OK", "design document facts check")
+    print("PASS facts: current design documents match colours and data totals")
+
+
+def check_finalize_workflow() -> None:
+    """The hosted post-release check must exist and stay read-only for contents."""
+    path = ROOT / ".github" / "workflows" / "release-finalize.yml"
+    require(path.is_file(), "release finalize workflow is missing: %s" % path)
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    require(isinstance(workflow, dict), "release finalize workflow YAML is not a mapping")
+    triggers = workflow.get("on", workflow.get(True))
+    require(isinstance(triggers, dict) and "workflow_dispatch" in triggers,
+            "release finalize workflow must use workflow_dispatch")
+    permissions = workflow.get("permissions")
+    require(isinstance(permissions, dict) and permissions.get("contents") == "read"
+            and permissions.get("actions") == "write",
+            "release finalize workflow needs contents: read and actions: write")
+    jobs = workflow.get("jobs")
+    require(isinstance(jobs, dict) and len(jobs) == 1,
+            "release finalize workflow must define exactly one job")
+    job = next(iter(jobs.values()))
+    require(isinstance(job, dict) and job.get("runs-on") in ("windows-latest", "ubuntu-latest"),
+            "release finalize workflow must run on a GitHub-hosted runner")
+    commands = [normalized(str(step.get("run", ""))) for step in job.get("steps", [])
+                if isinstance(step, dict) and "run" in step]
+    joined = "\n".join(commands)
+    require_text(joined, "Tools/release_finalize.py", "release finalize workflow")
+    require_text(joined, "--verify-only", "release finalize workflow")
+    require("GH_TOKEN" in (job.get("env") or {}) or "GH_TOKEN" in joined,
+            "release finalize workflow must pass GH_TOKEN for gh api")
+    print("PASS finalize-workflow: hosted verify-only check with actions: write, contents: read")
 
 
 def current_project_version() -> str:
@@ -1064,6 +1108,7 @@ def main(argv: list[str] | None = None) -> int:
     mirrored = check_python_tests_workflow(gate_command)
     print("PASS python-tests: %d release tool test modules mirrored" % len(mirrored))
     check_tag_preflight(workflow, mirrored)
+    check_finalize_workflow()
     print("PASS tag-preflight: hosted Python tests, version sync, docs artifacts, workflow "
           "preflight and offline-runner skip guard are wired")
 

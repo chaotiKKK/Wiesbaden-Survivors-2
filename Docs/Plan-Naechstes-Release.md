@@ -1,6 +1,26 @@
 # Plan: Folgeaufgaben für das nächste Release
 
-Stand: 26. Dezember 2026, nach Release 1.1.73. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
+Stand: 27. Dezember 2026, nach Release 1.1.73. Die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
+
+**Werkzeugstand für die Testrunden:**
+- Telefon-Test in einem Schritt: `python Tools/run_phone_test_round.py` legt
+einen Rundenordner mit ausfüllbarer `PRUEFLISTE.md` (Datum, Uhrzeit, Foto),
+`photos/` und `diagnostics/` an, installiert die APK, prüft Installation und
+Kaltstart, sammelt Geräteinfos, Log, Absturzpuffer und Sitzungsdaten aus dem
+Spiel (`Saved/WS2/Perf.json`) und schreibt `diagnosebericht.md` und
+`report.json`. `--prepare-only` erzeugt nur den Ordner; ohne Gerät meldet das
+Skript `PHONE_TEST_ROUND_BLOCKED`. Vorlage: `Docs/Pruefliste-Telefon-LAN-Test.md`.
+- Release-Abschluss in einem Schritt: `python Tools/release_finalize.py
+--version <Version>` (Notizen/Doku prüfen → Tag → `release_all.py` → CI
+abwarten → Doku-Schritt nach der Veröffentlichung prüfen → Endkontrolle);
+`--dry-run` und `--verify-only` sind möglich, letzteres auch über den Workflow
+`Release nachprüfen` (`workflow_dispatch`).
+- Release-Doku und Paket-Prüfsumme: `Docs/Release/v1.1.73/manifest.json` ist die
+zentrale Wertquelle für `Tools/release_docs.py --sync/--check-docs`;
+`Tools/check_doc_facts.py` prüft Farbaussagen und Zahlen der aktuellen
+Designdokumente; `Tools/package_android.py` trennt Laufzeit- und
+Werkzeug-Prüfsumme (Schema 2), `Tools/check_android_release.py` meldet
+Werkzeug-Drift ohne Paket-Neubau.
 
 ## 1. Menschliche Testrunde auf dem Telefon
 
@@ -28,6 +48,11 @@ Stand: 26. Dezember 2026, nach Release 1.1.73. Die zwei menschlichen Testrunden 
 **Nicht bestanden bei:** Absturz, Einfrieren, fehlender Musik, nicht bedienbarem Ergebnisbildschirm oder einem blockierenden Fehler. Kleine Schönheitsfehler werden notiert und sind kein Abbruch.
 
 **Wer:** Eine Person mit dem Telefon.
+
+**Umgesetzt im Repository:** `Tools/run_phone_test_round.py` (Ein-Schritt-Ablauf
+mit Installationscheck, Kaltstart, Datensammlung, `diagnosebericht.md`,
+`report.json`) und die Vorlage `Docs/Pruefliste-Telefon-LAN-Test.md`. Die
+Durchführung der Runde bleibt beim Nutzer.
 
 ## 2. LAN-Test mit zwei echten Geräten
 
@@ -57,6 +82,11 @@ Stand: 26. Dezember 2026, nach Release 1.1.73. Die zwei menschlichen Testrunden 
 **Nicht bestanden bei:** Kein Beitritt in 2 Minuten, unterschiedliche Wellen, Abbruch der Partie beim Trennen, Absturz oder ein blockierender Fehler. Für den automatischen Nachweis gilt zusätzlich das Merge-Urteil aus Abschnitt 4 des Runbooks (`PASS` nur, wenn beide Seiten `PASS` melden und die Welle übereinstimmt).
 
 **Wer:** Zwei Personen oder ein Gerät plus ein PC.
+
+**Umgesetzt im Repository:** `Docs/Pruefliste-Telefon-LAN-Test.md` enthält die
+LAN-Prüfpunkte mit Datum, Uhrzeit und Foto; der Rundenordner aus
+`Tools/run_phone_test_round.py` nimmt sie mit auf. Die Durchführung mit zwei
+Geräten bleibt beim Nutzer.
 
 ## 3. Ersatz für den Release-Rechner (Runner)
 
