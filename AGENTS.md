@@ -61,11 +61,16 @@ stun ring, Bresche ring, shooter marker and all remaining warm literals in
 `WS2.Visual.GroundMarkers.NoYellowAmber` to both CI gates and the preflight.
 Both guards read the single shared policy `Config/WS2MarkerPalettePolicy.json`
 and scan every configured `Source` file fully (only the palette test negative
-fixtures are excluded), including named colours and negative probes. Local
+fixtures are excluded), including named colours and negative probes (red logs
+`Build/negative_probe_python.log`, `Build/negative_probe_ue.log`,
+`Build/negative_probe_named_python.log`, `Build/negative_probe_named_ue.log`).
+The arena accents in `Content/Data/arenas.json` match the atmosphere table
+(Warmer Damm is now `Abendrose`), and stale colour names in comments, proof
+helpers and the current design docs are cleaned. Local
 release rebuild (`Tools/release_all.py --version 1.1.73 --ue-root
 D:/Epic-Unreal/UE_5.9 --stop-after-sim`) is recorded in
 `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`, `DOWNLOAD_SIZE_OK
-1.1.73 apk_bytes=232955447 budget_bytes=285000000 headroom_bytes=52044553`,
+1.1.73 apk_bytes=232955235 budget_bytes=285000000 headroom_bytes=52044765`,
 delta 1.1.72 -> 1.1.73 with 6 changed entries); publication from the prepared
 `Dist` packages is recorded in `Build/release_all_1.1.73_publish.log`
 (`RELEASE_ALL_OK v1.1.73 verified and public`, 9 assets). Local `Dist` holds
@@ -536,10 +541,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a   427578771  WiesbadenSurvivors2-1.1.73.zip
-f62651481fdf65832a41c42ea95d4919cc30a2f072d005244de37178ffba01b2    76692929  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
+57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5   427577277  WiesbadenSurvivors2-1.1.73.zip
+71b1a94ecbd1f5e54ec4d3b1e8ffbc620ed1f13c3cdfa2639adbf5f05e7a9df7    76848631  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
 629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a    21828121  WiesbadenSurvivors2-1.1.73-engine-extras.zip
-79938e744cf6526490d55828757bca616ec66472a2162a4a18ca4680a1acfced         319  WiesbadenSurvivors2-1.1.73.sha256
+afdb0091df5dcbf31c72fd466cd8dac048fee18e5c5bbc3d6a8332d654bc8d30         319  WiesbadenSurvivors2-1.1.73.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

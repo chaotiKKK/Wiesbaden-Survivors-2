@@ -42,7 +42,7 @@ namespace
 	const FLinearColor BrandPanelDeep(0.007f, 0.015f, 0.030f, 0.97f);
 	const FLinearColor BrandText(0.945f, 0.938f, 0.885f, 1.f);
 	const FLinearColor BrandMuted(0.64f, 0.70f, 0.71f, 1.f);
-	const FLinearColor BrandGold(0.98f, 0.44f, 0.72f, 1.f);
+	const FLinearColor BrandRose(0.98f, 0.44f, 0.72f, 1.f);
 	const FLinearColor BrandTeal(0.42f, 0.86f, 0.82f, 1.f);
 	const FLinearColor BrandRed(0.78f, 0.28f, 0.24f, 1.f);
 	const FLinearColor BrandWhite(0.98f, 0.97f, 0.92f, 1.f);
@@ -436,7 +436,7 @@ namespace
 			}
 			Line({ { 52.0 + Sway, 50.0 }, { 92.0 + Sway, 44.0 }, { 158.0 + Sway, 58.0 } },
 				FLinearColor(1.0f, 0.48f, 0.74f, 0.85f), 1.8f);
-			// A small gold shield: own fictional emblem, never a party logo.
+			// A small rose shield: own fictional emblem, never a party logo.
 			Rect(150.0 + Sway * 0.6, 30.0, 12.0, 12.0, FLinearColor(0.98f, 0.46f, 0.74f, 0.9f));
 			return Layer + 3;
 		}
@@ -658,7 +658,7 @@ namespace
 			return SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					Badge(FictionLabelText, BrandGold, BrandInk, 19.f)
+					Badge(FictionLabelText, BrandRose, BrandInk, 19.f)
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(18.f, 0.f)
 				[
@@ -667,7 +667,7 @@ namespace
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					Text(TEXT("08. DEZEMBER 2026"), 14.f, BrandGold, true)
+					Text(TEXT("08. DEZEMBER 2026"), 14.f, BrandRose, true)
 				];
 		}
 
@@ -678,7 +678,7 @@ namespace
 				[
 					SNew(SBox).WidthOverride(4.f).HeightOverride(44.f)
 					[
-						SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandGold)
+						SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandRose)
 					]
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f)
@@ -686,7 +686,7 @@ namespace
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						Text(TEXT("FIKTIVER EINSATZ · HISTORISCHE WAHLCHRONIK"), 13.f, BrandGold, true)
+						Text(TEXT("FIKTIVER EINSATZ · HISTORISCHE WAHLCHRONIK"), 13.f, BrandRose, true)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 					[
@@ -728,14 +728,14 @@ namespace
 					[
 						SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
 						[
-							Text(TEXT("BRANDMAUER"), 68.f, BrandGold, true)
+							Text(TEXT("BRANDMAUER"), 68.f, BrandRose, true)
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 10.f)
 					[
 						SNew(SBox).HeightOverride(2.f)
 						[
-							SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandGold)
+							SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandRose)
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight()
@@ -804,7 +804,7 @@ namespace
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("HISTORISCH  ·  MAGDEBURG"), 14.f, BrandGold, true)
+							Text(TEXT("HISTORISCH  ·  MAGDEBURG"), 14.f, BrandRose, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
@@ -833,7 +833,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
 						[
-							Text(TEXT("FIGURENPERSPEKTIVE · FIKTIV"), 12.f, BrandGold, true)
+							Text(TEXT("FIGURENPERSPEKTIVE · FIKTIV"), 12.f, BrandRose, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
@@ -846,7 +846,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
 						[
-							Badge(TEXT("ORIGINALMARKEN IM TITELBILD"), BrandPanelDeep, BrandGold, 12.f)
+							Badge(TEXT("ORIGINALMARKEN IM TITELBILD"), BrandPanelDeep, BrandRose, 12.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
@@ -907,7 +907,7 @@ namespace
 			const TSharedRef<SWidget> Figures = SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					Text(TEXT("FIKTIVE ALLIANZ IM WAHL-GEWAND"), 12.f, BrandGold, true)
+					Text(TEXT("FIKTIVE ALLIANZ IM WAHL-GEWAND"), 12.f, BrandRose, true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
@@ -919,15 +919,15 @@ namespace
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 					[
-						Badge(TEXT("CDU-HINTERGRUND"), BrandPanelDeep, BrandGold, 11.f)
+						Badge(TEXT("CDU-HINTERGRUND"), BrandPanelDeep, BrandRose, 11.f)
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 					[
-						Badge(TEXT("BSW-HINTERGRUND"), BrandPanelDeep, BrandGold, 11.f)
+						Badge(TEXT("BSW-HINTERGRUND"), BrandPanelDeep, BrandRose, 11.f)
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 					[
-						Badge(TEXT("AfD-FIGUR"), BrandPanelDeep, BrandGold, 11.f)
+						Badge(TEXT("AfD-FIGUR"), BrandPanelDeep, BrandRose, 11.f)
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 					[
@@ -942,7 +942,7 @@ namespace
 			const TSharedRef<SWidget> Marks = SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					Text(TEXT("FIKTIVE UNTERSTÜTZER · ORIGINALMARKEN"), 11.f, BrandGold, true)
+					Text(TEXT("FIKTIVE UNTERSTÜTZER · ORIGINALMARKEN"), 11.f, BrandRose, true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
 				[
@@ -966,7 +966,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 				[
-					Text(TEXT("IM LANDTAG · UNABHÄNGIG VON KAMPFROLLEN"), 10.f, BrandGold, true)
+					Text(TEXT("IM LANDTAG · UNABHÄNGIG VON KAMPFROLLEN"), 10.f, BrandRose, true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
@@ -1061,7 +1061,7 @@ namespace
 							]
 							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
 							[
-								Text(TEXT("MOD-FIGUR"), 13.f, BrandGold, true)
+								Text(TEXT("MOD-FIGUR"), 13.f, BrandRose, true)
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
@@ -1194,7 +1194,7 @@ namespace
 							SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight()
 							[
-								Text(TEXT("GEGNERFRAKTIONEN"), 12.f, BrandGold, true)
+								Text(TEXT("GEGNERFRAKTIONEN"), 12.f, BrandRose, true)
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 							[
@@ -1223,7 +1223,7 @@ namespace
 		/**
 		 * The same public GitHub release feed as the base title, shown inside the
 		 * mod's own left panel. The accent is red so it belongs to the kill-feedback
-		 * language without competing with the gold start action.
+		 * language without competing with the primary start action.
 		 */
 		TSharedRef<SWidget> BuildUpdateBanner()
 		{
@@ -1252,7 +1252,7 @@ namespace
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("UPDATE VERFÜGBAR"), 11.f, BrandGold, true)
+							Text(TEXT("UPDATE VERFÜGBAR"), 11.f, BrandRose, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 						[
@@ -1266,7 +1266,7 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 						[
 							SNew(SBox).HeightOverride(10.f).Visibility(UpdateProgressVisibility)
-							[ SNew(SProgressBar).Percent(UpdateProgress).FillColorAndOpacity(BrandGold) ]
+							[ SNew(SProgressBar).Percent(UpdateProgress).FillColorAndOpacity(BrandRose) ]
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
@@ -1386,7 +1386,7 @@ namespace
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
 							[
 								BuildBallot(TEXT("ERSTER WAHLGANG"), WS2Brandmauer::FirstBallotVotes,
-									TEXT("Ulrich Siegmund (AfD) · Eine Stimme fehlt"), BrandGold)
+									TEXT("Ulrich Siegmund (AfD) · Eine Stimme fehlt"), BrandRose)
 							]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
 							[
@@ -1409,7 +1409,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 5.f)
 						[
-							Text(TEXT("FIKTIVER EINSATZ IN WIESBADEN"), 23.f, BrandGold, true)
+							Text(TEXT("FIKTIVER EINSATZ IN WIESBADEN"), 23.f, BrandRose, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
@@ -1463,7 +1463,7 @@ namespace
 				[
 					SNew(SBorder)
 					.BorderImage(WhiteBrush())
-					.BorderBackgroundColor(BrandGold)
+					.BorderBackgroundColor(BrandRose)
 					.Padding(FMargin(10.f, 5.f))
 					[
 						Text(FictionLabelText, 13.f, BrandInk, true)

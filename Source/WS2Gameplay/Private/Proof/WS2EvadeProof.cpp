@@ -177,11 +177,11 @@ namespace
 		return bEnabled;
 	}
 
-	bool IsGoldPixel(const FColor& Pixel, const FColor& Gold)
+	bool IsAdrenalinePixel(const FColor& Pixel, const FColor& Adrenaline)
 	{
-		return FMath::Abs(Pixel.R - Gold.R) <= 30
-			&& FMath::Abs(Pixel.G - Gold.G) <= 30
-			&& FMath::Abs(Pixel.B - Gold.B) <= 30;
+		return FMath::Abs(Pixel.R - Adrenaline.R) <= 30
+			&& FMath::Abs(Pixel.G - Adrenaline.G) <= 30
+			&& FMath::Abs(Pixel.B - Adrenaline.B) <= 30;
 	}
 
 	bool LoadBgraPng(const FString& Path, TArray<FColor>& OutPixels, int32& OutWidth, int32& OutHeight)
@@ -333,7 +333,7 @@ namespace
 		Rects.Root = FBox2D(FVector2D::ZeroVector, FVector2D(Width, Height));
 	}
 
-	bool SampleGoldBarCoverage(const TArray<FColor>& Pixels, int32 Width, int32 Height,
+	bool SampleAdrenalineBarCoverage(const TArray<FColor>& Pixels, int32 Width, int32 Height,
 		const FBox2D& Bar, FColor& OutColor, float& OutCoverage)
 	{
 		OutCoverage = 0.f;
@@ -347,15 +347,15 @@ namespace
 		const int32 Y0 = FMath::Clamp(FMath::FloorToInt(Bar.Min.Y), 0, Height - 1);
 		const int32 Y1 = FMath::Clamp(FMath::CeilToInt(Bar.Max.Y), Y0 + 1, Height);
 		const int32 Y = FMath::Clamp((Y0 + Y1) / 2, 0, Height - 1);
-		const FColor Gold = WS2InterfaceStyle::Adrenaline.ToFColor(true);
-		int32 GoldCount = 0;
+		const FColor Adrenaline = WS2InterfaceStyle::Adrenaline.ToFColor(true);
+		int32 AdrenalineCount = 0;
 		bool bHaveColor = false;
 		for (int32 X = X0; X < X1; ++X)
 		{
 			const FColor& Pixel = Pixels[Y * Width + X];
-			if (IsGoldPixel(Pixel, Gold))
+			if (IsAdrenalinePixel(Pixel, Adrenaline))
 			{
-				++GoldCount;
+				++AdrenalineCount;
 				if (!bHaveColor)
 				{
 					OutColor = Pixel;
@@ -363,7 +363,7 @@ namespace
 				}
 			}
 		}
-		OutCoverage = static_cast<float>(GoldCount) / static_cast<float>(X1 - X0);
+		OutCoverage = static_cast<float>(AdrenalineCount) / static_cast<float>(X1 - X0);
 		return true;
 	}
 
@@ -390,12 +390,12 @@ namespace
 		constexpr int32 Height = 200;
 		TArray<FColor> Pixels;
 		Pixels.Init(FColor(44, 85, 102), Width * Height);
-		const FColor Gold = WS2InterfaceStyle::Adrenaline.ToFColor(true);
+		const FColor Adrenaline = WS2InterfaceStyle::Adrenaline.ToFColor(true);
 		for (int32 Y = 20; Y < 30; ++Y)
 		{
 			for (int32 X = 200; X < 300; ++X)
 			{
-				Pixels[Y * Width + X] = Gold;
+				Pixels[Y * Width + X] = Adrenaline;
 			}
 		}
 		const FColor Cyan = FLinearColor(0.10f, 0.66f, 0.92f, 1.f).ToFColor(true);
@@ -406,19 +406,19 @@ namespace
 				Pixels[Y * Width + X] = Cyan;
 			}
 		}
-		FColor GoldSample = FColor::Black;
+		FColor AdrenalineSample = FColor::Black;
 		FColor CyanSample = FColor::Black;
-		float GoldCoverage = 0.f;
+		float AdrenalineCoverage = 0.f;
 		float CyanCoverage = 0.f;
-		const bool bGold = SampleGoldBarCoverage(Pixels, Width, Height,
-			FBox2D(FVector2D(200.0, 20.0), FVector2D(300.0, 30.0)), GoldSample, GoldCoverage)
-			&& GoldCoverage >= 0.9f && IsGoldPixel(GoldSample, Gold);
-		const bool bCyan = SampleGoldBarCoverage(Pixels, Width, Height,
+		const bool bAdrenaline = SampleAdrenalineBarCoverage(Pixels, Width, Height,
+			FBox2D(FVector2D(200.0, 20.0), FVector2D(300.0, 30.0)), AdrenalineSample, AdrenalineCoverage)
+			&& AdrenalineCoverage >= 0.9f && IsAdrenalinePixel(AdrenalineSample, Adrenaline);
+		const bool bCyan = SampleAdrenalineBarCoverage(Pixels, Width, Height,
 			FBox2D(FVector2D(0.0, 40.0), FVector2D(80.0, 43.0)), CyanSample, CyanCoverage)
 			&& CyanCoverage <= 0.01f;
 		OutColor = CyanSample;
 		OutCoverage = CyanCoverage;
-		return bGold && bCyan;
+		return bAdrenaline && bCyan;
 	}
 
 	bool IsOpenPoint(const AWS2Arena& Arena, const FVector2D& Point, float Radius)
@@ -1013,10 +1013,10 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			return;
 		}
 		// The HUD refreshes in the controller tick. Wait a few frames so the
-		// gold Adrenalin card and its countdown are on screen for the capture.
+		// Adrenalin card and its countdown are on screen for the capture.
 		Proof.FirstShotAt = Now + 0.06f;
 		// The second frame lands near expiry so the urgent label and countdown
-		// are visible while the gold bar is still shrinking.
+		// are visible while the Adrenaline bar is still shrinking.
 		Proof.SecondShotAt = Now + WS2EvadeFeel::AdrenalineSeconds() - 0.35f;
 	}
 	if (Case == ECase::Open && bActive && Proof.bBlockedDuringEvade && !Proof.bSecondHit
@@ -1138,17 +1138,17 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 					Proof.SurgeLevelTop = FMath::RoundToInt(SurgeLayout.LevelRow.Min.Y);
 					Proof.SurgeWeaponTop = FMath::RoundToInt(SurgeLayout.WeaponRow.Min.Y);
 				}
-				const FColor Gold = WS2InterfaceStyle::Adrenaline.ToFColor(true);
+				const FColor Adrenaline = WS2InterfaceStyle::Adrenaline.ToFColor(true);
 				const bool bFill1 = Proof.bHudLayoutAvailable
-					&& SampleGoldBarCoverage(Pixels, Width, Height, SurgeLayout.AdrenalineBar, FillColor, Coverage1);
+					&& SampleAdrenalineBarCoverage(Pixels, Width, Height, SurgeLayout.AdrenalineBar, FillColor, Coverage1);
 				const bool bFill2 = Proof.bHudLayoutAvailable
-					&& SampleGoldBarCoverage(Pixels2, Width2, Height2, CountdownLayout.AdrenalineBar, FillColor2, Coverage2);
+					&& SampleAdrenalineBarCoverage(Pixels2, Width2, Height2, CountdownLayout.AdrenalineBar, FillColor2, Coverage2);
 				FColor CyanFill = FColor::Black;
 				float CyanCoverage = 0.f;
 				Proof.bCyanRejected = RunCyanSelfTest(CyanFill, CyanCoverage);
 				Proof.bHudColorVerified = Proof.bCyanRejected
-					&& bFill1 && IsGoldPixel(FillColor, Gold)
-					&& bFill2 && IsGoldPixel(FillColor2, Gold);
+					&& bFill1 && IsAdrenalinePixel(FillColor, Adrenaline)
+					&& bFill2 && IsAdrenalinePixel(FillColor2, Adrenaline);
 				Proof.HudFillColor = FillColor;
 				Proof.HudCoverage1 = Coverage1;
 				Proof.HudFillColor2 = FillColor2;
@@ -1169,7 +1169,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 					Proof.bHudColorVerified ? TEXT("PASS") : TEXT("FAIL"),
 					FillColor.R, FillColor.G, FillColor.B, Coverage1,
 					FillColor2.R, FillColor2.G, FillColor2.B, Coverage2));
-				// The second capture is near expiry. The gold fill must shrink with
+				// The second capture is near expiry. The Adrenaline fill must shrink with
 				// the countdown and in the same proportion, so a wrong timer cannot
 				// pass just by becoming shorter.
 				const float WidthRatio = Coverage1 > 0.f ? Coverage2 / Coverage1 : 0.f;
@@ -1222,7 +1222,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 				FColor RestingColor = FColor::Black;
 				float RestingCoverage = 0.f;
 				const bool bSampled = bLoaded && bRestingLayout
-					&& SampleGoldBarCoverage(RestingPixels, RestingWidth, RestingHeight,
+					&& SampleAdrenalineBarCoverage(RestingPixels, RestingWidth, RestingHeight,
 						RestingAnchors.AdrenalineBar, RestingColor, RestingCoverage);
 				const bool bRestingBarEmpty = bSampled && RestingCoverage <= 0.01f;
 				Proof.HudRestingCoverage = RestingCoverage;
@@ -1246,7 +1246,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 				const int32 AdrenalineShift = Shift(Proof.SurgeAdrenalineTop, Proof.RestingAdrenalineTop);
 				const int32 LevelShift = Shift(Proof.SurgeLevelTop, Proof.RestingLevelTop);
 				const int32 WeaponShift = Shift(Proof.SurgeWeaponTop, Proof.RestingWeaponTop);
-				EvadeProofTrace(FString::Printf(TEXT("EVADE HUD EXPIRY fileBytes=%lld hud=%.2f gold=%.3f result=%s layout=%d"),
+				EvadeProofTrace(FString::Printf(TEXT("EVADE HUD EXPIRY fileBytes=%lld hud=%.2f adrenaline=%.3f result=%s layout=%d"),
 					static_cast<long long>(RestingBytes), Proof.HudRestingSurge, RestingCoverage,
 					Proof.bRestingLayoutVerified ? TEXT("PASS") : TEXT("FAIL"),
 					Proof.RestingLayoutLine.IsEmpty() ? 0 : 1));
@@ -1389,7 +1389,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		const bool bBarPass = !IsEvadeHudCapture() || Proof.bHudBarVerified;
 		const bool bRestingPass = !IsEvadeHudCapture() || Proof.bRestingLayoutVerified;
 		Reason = !bLayoutPass ? TEXT("hud_layout_missing")
-			: (!bColorPass ? TEXT("hud_fill_not_gold")
+			: (!bColorPass ? TEXT("hud_fill_not_adrenaline")
 				: (!bBarPass ? TEXT("hud_adrenalin_bar_not_shrinking")
 					: (!bRestingPass ? TEXT("hud_resting_layout_unverified")
 						: TEXT("i_frame_once_late_damage_surge_expired"))));

@@ -1568,7 +1568,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const bool bToxinBeam = Kind == EWS2WeaponFxKind::Beam && Style == EWS2WeaponStyle::Toxin;
 			// Keep most of the weapon tint: the old white core mix erased the
 			// per-weapon colour and made every flash look identical. Fire gets a
-			// warm yellow core, water a bright white-cyan core, lightning an ice-white core.
+			// warm orange-red core, water a bright white-cyan core, lightning an ice-white core.
 			const float WhiteMix = bToxinBeam ? (bCore ? 0.34f : 0.06f)
 				: bElectricJet ? (bCore ? 0.58f : 0.14f)
 				: bWaterJet ? (bCore ? 0.52f : 0.08f)
@@ -2111,7 +2111,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double HitTravel = 1.0 - FMath::Square(1.0 - Motion);
 			if (Fx.Style == EWS2WeaponStyle::Ember)
 			{
-				// Upward licking flames plus a white-yellow core make fire impacts unmistakable.
+				// Upward licking flames plus a hot white-orange core make fire impacts unmistakable.
 				for (int32 Tongue = 0; Tongue < 3; ++Tongue)
 				{
 					const double Angle = (Tongue - 1) * 25.0 + 8.0 * FMath::Sin(Now * 29.0 + Tongue * 1.9 + Fx.StartedAt);

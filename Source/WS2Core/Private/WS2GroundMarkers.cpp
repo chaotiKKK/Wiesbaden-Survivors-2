@@ -22,7 +22,7 @@ namespace
 		FLinearColor(1.00f, 0.08f, 0.24f, 1.f),
 		FLinearColor(1.00f, 0.62f, 0.72f, 1.f),
 		FLinearColor(1.00f, 0.56f, 0.68f, 1.f),
-		// Stun: ice-cyan ring, sparks and glyph instead of the old amber ring.
+		// Stun: ice-cyan ring, sparks and glyph.
 		FLinearColor(0.35f, 0.90f, 1.00f, 1.f),
 		FLinearColor(0.78f, 0.96f, 1.00f, 1.f),
 		FLinearColor(0.86f, 0.97f, 1.00f, 1.f),
@@ -31,14 +31,14 @@ namespace
 		FLinearColor(0.92f, 0.90f, 1.00f, 1.f),
 		FLinearColor(0.94f, 0.94f, 1.00f, 1.f),
 		// Role signs.
-		FLinearColor(0.48f, 0.78f, 1.00f, 1.f), // Shooter: sky blue instead of amber
+		FLinearColor(0.48f, 0.78f, 1.00f, 1.f), // Shooter: sky blue
 		FLinearColor(0.38f, 0.95f, 0.45f, 1.f), // Spitter: clear green
 		FLinearColor(1.00f, 0.32f, 0.22f, 1.f), // Mortar: orange-red
 		FLinearColor(0.30f, 0.92f, 0.72f, 1.f), // Healer: teal
 		FLinearColor(0.78f, 0.50f, 1.00f, 1.f), // Summoner: violet
 		// Bresche pressure gauge.
 		FLinearColor(0.20f, 0.24f, 0.30f, 1.f),
-		FLinearColor(0.93f, 0.97f, 1.00f, 1.f), // Cool-white fill instead of amber
+		FLinearColor(0.93f, 0.97f, 1.00f, 1.f), // Cool-white fill
 		FLinearColor(0.72f, 0.90f, 1.00f, 1.f),
 		// Boss shield wall.
 		FLinearColor(0.05f, 0.14f, 0.30f, 1.f),

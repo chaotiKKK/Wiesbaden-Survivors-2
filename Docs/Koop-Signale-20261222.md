@@ -17,14 +17,14 @@ IDs/Labels/Cue-Namen/Embleme, Akzentabstände, Puls-, Dauer- und Slotfarben):
 | `Down` | K. O. | `DownCross` | Rot | 1,20 | 2,60 s | `coop_down` |
 | `Revive` | WIEDER DA | `RevivePlus` | Grün | 0,98 | 1,60 s | `coop_revive` |
 | `Ready` | BEREIT | `ReadyCheck` | Hellblau | 0,92 | 1,40 s | `coop_ready` |
-| `Slap` | SCHELLE | `SlapRings` | Goldgelb | 1,08 | 1,15 s | `coop_slap` |
+| `Slap` | SCHELLE | `SlapRings` | Rose | 1,08 | 1,15 s | `coop_slap` |
 | `Ability` | FÄHIGKEIT | `AbilityBurst` | Lavendel | 0,95 | 1,10 s | `coop_ability` |
-| `ZugabeReady` | ZUGABE BEREIT | `ZugabeReadyCrown` | Orange | 1,22 | 1,90 s | `coop_zugabe_ready` |
-| `Zugabe` | ZUGABE | `ZugabeFlare` | Rosa | 1,25 | 1,65 s | `coop_zugabe` |
+| `ZugabeReady` | ZUGABE BEREIT | `ZugabeReadyCrown` | Türkis | 1,22 | 1,90 s | `coop_zugabe_ready` |
+| `Zugabe` | ZUGABE | `ZugabeFlare` | helles Magenta | 1,25 | 1,65 s | `coop_zugabe` |
 | `Evade` | AUSWEICHEN | `EvadeSwish` | Eisweiß | 0,88 | 1,00 s | `coop_evade` |
 
-Dazu kommen vier feste Slotfarben (`SlotColor(0..3)`: Gold, Cyan, Pink, Grün)
-für Partyleiste, Bodenring und Randpfeil, die gemeinsamen Texte
+Dazu kommen vier feste Slotfarben (`SlotColor(0..3)`: Lavendel, Cyan, Pink,
+Grün) für Partyleiste, Bodenring und Randpfeil, die gemeinsamen Texte
 (`BuildHeadline`, `BuildSubline`, `BuildPartyState`, `BuildDownMarkerLabel`),
 die Puls-/Banner-Hüllkurven und die Dämpfung für „Weniger Blitze“
 (`ReduceFlashPulseScale = 0,35`, Banner-Deckkraft 0,72; der Cue bleibt sichtbar).
@@ -100,7 +100,7 @@ derselbe Renderer nur in einer aktiven Koop-Runde (`bRunStarted`, Ergebnis
 `InProgress`, mindestens zwei Spieler) je Spieler aus `NetState->Players`
 einen Slot-Bodenring, bei `bDown` einen roten Down-Ring mit X und
 Fortschrittsbogen (`ReviveAt - CoopSignalNow()`) und bei `bZugabeReady` einen
-goldenen Ring mit vier Pips. Solo-Runden behalten ihre bisherige Darstellung,
+türkisfarbenen Ring mit vier Pips. Solo-Runden behalten ihre bisherige Darstellung,
 und auf dem Ergebnisscreen werden die Instanzen geleert. Ohne aktive Cues und
 ohne Marker kehrt der Renderer vor jeder Pufferreservierung zurück. Server und
 Client nutzen dieselbe Zeit- und Tabellenlogik; `AWS2Crowd::CoopSignalCues`

@@ -19,7 +19,7 @@ namespace WS2ArenaRules
 			// rheinufer: tailwind slows enemies a little.
 			{ TEXT("rheinufer"), TEXT("Rückenwind"), TEXT("Gegner sind 4 % langsamer"), 0, 0, 1.f, 0.96f },
 			// warmerdamm: extra starting materials.
-			{ TEXT("warmerdamm"), TEXT("Abendgold"), TEXT("+12 Startmaterialien"), 12, 0, 1.f, 1.f },
+			{ TEXT("warmerdamm"), TEXT("Abendrose"), TEXT("+12 Startmaterialien"), 12, 0, 1.f, 1.f },
 			// neroberg: boss ground with tougher enemies.
 			{ TEXT("neroberg"), TEXT("Gipfelsturm"), TEXT("Gegner haben 10 % mehr Leben"), 0, 0, 1.10f, 1.f },
 			// proberaum: plain arena with one free reroll.

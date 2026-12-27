@@ -55,6 +55,13 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   Titel- und UI-Akzente) sind auf Rose, Pflaume, Lavendel oder Kupferrot
   umgestellt. Außer den absichtlichen Negativ-Fixtures des Palettentests
   enthält `Source` damit kein Gelb- oder Amber-Literal mehr.
+- **Arena-Daten und Farbbenennungen:** Die Akzente in
+  `Content/Data/arenas.json` für Innenstadt (`#ff9ec7`) und Warmer Damm
+  (`#ff61ad`) stimmen wieder mit der Atmosphärentabelle überein; die Stimmung
+  und der Regelname heißen jetzt `Abendrose` mit der Tagline „Rosiges Licht“.
+  Veraltete Farbbenennungen in Kommentaren, lokalen Variablen,
+  Proof-Helfern (Adrenalin-Balken statt Gold) und in den Gestaltungsdokumenten
+  (Arena, Flow, Koop, Fusion, Boss-Signaturen) sind bereinigt.
 - **Keine Spielwertänderung:** Schaden, Abklingzeiten, Trefferfenster,
   Gegnerzahlen, Wellen und Balance bleiben gleich.
 
@@ -89,22 +96,29 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   `WS2PlayerPawn.cpp`) ein und prüfen eine Hex-Probe in einer `.cs`- und
   einer `.xml`-Datei; der Scan wird nachweislich rot und ohne Einschleusung
   wieder grün. Belege:
-  `Build/negative_probe_python.log` (rot mit eingeschleustem Gelb und
-  `FLinearColor::Yellow`) und `Build/unittest_marker_1.1.73.log` (grün).
+  `Build/negative_probe_python.log` (rot mit eingeschleustem Gelb-Helper),
+  `Build/negative_probe_named_python.log` (rot mit benannten Farben
+  `FLinearColor::Yellow` und `FLinearColor::Gold`) und
+  `Build/unittest_marker_1.1.73.log` (grün).
 - **UE-Automation `WS2.Visual.GroundMarkers.NoYellowAmber`:** liest dieselbe
   Policy und prüft Palette, Status-, Rollen-, Lesbarkeits-, Danger-, Koop-,
   Upgrade-, Flow- und Boss-Akzente, den vollständigen Quellscan, die
   strikten Dateien, Erwartungen, den Crowd-Markerblock sowie Negativ-Proben
   inklusive Einschleusung eines gelben Helper- und eines benannten
   Farb-Literals sowie Hex-Proben in `.cs`- und `.xml`-Dateien. Belege:
-  `Build/negative_probe_ue.log` (rot mit eingeschleustem Gelb) und
-  `Build/ue_automation_1.1.73.log` (grün).
+  `Build/negative_probe_ue.log` (rot mit eingeschleustem Gelb-Helper),
+  `Build/negative_probe_named_ue.log` (rot mit benannter Farbe
+  `FLinearColor::Yellow`) und `Build/ue_automation_1.1.73.log` (grün).
 - **Bestehende UE-Automation:** Die Erwartungen an die Flow-Auren in
   `WS2StageOneFeelTest.cpp` lesen die neuen Palette-Akzente; der frühere
   „Pinned legacy look“-Kommentar ist durch die Palettenreferenz ersetzt. 20
   Tests in neun Gruppen (Flow, Evade, Clarity, GroundMarkers,
   CombatReadability, DangerLanguage, BossSignatures, CoopSignals,
   UpgradeFeel) sind grün; Beleg `Build/automation_marker_suites_1.1.73.log`.
+  Zusätzlich sind 15 Tests in Arena-, Sichtlinien-, Fortschritts- und
+  Progressionsgruppen grün, darunter der Akzentabgleich der Arena-Atmosphäre
+  mit `arenas.json` und der Regelname `Abendrose` im Rundenfortschritt;
+  Beleg `Build/automation_arena_suites_1.1.73.log` (15 Success, 0 Fail).
 - **Tag-CI ohne Runner-Abbruch:** Der Tag-Workflow hat einen gehosteten
   `preflight`-Job auf `windows-latest`, der den vollständigen Python-Testlauf
   (16 Module), den Versions-Sync, die Doku-Artefaktprüfung gegen die
@@ -129,9 +143,9 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   D:/Epic-Unreal/UE_5.9 --stop-after-sim` auf dem lokalen Rechner mit UE 5.9
   (der Runner `WS2-HP-UE59` ist offline): Shipping-, Editor- und
   BuildCookRun-Schritt, Windows-ZIP, Android-APK, Größenprüfung
-  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955447 budget_bytes=285000000
-  headroom_bytes=52044553`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
-  101.504.264 Bytes) und Update-Simulation (531.206.708 Bytes, 30 Einträge,
+  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955235 budget_bytes=285000000
+  headroom_bytes=52044765`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
+  101.502.768 Bytes) und Update-Simulation (531.358.413 Bytes, 30 Einträge,
   kein neuer Download nach Neustart). Beleg:
   `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`).
 - Veröffentlichung aus den fertigen `Dist`-Paketen mit
@@ -139,18 +153,20 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   --skip-sim`: `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`;
   Beleg `Build/release_all_1.1.73_publish.log`. Das öffentliche Release
   `v1.1.73` ist Latest mit 9 Assets und genau diesem Notiztext.
-- Artefakte: Windows-ZIP 427.578.771 Bytes, SHA-256
-  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`;
-  Android-APK 232.955.447 Bytes, SHA-256
-  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`;
-  Debug-Symbole 76.692.929 Bytes; Engine-Extras 21.828.121 Bytes.
+- Artefakte: Windows-ZIP 427.577.277 Bytes, SHA-256
+  `57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5`;
+  Android-APK 232.955.235 Bytes, SHA-256
+  `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a`;
+  Debug-Symbole 76.848.631 Bytes; Engine-Extras 21.828.121 Bytes.
 - Python-Tests: 372 Tests OK, 1 Umgebungs-Skip (`Build/unittest_1.1.73.log`);
   fokussierter Wächterlauf grün in `Build/unittest_marker_1.1.73.log`.
 - UE-Automation: 20 Tests in 9 Gruppen, 0 Fehler
   (`Build/automation_marker_suites_1.1.73.log`), darunter
   `WS2.Combat.Flow.FeelRulesAndCallout`, `WS2.Combat.Evade.*` und
   `WS2.Visual.GroundMarkers.NoYellowAmber`; grüner Wächter-Einzellauf
-  `Build/ue_automation_1.1.73.log`.
+  `Build/ue_automation_1.1.73.log`; zusätzlich 15 Tests in Arena-,
+  Sichtlinien-, Fortschritts- und Progressionsgruppen, 0 Fehler
+  (`Build/automation_arena_suites_1.1.73.log`).
 - `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.73 (90)`;
   `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;
   `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;

@@ -22,16 +22,19 @@ Schattenfarben):
 | Arena | Label | Tagline | Akzent |
 | --- | --- | --- | --- |
 | `kurpark` | Brunnennebel | Morgennebel über Rasen und Brunnen | `#5dff9b` |
-| `innenstadt` | Fassadenlicht | Warmes Licht zwischen Gründerzeitfassaden | `#ffe27a` |
+| `innenstadt` | Fassadenlicht | Rosiges Licht zwischen Gründerzeitfassaden | `#ff9ec7` |
 | `schlachthof` | Kesseldampf | Dampf, Glut und rote Hallen | `#ff6a3d` |
 | `labor` | Röhrenflackern | Kalte Schleusen und flackernde Röhren | `#a06bff` |
 | `rheinufer` | Uferwind | Salzige Gischt und ferne Kräne | `#39e6ff` |
-| `warmerdamm` | Abendgold | Goldenes Licht über der Promenade | `#ffd23e` |
+| `warmerdamm` | Abendrose | Rosiges Licht über der Promenade | `#ff61ad` |
 | `neroberg` | Rosenwind | Rosenblüten über dunstiger Höhe | `#ff2e88` |
 | `proberaum` | Klarer Boden | Nur Boden und Rand – nichts bewegt sich | `#7fd4ff` |
 
 Die Akzentfarben sind die direkten RGB/255-Werte der `accent`-Hexwerte aus
 `arenas.json` (dieselbe Umrechnung wie beim Ground-Tint in `WS2Arena.cpp`).
+Seit 1.1.73 sind die Akzente von Innenstadt und Warmer Damm auf Rosen-Töne
+umgestellt und mit `arenas.json` abgeglichen; Gelb und Amber kommen nicht
+mehr vor.
 Jede Arena hat zusätzlich eigene Dunst- und Schattenfarben, eine Dunstdichte
 und eine gemeinsame Intro-Dauer von 4,6 s. Nur `proberaum` hat keinen
 eigenen Intro-Cue (`bCue = false`). Helfer: `Find`, `FindOrFallback` (fällt

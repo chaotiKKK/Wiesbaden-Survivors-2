@@ -7126,7 +7126,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 			}
 			break;
 		}
-		case 4: // Stun: yellow stars circling above the head.
+		case 4: // Stun: ice-cyan star sparks circling above the head.
 			for (int32 Star = 0; Star < 3; ++Star)
 			{
 				const double Angle = Star * (2.0 * UE_DOUBLE_PI / 3.0) + Now * 4.8;
@@ -8763,7 +8763,7 @@ void AWS2Crowd::AddLocalDamageNumber(const FVector& WorldLocation, float Amount,
 	for (FDamageNumber& Existing : DamageNumbers)
 	{
 		// Bundle rapid hits on the same target area into one growing number;
-		// crits stay visually separate so the gold crit cue is never diluted.
+		// crits stay visually separate so the crit cue is never diluted.
 		if (ShouldMergeDamageNumber(Existing, WorldLocation, bCrit, Now))
 		{
 			Existing.Amount += Amount;

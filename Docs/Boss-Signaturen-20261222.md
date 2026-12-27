@@ -15,13 +15,13 @@ enthalten die einzige Signaturtabelle (`WS2BossSignatures::FSignature`,
 
 | Boss | Signatur | Bewegung | Emblem | Akzent | Klang |
 | --- | --- | --- | --- | --- | --- |
-| `kurhaus` | Koloss-Tritt | Stomp: kurze Schulterstöße (4,4 Hz, 0,18) | Kronentor | Goldorange | `boss_sig_kurhaus` |
+| `kurhaus` | Koloss-Tritt | Stomp: kurze Schulterstöße (4,4 Hz, 0,18) | Kronentor | Blau | `boss_sig_kurhaus` |
 | `nerobahn` | Wurmlauf | Slither: breites Schlangenweben (2,35 Hz, 0,52, Drall 0,16) | Windung | Mintgrün | `boss_sig_nerobahn` |
-| `kochbrunnen` | Kesselgang | KettleSway: langsames Kesselschaukeln (1,05 Hz, 0,30) | Kesselkranz | Orange | `boss_sig_kochbrunnen` |
+| `kochbrunnen` | Kesselgang | KettleSway: langsames Kesselschaukeln (1,05 Hz, 0,30) | Kesselkranz | Karmesinrot | `boss_sig_kochbrunnen` |
 | `rogueki` | Daten-Slip | GlitchStep: gestuftes Zickzack (5,8 Hz, 0,44, scharfe Flanken 11) | Datenraster | Pink | `boss_sig_rogueki` |
 | `bergbahn` | Schienenfahrt | RailJink: hartes Umspringen zwischen Schienen (1,3 Hz, 0,50, Flanken 16) | Schienenpaar | Eisblau | `boss_sig_bergbahn` |
 | `sirenkollektiv` | Chor-Kreisen | ChoirOrbit: weiter Orbit mit Drall 0,58 (1,55 Hz, 0,62) | Chorbogen | Lavendel | `boss_sig_sirenkollektiv` |
-| `thermalquelle` | Dampfstoß | SteamSurge: Druckstöße mit engem Wobble (3,45 Hz, 0,26, Flanken 2,8) | Geysirstern | Warmgelb | `boss_sig_thermalquelle` |
+| `thermalquelle` | Dampfstoß | SteamSurge: Druckstöße mit engem Wobble (3,45 Hz, 0,26, Flanken 2,8) | Geysirstern | Türkis | `boss_sig_thermalquelle` |
 | `marktturm` | Glocken-Prozession | Procession: langsames Pendel (0,72 Hz, 0,22) | Turmglocke | Blauviolett | `boss_sig_marktturm` |
 
 Jede Signatur hat außerdem eigene Körperwerte für Atmung, Schrittakt,

@@ -1688,7 +1688,7 @@ void AWS2PlayerPawn::TickFlowState()
 
 void AWS2PlayerPawn::UpdateFlowLight(float /*DeltaSeconds*/)
 {
-	// The yellow Flow glow was removed; Flow stays a HUD-only mechanic.
+	// Legacy Flow light stays off; the Flow aura uses the palette meshes built in EnsureFlowAuraMeshes.
 	if (FlowLight)
 	{
 		FlowLight->SetIntensity(0.f);

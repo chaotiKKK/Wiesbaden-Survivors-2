@@ -635,8 +635,8 @@ namespace
 					ESlateDrawEffect::NoPixelSnapping, Color, true, Thickness * Unit);
 			};
 
-			// WoW-style nameplate health bar above the head: framed bar, green to
-			// yellow to red, pulsing below 25 %, empty while the player is down.
+			// Nameplate health bar above the head: framed bar, green to rose to
+			// red, pulsing below 25 %, empty while the player is down.
 			{
 				const float Pct = FMath::Clamp(PlayerDown.Get(false) ? 0.f : HealthPercent.Get(1.f), 0.f, 1.f);
 				const float BarW = 92.f * Unit;
@@ -4974,8 +4974,8 @@ FSlateColor SWS2Hud::AdrenalineCountdownColor() const
 TSharedRef<SWidget> SWS2Hud::EvadeCard()
 {
 	// Dodge cooldown and Adrenalin are two different timers. Each gets its own
-	// row and bar so the gold bar always shows the remaining surge time and the
-	// green bar always shows the dodge recharge.
+	// row and bar so the Adrenalin bar always shows the remaining surge time
+	// and the dodge bar always shows the recharge.
 	const TSharedRef<SWidget> DodgeName = SNew(STextBlock)
 		.Text(FText::FromString(TEXT("Ausweichen")))
 		.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 13.f); })

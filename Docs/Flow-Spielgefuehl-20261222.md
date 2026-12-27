@@ -25,8 +25,12 @@ Kosten und Belohnungen bleiben gleich.
 | --- | --- | --- | --- | --- |
 | 0 | 330 | 900 | keine (Standardzeile, unsichtbar) | – |
 | 1 | 395 | 990 | 3 Bögen, Lücke 0,46 rad, 5 Balken/Bogen, Radius 66, Breite 3,8, Blau (0,42/0,78/1,00), Puls 4 % bei 1,6 Hz | `IM FLUSS · STUFE 1/3` |
-| 2 | 460 | 1.080 | 6 Bögen, Lücke 0,30 rad, 4 Balken/Bogen, Radius 76, Breite 4,6, Orange (1,00/0,62/0,22), Puls 7 % bei 2,0 Hz | `IM FLUSS · STUFE 2/3` |
-| 3 | 525 | 1.170 | 1 Bogen ohne Lücke (Vollring), 18 Balken, Radius 86, Breite 5,4, Gold (1,00/0,86/0,36), dazu 4 Kronen-Balken (Radius +9 bis +25, Breite 5,0, Z 0,03, Höhe 0,10, Versatz π/4), Puls 14 % bei 2,4 Hz | keiner; das vorhandene Zugabe-Banner übernimmt |
+| 2 | 460 | 1.080 | 6 Bögen, Lücke 0,30 rad, 4 Balken/Bogen, Radius 76, Breite 4,6, Violett (0,70/0,46/1,00), Puls 7 % bei 2,0 Hz | `IM FLUSS · STUFE 2/3` |
+| 3 | 525 | 1.170 | 1 Bogen ohne Lücke (Vollring), 18 Balken, Radius 86, Breite 5,4, Magenta (1,00/0,45/0,82), dazu 4 Kronen-Balken (Radius +9 bis +25, Breite 5,0, Z 0,03, Höhe 0,10, Versatz π/4), Puls 14 % bei 2,4 Hz | keiner; das vorhandene Zugabe-Banner übernimmt |
+
+Seit 1.1.73 kommen die drei Stufenfarben aus `WS2GroundMarkers`
+(`FlowStage1`–`FlowStage3`): Blau, Violett und Magenta. Die übrigen Aura-Maße
+unten sind unverändert.
 
 Gemeinsame Aura-Werte aller sichtbaren Stufen: Balkenhöhe 0,035, Überlappung
 0,08 der Bogenstufe, Konturfarbe (0,015/0,02/0,03), Kontur +2,4 breiter und
@@ -164,8 +168,9 @@ danach das reguläre `LOGOUT WS2PlayerController_0`). Die Prüfungen
   `flow_callout1`, `flow_callout1_sub`, `flow_callout2`, `flow_callout2_sub`
   und `flow_callout3_hidden` sind alle `pass=1`. Desktop: Callout bei
   (861,5 / 20) bzw. (860 / 20), Touch bei (541 / 8) bzw. (539,5 / 8),
-  jeweils `inside=1 fits=1`. Die drei Screenshots je Gerät (Stufe 1 blau,
-  Stufe 2 orange, Stufe 3 gold mit Zugabe-Banner) wurden per Auge geprüft:
+  jeweils `inside=1 fits=1`. Die drei Screenshots je Gerät wurden am
+  22. Dezember 2026 per Auge geprüft; seit 1.1.73 lauten die Stufenfarben
+  Blau, Violett und Magenta (Stufe 3 mit Zugabe-Banner):
   Aura liegt wie zuvor am Boden um den Helden, Kontur hebt sie vom Pflaster
   ab, Callout überdeckt keine andere Karte.
 - Belege: `Docs/evidence/flow-spielgefuehl-20261222/INDEX.md`.

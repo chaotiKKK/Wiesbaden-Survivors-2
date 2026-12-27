@@ -179,7 +179,7 @@ namespace
 		const FLinearColor NeedleLight(0.20f, 0.45f, 0.29f, 0.82f);
 		const FLinearColor Berry(0.80f, 0.10f, 0.14f, 0.96f);
 		const FLinearColor BerryShine(1.f, 0.74f, 0.64f, 0.58f);
-		const FLinearColor Gold = WS2InterfaceStyle::Accent;
+		const FLinearColor Accent = WS2InterfaceStyle::Accent;
 		const FVector2D A0 = Anchor;
 		const FVector2D A1 = Anchor + FVector2D(-36.0 * Scale, 8.0 * Scale);
 		const FVector2D A2 = Anchor + FVector2D(-72.0 * Scale, 14.0 * Scale);
@@ -226,15 +226,15 @@ namespace
 		HolidayDiamond(Elements, Layer + 3, Geometry, White, Berry2 + FVector2D(-1.0, -1.0) * Scale, 1.9 * Scale, BerryShine);
 		const float Twinkle = 0.84f + 0.16f * static_cast<float>(FMath::Sin(Time * 1.7 + 0.5));
 		HolidayStar(Elements, Layer + 4, Geometry, White, Anchor + FVector2D(-3.0 * Scale, 3.0 * Scale),
-			8.5 * Scale, Gold, Twinkle);
+			8.5 * Scale, Accent, Twinkle);
 		if (bFullSpray)
 		{
 			HolidayLine(Elements, Layer + 2, Geometry, {
 				Anchor + FVector2D(-27.0 * Scale, 11.0 * Scale),
 				Anchor + FVector2D(-27.0 * Scale, 25.0 * Scale) },
-				FMath::Max(0.7f, static_cast<float>(1.0 * Scale)), Gold.CopyWithNewOpacity(0.55f));
+				FMath::Max(0.7f, static_cast<float>(1.0 * Scale)), Accent.CopyWithNewOpacity(0.55f));
 			HolidayStar(Elements, Layer + 4, Geometry, White, Anchor + FVector2D(-27.0 * Scale, 29.0 * Scale),
-				5.2 * Scale, Gold, 0.76f);
+				5.2 * Scale, Accent, 0.76f);
 		}
 	}
 

@@ -18,17 +18,22 @@ eindeutige Rezept-IDs/Namen/Embleme):
 | 1 | 1 | Silber | 0,90 | 1,05 s |
 | 2 | 2 | Grün | 1,00 | 1,12 s |
 | 3 | 3 | Blau | 1,08 | 1,20 s |
-| 4 | 4 | Gold | 1,16 | 1,28 s |
+| 4 | 4 | Violett | 1,16 | 1,28 s |
 | 5 | 5 | Magenta | 1,26 | 1,36 s |
 
 | Rezept | Anzeigename | Emblem | Akzent | Puls | Dauer |
 | --- | --- | --- | --- | --- | --- |
-| `dart_thermoschock` | Thermoschock-Darts | Thermo | Rosa | 1,32 | 1,65 s |
-| `dart_glut` | Glutpfeile | Flamme | Orange | 1,22 | 1,50 s |
+| `dart_thermoschock` | Thermoschock-Darts | Thermo | Lavendel | 1,32 | 1,65 s |
+| `dart_glut` | Glutpfeile | Flamme | Korallenrot | 1,22 | 1,50 s |
 | `dart_frost` | Frostpfeile | Frost | Eisblau | 1,24 | 1,58 s |
-| `wasser_tesla` | Gewitterstrahl | Sturm | Lavendelblau | 1,30 | 1,62 s |
-| `schrot_frost` | Eisschrot | Splitter | Eisweiß | 1,26 | 1,60 s |
-| (Fallback) | Waffen verschmolzen | GenericFusion | Goldbeige | 1,18 | 1,45 s |
+| `wasser_tesla` | Gewitterstrahl | Sturm | Türkis | 1,30 | 1,62 s |
+| `schrot_frost` | Eisschrot | Splitter | Violett | 1,26 | 1,60 s |
+| (Fallback) | Waffen verschmolzen | GenericFusion | Lavendel | 1,18 | 1,45 s |
+
+Seit 1.1.73 ist Stufe 4 violett und der Fallback lavendel; die Stufenfarben
+kommen aus `WS2GroundMarkers`, die Rezeptfarben (Tints) aus
+`Content/Data/fusion_recipes.json` (Lavendel, Korallenrot, Eisblau, Türkis,
+Violett).
 
 Dazu kommen die Textbausteine (`STUFENAUFSTIEG · …`, `NEUE WAFFE · …`,
 `FUSION · …`, `Stufe 1 auf 2`, `STUFE 2 · Glutpfeile`, Fusion-Toast), die

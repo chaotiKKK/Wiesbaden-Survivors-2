@@ -15,9 +15,9 @@ namespace WS2ArenaAtmosphere
 				FLinearColor(0.34f, 0.52f, 0.38f, 1.f), FLinearColor(0.035f, 0.070f, 0.050f, 1.f),
 				0.50f, 4.6f
 			},
-			// Innenstadt: warm light between old facades.
+			// Innenstadt: rose light between old facades.
 			{
-				TEXT("innenstadt"), TEXT("Fassadenlicht"), TEXT("Warmes Licht zwischen Gründerzeitfassaden"),
+				TEXT("innenstadt"), TEXT("Fassadenlicht"), TEXT("Rosiges Licht zwischen Gründerzeitfassaden"),
 				TEXT("arena_mood_innenstadt"), 1,
 				FLinearColor(1.000f, 0.620f, 0.780f, 1.f),
 				FLinearColor(0.46f, 0.30f, 0.38f, 1.f), FLinearColor(0.065f, 0.045f, 0.045f, 1.f),
@@ -47,11 +47,11 @@ namespace WS2ArenaAtmosphere
 				FLinearColor(0.26f, 0.44f, 0.54f, 1.f), FLinearColor(0.025f, 0.055f, 0.085f, 1.f),
 				0.60f, 4.6f
 			},
-			// Warmer Damm: golden light over the promenade.
+			// Warmer Damm: rose light over the promenade.
 			{
-				TEXT("warmerdamm"), TEXT("Abendgold"), TEXT("Goldenes Licht über der Promenade"),
+				TEXT("warmerdamm"), TEXT("Abendrose"), TEXT("Rosiges Licht über der Promenade"),
 				TEXT("arena_mood_warmerdamm"), 5,
-				FLinearColor(1.000f, 0.500f, 0.780f, 1.f),
+				FLinearColor(1.000f, 0.380f, 0.680f, 1.f),
 				FLinearColor(0.52f, 0.32f, 0.42f, 1.f), FLinearColor(0.060f, 0.045f, 0.075f, 1.f),
 				0.48f, 4.6f
 			},

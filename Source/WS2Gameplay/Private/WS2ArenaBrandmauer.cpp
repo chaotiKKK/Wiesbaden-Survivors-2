@@ -25,12 +25,12 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2BrandmauerArena, Log, All);
 
 namespace
 {
-	const FLinearColor Gold(1.0f, 0.42f, 0.64f);
+	const FLinearColor Rose(1.0f, 0.42f, 0.64f);
 	const FLinearColor DeepTeal(0.055f, 0.20f, 0.21f);
 	const FLinearColor BannerFabric(0.30f, 0.10f, 0.11f);
 	const FLinearColor Parchment(0.93f, 0.87f, 0.70f);
 	const FLinearColor Walnut(0.115f, 0.072f, 0.046f);
-	const FLinearColor Brass(0.62f, 0.28f, 0.42f);
+	const FLinearColor Plum(0.62f, 0.28f, 0.42f);
 
 	/**
 	 * Mod-owned Meshy mesh. Interchange keeps the glTF scene one folder deep, so
@@ -121,7 +121,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 		const double X = Inset + Span * (Index + 0.5) / Panels;
 		UStaticMeshComponent* Panel = AddBrandmauerProp(TEXT("light_wall"), PanelFallback,
 			FVector2D(X, 168.0), PanelMesh ? 0.55f : 0.16f, 0.f, 0.f,
-			Index % 2 == 0 ? Gold : FLinearColor(1.0f, 0.46f, 0.74f));
+			Index % 2 == 0 ? Rose : FLinearColor(1.0f, 0.46f, 0.74f));
 		if (Panel)
 		{
 			Panel->SetRelativeScale3D(PanelMesh ? FVector(0.55f) : FVector(0.12f, 0.55f, 0.95f));
@@ -139,7 +139,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Urns); ++Index)
 	{
 		AddBrandmauerProp(TEXT("ballot_box"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"),
-			Urns[Index], 0.28f, Index * 45.f, 0.f, Brass);
+			Urns[Index], 0.28f, Index * 45.f, 0.f, Plum);
 	}
 
 	// 4. Ballot cards on the floor, as instanced confetti around the podium.
@@ -212,9 +212,9 @@ void AWS2Arena::BuildBrandmauerDressing()
 
 	// 7. Own fictional emblem above the podium, never a party logo.
 	AddBrandmauerProp(TEXT("emblem_shield"), TEXT("/Engine/BasicShapes/Plane.Plane"),
-		Center + FVector2D(0.0, 210.0), 0.45f, 0.f, 150.f, Gold);
+		Center + FVector2D(0.0, 210.0), 0.45f, 0.f, 150.f, Rose);
 
-	// 8. Ceiling light rings for the warm chamber light.
+	// 8. Ceiling light rings for the rose chamber light.
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		const double X = Inset + Span * (Index + 0.5) / 4.0;

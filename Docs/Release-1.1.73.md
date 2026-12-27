@@ -11,21 +11,23 @@ UE-Wächter ab. Details:
 ## Artefakte 1.1.73
 
 Endstand aus dem Release-Lauf vom 26. Dezember 2026 (Neubau nach den
-Wächter- und Laufzeitfarben-Änderungen):
+Wächter- und Laufzeitfarben-Änderungen sowie dem Abgleich der Arena-Akzente
+in `Content/Data/arenas.json`, der Bereinigung veralteter Farbbenennungen und
+der Gestaltungsdokumente):
 
-- Windows-ZIP: 427.578.771 Bytes, SHA-256
-  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`.
-- Android-APK: 232.955.447 Bytes, SHA-256
-  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`.
-- Delta 1.1.72 → 1.1.73: 101.504.264 Bytes, SHA-256
-  `1295cbb3555237bd5f952ce0759d3a9a8f8c142b3f1ae80bf8e491d19bf78a36`.
-- Debug-Symbole: 76.692.929 Bytes, SHA-256
-  `f62651481fdf65832a41c42ea95d4919cc30a2f072d005244de37178ffba01b2`;
+- Windows-ZIP: 427.577.277 Bytes, SHA-256
+  `57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5`.
+- Android-APK: 232.955.235 Bytes, SHA-256
+  `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a`.
+- Delta 1.1.72 → 1.1.73: 101.502.768 Bytes, SHA-256
+  `bb772fff4c80eb9e65f0e1fb7429f1b988a18e57e7db72febd9b2e2b7cd7b164`.
+- Debug-Symbole: 76.848.631 Bytes, SHA-256
+  `71b1a94ecbd1f5e54ec4d3b1e8ffbc620ed1f13c3cdfa2639adbf5f05e7a9df7`;
   Engine-Extras: 21.828.121 Bytes, SHA-256
   `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`;
   äußere `.sha256`: 319 Bytes, SHA-256
-  `79938e744cf6526490d55828757bca616ec66472a2162a4a18ca4680a1acfced`;
-  Update-Simulation: 531.206.708 Bytes, 30 Einträge, kein neuer Download nach
+  `afdb0091df5dcbf31c72fd466cd8dac048fee18e5c5bbc3d6a8332d654bc8d30`;
+  Update-Simulation: 531.358.413 Bytes, 30 Einträge, kein neuer Download nach
   Neustart.
 - Wächter: gemeinsame Policy `Config/WS2MarkerPalettePolicy.json`; beide
   Wächter scannen alle Dateien unter `Source` (Endungen `.cpp`, `.h`, `.hpp`,
@@ -35,8 +37,11 @@ Wächter- und Laufzeitfarben-Änderungen):
   Farben (`FLinearColor::Yellow`, `FColor::Yellow`, `FLinearColor::Orange`,
   `FColor::Orange`, `FLinearColor::Gold`, `FColor::Gold`) werden erkannt.
   Negativ-Nachweise mit eingeschleustem Gelb in `WS2Crowd.cpp`:
-  `Build/negative_probe_python.log` und `Build/negative_probe_ue.log` rot,
-  danach `Build/unittest_marker_1.1.73.log` und
+  `Build/negative_probe_python.log` und `Build/negative_probe_ue.log` rot
+  (Gelb-Helper), `Build/negative_probe_named_python.log` und
+  `Build/negative_probe_named_ue.log` rot (benannte Farben
+  `FLinearColor::Yellow`/`FLinearColor::Gold`), danach
+  `Build/unittest_marker_1.1.73.log` und
   `Build/ue_automation_1.1.73.log` wieder grün.
 - Tests: Python-Tests (372 Tests OK, 1 Umgebungs-Skip;
   `Build/unittest_1.1.73.log`); UE-Automation 20 Tests in 9 Gruppen (Flow,
@@ -44,7 +49,11 @@ Wächter- und Laufzeitfarben-Änderungen):
   BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
   (`Build/automation_marker_suites_1.1.73.log`), darunter
   `WS2.Combat.Flow.FeelRulesAndCallout`, `WS2.Combat.Evade.*` und
-  `WS2.Visual.GroundMarkers.NoYellowAmber`;
+  `WS2.Visual.GroundMarkers.NoYellowAmber`; zusätzlich 15 Tests in Arena-,
+  Sichtlinien-, Fortschritts- und Progressionsgruppen, 0 Fehler
+  (`Build/automation_arena_suites_1.1.73.log`), darunter der
+  Akzentabgleich der Arena-Atmosphäre mit `arenas.json` und der Regelname
+  `Abendrose`;
   `Tools/bump_release.py --check` `VERSION_SYNC_OK 1.1.73 (90)`,
   `Tools/package_windows_release.py --check-docs` `DOC_ARTIFACTS_OK`,
   `Tools/check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`,
@@ -63,7 +72,7 @@ Wächter- und Laufzeitfarben-Änderungen):
   `RELEASE_ALL_LOCAL_OK` (`Build/release_all_1.1.73_local.log`);
   Veröffentlichung `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`
   (`Build/release_all_1.1.73_publish.log`); `DOWNLOAD_SIZE_OK 1.1.73
-  apk_bytes=232955447 budget_bytes=285000000 headroom_bytes=52044553`;
+  apk_bytes=232955235 budget_bytes=285000000 headroom_bytes=52044765`;
   GitHub-Release `v1.1.73` ist Latest mit 9 Assets und Release-Notizen
   gleich `Docs/Release/v1.1.73/NOTIZEN.md`.
 
@@ -71,7 +80,7 @@ Wächter- und Laufzeitfarben-Änderungen):
 
 | Paket | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.447 | `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e` |
+| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.235 | `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a` |
 
 Paket `de.wiesbadensurvivors.ws2`, Version 1.1.73, Versionscode 90, minSdk 26,
 targetSdk 36, native `arm64-v8a`, v2-Signatur mit dem Release-Signer.

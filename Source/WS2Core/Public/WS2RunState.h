@@ -195,7 +195,7 @@ namespace WS2SpawnTelegraphVisual
 		return bCatchUp ? R * CatchUpRadiusScale : R;
 	}
 
-	/** Catch-up stripes use twice the thickness of the normal orange stripes. */
+	/** Catch-up stripes use twice the thickness of the normal warning stripes. */
 	inline float StripeWidth(float R, bool bCatchUp)
 	{
 		const float Normal = FMath::Max(6.0f, R * 0.10f);

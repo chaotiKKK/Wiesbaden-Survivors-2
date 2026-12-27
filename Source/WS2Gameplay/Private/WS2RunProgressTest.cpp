@@ -695,7 +695,7 @@ bool FW2RunProgressRestartTest::RunTest(const FString&)
 	TestEqual(TEXT("restart reinitializes the wave target"), Restarted.WaveTarget, 20);
 	TestEqual(TEXT("restart keeps the arena rule line"), Restarted.ArenaRuleLine,
 		WS2ArenaRules::BuildRuleLine(TEXT("warmerdamm")));
-	TestTrue(TEXT("restart keeps the arena rule name"), Restarted.ArenaRuleLine.Contains(TEXT("Abendgold")));
+	TestTrue(TEXT("restart keeps the arena rule name"), Restarted.ArenaRuleLine.Contains(TEXT("Abendrose")));
 	TestEqual(TEXT("restart keeps the arena start-material bonus"), Restarted.Materials,
 		FWS2RunProgressTestAccess::StartingMaterials(*Fixture.Mode) + 12);
 	TestEqual(TEXT("restart keeps the arena free rerolls"), Restarted.FreeRerolls, 0);

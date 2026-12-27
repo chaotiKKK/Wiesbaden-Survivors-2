@@ -15,7 +15,11 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   `WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`, `WS2PlayerPawn.cpp`,
   `WS2PlayerController.cpp`, Arena-, Brandmauer-, Titel- und UI-Akzente) sind
   auf Rose, Pflaume, Lavendel oder Kupferrot umgestellt. Spielwerte und
-  Balance bleiben gleich.
+  Balance bleiben gleich. Die Arena-Akzente in `Content/Data/arenas.json`
+  stimmen mit der Atmosphärentabelle überein (Warmer Damm heißt jetzt
+  `Abendrose`); veraltete Farbbenennungen in Kommentaren, Proof-Helfern und
+  den Gestaltungsdokumenten (Arena, Flow, Koop, Fusion, Boss-Signaturen) sind
+  bereinigt.
 - **Wächter:** `Config/WS2MarkerPalettePolicy.json` ist die einzige Quelle für
   `Tools.test_marker_palette` und `WS2.Visual.GroundMarkers.NoYellowAmber`
   (Palette, Detektor, benannte Farben, Scan-Wurzeln/-Endungen, einzige
@@ -23,23 +27,25 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   Crowd-Block, Negativ-Proben). Beide Wächter scannen alle `Source`-Dateien
   vollständig ohne Schlüsselwort- oder Helper-Ausnahmen; Negativ-Tests mit
   eingeschleustem Gelb in früher ausgenommenen Dateien werden nachweislich rot
-  (`Build/negative_probe_python.log`, `Build/negative_probe_ue.log`).
+  (`Build/negative_probe_python.log`, `Build/negative_probe_ue.log`), ebenso
+  Proben mit benannten Farben
+  (`Build/negative_probe_named_python.log`, `Build/negative_probe_named_ue.log`).
 - **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.73
   --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → Exit 0,
   `RELEASE_ALL_LOCAL_OK`; Beleg `Build/release_all_1.1.73_local.log`. Der
   Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
-  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955447 budget_bytes=285000000
-  headroom_bytes=52044553`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
-  0 entfernt, 101.504.264 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
-  (531.206.708 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955235 budget_bytes=285000000
+  headroom_bytes=52044765`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
+  0 entfernt, 101.502.768 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
+  (531.358.413 Bytes, 30 Einträge, kein neuer Download nach Neustart).
   Veröffentlichung aus den fertigen `Dist`-Paketen mit
   `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
   and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
-- **Windows-ZIP 1.1.73:** 427.578.771 Bytes, SHA-256
-  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`;
-  Debug-Symbole 76.692.929 Bytes, Engine-Extras 21.828.121 Bytes.
-- **Android-APK 1.1.73:** 232.955.447 Bytes, SHA-256
-  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`, Paket
+- **Windows-ZIP 1.1.73:** 427.577.277 Bytes, SHA-256
+  `57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5`;
+  Debug-Symbole 76.848.631 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.73:** 232.955.235 Bytes, SHA-256
+  `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a`, Paket
   `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
   Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
@@ -48,7 +54,9 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   (Flow, Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
   BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
   (`Build/automation_marker_suites_1.1.73.log`; Einzellauf-Wächter grün in
-  `Build/ue_automation_1.1.73.log`); Python-Tests 372 Tests OK,
+  `Build/ue_automation_1.1.73.log`), sowie 15 Tests in Arena-, Sichtlinien-,
+  Fortschritts- und Progressionsgruppen, 0 Fehler
+  (`Build/automation_arena_suites_1.1.73.log`); Python-Tests 372 Tests OK,
   1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); die GitHub-CI auf Tag
   `v1.1.73` führt die nicht-Runner-abhängigen Prüfungen (Python-Tests,
   Versions-Sync, Doku-Artefakte gegen die Release-Assets,
