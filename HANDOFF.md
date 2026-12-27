@@ -44,22 +44,20 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   Entfernungsverb direkt danach oder direkte Verneinung mit Prädikatsnomen
   „Gelb ist nicht die Markierungsfarbe.“; die Verneinung eines
   Entfernungszustands wird gemeldet; Historienwörter zählen vor der
-  Farbnennung oder direkt danach am Satzende („Der Rahmen war gelb früher.“,
-  „Der Rahmen war gelb, historisch betrachtet.“, „The HUD was yellow (formerly).“), nicht in anderen Teilsätzen; ein späteres „und
+  Farbnennung (auch mit Komma oder Doppelpunkt: „Formerly, the HUD was yellow.“, „Historisch gesehen: Der Rahmen war gelb.“, „Der Rahmen war ursprünglich gelb.“, „The HUD used to be yellow.“, „The HUD was yellow in the past.“) oder direkt danach am Satzende („Der Rahmen war gelb früher.“, „Der Rahmen war gelb früher einmal.“, „Der Rahmen war gelb, historisch betrachtet.“, „The HUD was yellow (formerly).“), nicht in anderen Teilsätzen; ein späteres „und
   nicht …“, „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“
   lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
   „yellow“ samt Hilfsverben und Kontraktionen („The HUD won't be yellow.“,
-  „The HUD is no longer yellow.“, „The HUD has not been yellow.“ und
-  „Formerly, the HUD was yellow.“ bleiben sauber; die Verneinung eines Entfernungszustands
-  mit Kontraktion wird gemeldet); Verneinungen wie „weder …
-  noch“, „isn't“, „No HUD element is yellow.“, „Weder Rahmen noch Ring sind
-  gelb.“, „Neither the frame nor the ring is yellow.“, „Never is the HUD
-  yellow.“, „The HUD is nowhere yellow.“, „Der Rahmen ist nirgends gelb.“,
+  „The HUD cannot be yellow.“, „The HUD is no more yellow.“, „The HUD used to be yellow.“, „The HUD is no longer yellow.“, „The HUD has not been yellow.“ und
+  „Formerly, the HUD was yellow.“ bleiben sauber; die Verneinung eines Entfernungszustands mit Kontraktion oder Modalverb wird gemeldet) sowie Zusammensetzungen wie „goldgelb“, „gelblich“, „Goldton“ und „Gelb-Gold“; Verneinungen wie „weder …
+  noch“, „isn't“, „No HUD element is yellow.“, „No HUD element can be yellow.“, „Kein Rahmen kann gelb sein.“, „Weder Rahmen noch Ring sind
+  gelb.“, „Weder Rahmen noch Ring sind jemals gelb.“, „Neither frame nor ring can be yellow.“, „Never is the HUD
+  yellow.“, „The HUD is nowhere yellow.“, „Nirgends im HUD ist gelb zu sehen.“, „Der Rahmen ist nirgends gelb.“,
   „Niemals ist der Rahmen gelb.“, „Never has the HUD been yellow.“,
   „Weder ist der Rahmen gelb noch der Ring amber.“ und „Gelb ist der Rahmen nicht.“ zählen ebenfalls,
   die Verneinung eines Entfernungszustands dagegen nicht;
-  „nicht ganz/vollständig/teilweise“ vor der Farbnennung und in Nachstellung
-  („Der Rahmen ist nicht ganz gelb.“, „Gelb ist der Rahmen nicht ganz.“, „Gelb ist der Rahmen nicht im Geringsten.“) zählen; „nur/lediglich/bloß/only/just“
+  „nicht ganz/vollständig/teilweise“, „durchaus nicht“, „keinesfalls“, „keineswegs“, „auf keinen Fall“, „in keinster Weise“ und „nicht im Geringsten“ vor der Farbnennung und in Nachstellung
+  („Der Rahmen ist nicht ganz gelb.“, „Der Rahmen ist keinesfalls gelb.“, „Der Rahmen ist auf keinen Fall gelb.“, „Der Rahmen ist in keinster Weise gelb.“, „Der Rahmen ist nicht im Geringsten gelb.“, „Gelb ist der Rahmen nicht ganz.“, „Gelb ist der Rahmen, keinesfalls.“, „Gelb ist der Rahmen, auf keinen Fall.“, „Gelb ist der Rahmen nicht im Geringsten.“, „Gelb ist der Rahmen nicht, ganz und gar nicht.“) zählen; „nur/lediglich/bloß/only/just“
   nach einer Verneinung hebt sie auf, Adverbien vor einem verneinten
   Entfernungsverb werden gemeldet, „und/and/sowie“ trennen Satzteile für
   Historienausnahmen; „Kein Rahmen ist gelb.“ und „No HUD element is yellow and
