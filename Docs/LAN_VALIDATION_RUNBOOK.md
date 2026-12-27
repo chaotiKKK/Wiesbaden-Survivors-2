@@ -1,4 +1,4 @@
-﻿# LAN-Abnahme für Wiesbaden Survivors 2
+# LAN-Abnahme für Wiesbaden Survivors 2
 
 ## Geburtstagsedition 0.5.2
 
@@ -57,7 +57,28 @@ commands, merge verdict, manual gameplay checks, and resilience scenarios.
 Machine-checked artifact identity (`--check-docs`, also run by
 `Tools/check_release_workflow.py`; a mismatch fails the check). The same mode
 verifies inline `Dist/<file> — <bytes> bytes, SHA-256 <hash>` claims such as the
-README release-run list against the real files:
+README release-run list against the real files. The build manifest
+`Docs/Release/v1.1.73/manifest.json` is the single source; both blocks below are
+rendered by `python Tools/release_docs.py --sync --version 1.1.73` and checked
+by `python Tools/release_docs.py --check-docs --version 1.1.73`:
+
+<!-- RELEASE_VALUES:BEGIN -->
+- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
+- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
+- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
+- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
+- Update-Simulation: 531.210.754 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+
+| Artefakt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
+| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
+<!-- RELEASE_VALUES:END -->
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text

@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "documents": {
+    "colour_roots": ["Docs"],
+    "colour_files": ["README.md", "AGENTS.md"],
+    "colour_extensions": [".md"],
+    "colour_exclude": [
+      "Docs/Release-*.md",
+      "Docs/Release/**",
+      "Docs/evidence/**",
+      "HANDOFF.md"
+    ],
+    "number_files": [
+      "README.md",
+      "AGENTS.md",
+      "Docs/SecondaryWeapons-20261218.md",
+      "Docs/HeroWeapons-20261218.md",
+      "Docs/WEAPON-MUZZLE-PROOF.md",
+      "Docs/Naechste-Schritte-20261218.md"
+    ]
+  },
+  "colour": {
+    "patterns": [
+      "(?i)\\b(?:gold|gelb|amber|orange)[a-zäöüß-]*\\s+(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis|glyph\\w*|stufe\\s*4|beim\\s+Laden)\\b",
+      "(?i)\\b(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis)\\b[^.\\n]{0,40}\\b(?:gold|gelb|amber|orange)[a-zäöüß-]*",
+      "\\bin\\s+(?:Gelb|Gold|Orange|Amber)\\b",
+      "(?i)\\b(?:gold|gelb|amber|orange)[a-zäöüß-]*\\s+(?:beim\\s+Laden|bei\\s+Bereitschaft|bei\\s+bereit)\\b"
+    ],
+    "exemptions": [
+      "nicht",
+      "kein",
+      "ohne",
+      "entfernt",
+      "statt",
+      "stattdessen",
+      "umgestellt",
+      "abgelöst",
+      "früher",
+      "ehemals",
+      "historisch",
+      "veraltet",
+      "vorher",
+      "bisher",
+      "wurden",
+      "waren",
+      "schlagen",
+      "schlägt",
+      "fehl",
+      "prüft",
+      "geprüft",
+      "verhindern",
+      "verhindert"
+    ]
+  },
+  "numbers": {
+    "exempt_line_contains": [
+      "in diesem Schritt",
+      "inzwischen",
+      "wächst von",
+      "damals",
+      "früher",
+      "zuvor",
+      "vorher",
+      "ehemals",
+      "bisher",
+      "historisch",
+      "veraltet"
+    ],
+    "rules": [
+      {
+        "key": "weapons",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:Waffen|weapons)\\b",
+        "source": {"file": "Content/Data/weapons.json", "count": "list_length"}
+      },
+      {
+        "key": "tiers",
+        "pattern": "(?i)(?<![\\w.-])(\\d{3,})\\s+(?:Tiers?|Waffenränge|Waffenstufen)\\b",
+        "source": {"file": "Content/Data/weapons.json", "count": "weapon_tiers"}
+      },
+      {
+        "key": "heroes",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:Helden|heroes)\\b",
+        "source": {"file": "Content/Data/characters.json", "count": "list_length"}
+      },
+      {
+        "key": "items",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:Items|Gegenstände)\\b",
+        "source": {"file": "Content/Data/items.json", "count": "list_length"}
+      },
+      {
+        "key": "bosses",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:three-phase bosses|Bosse|Bossgegner)\\b",
+        "source": {"file": "Content/Data/bosses.json", "count": "list_length"}
+      },
+      {
+        "key": "arenas",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:Arenen|arenas)\\b",
+        "source": {"file": "Content/Data/arenas.json", "count": "list_length"}
+      },
+      {
+        "key": "enemies",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:enemy archetypes|Gegnertypen|Gegnerarten)\\b",
+        "source": {"file": "Content/Data/enemies.json", "count": "list_length"}
+      },
+      {
+        "key": "waves",
+        "pattern": "(?i)(?<![\\w.-])(\\d+)\\s+(?:waves per run|Wellen pro Lauf)\\b",
+        "source": {"constant": 20}
+      }
+    ]
+  }
+}

@@ -1,4 +1,53 @@
-﻿## Release 1.1.73 (26. Dezember 2026)
+## Nacharbeiten 1.1.74 (27. Dezember 2026, kein Release-Tag angelegt)
+
+Die vier priorisierten Werkzeug-Punkte sind im Repository umgesetzt, getestet
+und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
+
+- **Release-Ablauf:** `Tools/release_finalize.py` prüft Notizen und Doku,
+  setzt/schiebt Tag `v<Version>`, veröffentlicht über `Tools/release_all.py
+  --skip-build --skip-package --skip-sim`, wartet auf die Tag-Workflows
+  `Windows release` und `Python-Tests`, prüft den Preflight-Schritt „Check
+  documented artifacts“ nach der Veröffentlichung (bei übersprungenem Schritt
+  wird nur der Preflight-Job per Actions-API wiederholt) und verifiziert Tag,
+  öffentliches/latest-Release, 9 Assets und den Release-Text gegen `NOTIZEN.md`.
+  `--dry-run` zeigt nur den Plan, `--verify-only` läuft ohne Tag/Veröffentlichung
+  und ohne `Dist` auch im neuen Workflow `.github/workflows/release-finalize.yml`
+  (`workflow_dispatch`, `actions: write`, `contents: read`). Tests:
+  `Tools/test_release_finalize.py` (19 Tests).
+- **Telefon-/LAN-Testpaket:** `Tools/run_phone_test_round.py` legt pro Runde
+  `PRUEFLISTE.md` (Datum, Uhrzeit, Foto), `photos/` und `diagnostics/` an,
+  installiert die APK, startet `Tools/check_android_arm64_device.py` (Kaltstart,
+  Vordergrund, Absturz/ANR, Screenshot), sammelt Geräteinfos, Logcat,
+  Absturzpuffer und die Sitzungsdaten des Spiels (`Saved/WS2/Perf.json`) und
+  schreibt `diagnosebericht.md` und `report.json`. Ohne Gerät:
+  `PHONE_TEST_ROUND_BLOCKED`; `--prepare-only` erzeugt nur den Ordner. Vorlage:
+  `Docs/Pruefliste-Telefon-LAN-Test.md`; Tests: `Tools/test_phone_test_round.py`
+  (12 Tests). Die eigentliche Testrunde bleibt beim Nutzer.
+- **Paket-Prüfsumme getrennt:** `Tools/package_android.py` nutzt
+  Fingerprint-Schema 2 (`code_sha256` nur Laufzeit/Paket, `support_sha256` für
+  Werkzeuge/Tests/Doku/Workflows und die Werkzeug-Policies
+  `Config/WS2MarkerPalettePolicy.json`/`Config/WS2DocFactsPolicy.json`).
+  `Tools/check_android_release.py` meldet reine Support-Änderungen als
+  `TOOLING_FINGERPRINT_DRIFT` ohne Neubau und bleibt grün; Laufzeit-Drift bleibt
+  ein Fehler. Schema-1-Fingerprints werden über `legacy_code_sha256` weiter
+  akzeptiert. Tests: `Tools/test_package_fingerprint.py` (8 Tests).
+- **Release-Doku aus einer Quelle:** `Docs/Release/v1.1.73/manifest.json` hält
+  Größen, Hashes und Prüfwerte zentral; `Tools/release_docs.py --sync` füllt die
+  Blöcke `RELEASE_VALUES` und `DIST_ARTIFACTS` in README, AGENTS, HANDOFF,
+  `Docs/Release-1.1.73.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`,
+  `--check-docs` prüft Manifest, Blöcke und `NOTIZEN.md` gegen `Dist` bzw. eine
+  Asset-Liste. `Tools/check_doc_facts.py` mit `Config/WS2DocFactsPolicy.json`
+  prüft aktuelle Designdokumente auf falsche Farbaussagen und Zahlen (Release-
+  Notizen, `Docs/Release/**`, `Docs/evidence/**`, `HANDOFF.md` ausgenommen).
+  `AGENTS.md` nennt jetzt 8 Arenen (7 + Proberaum), 21 Helden und 48
+  Waffen/240 Tiers wie README und Datenbestand. Tests: `Tools/test_release_docs.py`,
+  `Tools/test_doc_facts.py`.
+- **Integration:** Die fünf neuen Testmodule laufen in beiden CI-Gates und im
+  Preflight; `Tools/check_release_workflow.py` prüft zusätzlich
+  `release_docs.py --check-docs`, `check_doc_facts.py` und den
+  Finalize-Workflow. Kein Tag und kein Release für diese Nacharbeiten angelegt.
+
+## Release 1.1.73 (26. Dezember 2026)
 
 1.1.73 entfernt die letzten gelben und amber-farbenen Boden- und
 Zielmarkierungen, bündelt alle Markierungsfarben in der zentralen Palette
@@ -41,13 +90,32 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   Veröffentlichung aus den fertigen `Dist`-Paketen mit
   `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
   and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
-- **Windows-ZIP 1.1.73:** 427.578.951 Bytes, SHA-256
-  `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`;
-  Debug-Symbole 76.700.754 Bytes, Engine-Extras 21.828.121 Bytes.
-- **Android-APK 1.1.73:** 232.955.839 Bytes, SHA-256
-  `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`, Paket
-  `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
-  Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
+- **Werte aus dem Build-Manifest:** `Docs/Release/v1.1.73/manifest.json` ist
+  die einzige Quelle für Größen, Hashes und Prüfwerte; `python
+  Tools/release_docs.py --sync --version 1.1.73` setzt den folgenden Block in
+  die Dokumente ein.
+
+<!-- RELEASE_VALUES:BEGIN -->
+- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
+- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
+- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
+- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
+- Update-Simulation: 531.210.754 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+
+| Artefakt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
+| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
+<!-- RELEASE_VALUES:END -->
+
+- **Android-APK 1.1.73:** Paket `de.wiesbadensurvivors.ws2`, Versionscode 90,
+  native `arm64-v8a`, v2-Signatur mit dem Release-Signer; Quelle
+  `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
 - **Prüfungen:** Editor-Build `RELEASE_BUILD_OK steps=3 attempts=3`
   (`Build/release_all_1.1.73_local.log`); UE-Automation 20 Tests in 9 Gruppen

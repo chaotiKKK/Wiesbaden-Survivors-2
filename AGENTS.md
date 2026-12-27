@@ -1,4 +1,4 @@
-﻿# AGENTS.md — WiesbadenSurvivors2
+# AGENTS.md — WiesbadenSurvivors2
 
 Working agreement for Codex (and any other agent) in this repository. Everything
 below is the state of this checkout; verify a command against the files before
@@ -25,8 +25,9 @@ changing anything.
 
 ## Project
 
-Unreal Engine 5.9 top-down arena roguelite: 7 arenas, 28 enemy archetypes, 8
-three-phase bosses, 40 weapons/160 tiers, 44 items, 20 waves per run, LAN co-op.
+Unreal Engine 5.9 top-down arena roguelite: 8 arenas (7 stage arenas plus the
+practice room), 28 enemy archetypes, 21 heroes, 8 three-phase bosses, 48
+weapons/240 tiers, 44 items, 20 waves per run, LAN co-op.
 `WiesbadenSurvivors2.uproject` declares the modules `WS2Core`, `WS2Gameplay`,
 `WS2UI` and enables `PythonScriptPlugin` (the `Tools/` scripts run inside the
 editor).
@@ -333,6 +334,12 @@ python -m unittest Tools.test_lan_session -v        # real LAN session, host res
 python Tools/check_release_workflow.py              # release-workflow preflight, prints RELEASE_WORKFLOW_PREFLIGHT_OK
 python Tools/package_windows_release.py --verify    # staged manifest + all archive manifests/hashes + outer .sha256
 python Tools/package_windows_release.py --check-docs  # DIST_ARTIFACTS block + inline Dist hash claims vs real Dist
+python Tools/release_docs.py --check-docs --version 1.1.73  # build manifest + generated blocks + release notes
+python Tools/check_doc_facts.py                     # current design docs: colour claims and data totals
+python Tools/check_android_release.py --version 1.1.73  # APK receipt/fingerprint; tooling drift is reported separately
+python Tools/release_finalize.py --version 1.1.73 --dry-run  # plan notes -> tag -> publish -> CI -> docs step -> verify
+python Tools/run_phone_test_round.py --prepare-only  # phone test session folder with PRUEFLISTE.md
+python -m unittest Tools.test_package_fingerprint Tools.test_release_docs Tools.test_doc_facts Tools.test_phone_test_round Tools.test_release_finalize
 git diff --check                                    # whitespace
 ```
 
@@ -340,9 +347,46 @@ git diff --check                                    # whitespace
 network access (optional `GITHUB_TOKEN`); it lints the workflow, resolves every
 action against GitHub, checks the workflow's commands against the real scripts,
 rehearses the packaging step in a temporary directory without touching `Dist/`,
-and then runs `package_windows_release.py --check-docs` against the real `Dist`
-tree, so a stale hash or byte size in the three documents fails the preflight.
-The packager must have run before the preflight.
+and then runs `package_windows_release.py --check-docs`, `release_docs.py
+--check-docs` and `check_doc_facts.py` against the real tree, so a stale hash,
+byte size, colour claim or data total fails the preflight. The packager must
+have run before the preflight.
+
+Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
+- `Tools/package_android.py` writes fingerprint schema 2: `code_sha256` covers
+  only runtime/package inputs, `support_sha256` covers tools, tests, docs,
+  workflows and the tooling-only policies `Config/WS2MarkerPalettePolicy.json`
+  and `Config/WS2DocFactsPolicy.json`. `Tools/check_android_release.py` reports a
+  support-only change as `TOOLING_FINGERPRINT_DRIFT ... package rebuild not
+  required` and stays green; runtime drift fails. Legacy schema-1 fingerprints
+  are still accepted via the legacy comparison. Tests:
+  `Tools/test_package_fingerprint.py`.
+- `Tools/release_docs.py` builds `Docs/Release/v<version>/manifest.json` from
+  `Dist` and the build logs and renders the `RELEASE_VALUES` and
+  `DIST_ARTIFACTS` blocks in README.md, AGENTS.md, HANDOFF.md,
+  `Docs/Release-<version>.md` and `Docs/LAN_VALIDATION_RUNBOOK.md`; published
+  `NOTIZEN.md` files are verified but never rewritten. `Tools/check_doc_facts.py`
+  enforces `Config/WS2DocFactsPolicy.json` (colour claims in current docs plus
+  totals against `Content/Data`; historical release notes are excluded). Tests:
+  `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
+- `Tools/run_phone_test_round.py` is the one-step phone test package: session
+  folder with fillable `PRUEFLISTE.md` (date, time, photo), `photos/` and
+  `diagnostics/`; installs the APK, runs `check_android_arm64_device.py` (cold
+  start, foreground, crash/ANR), collects device info, logcat, crash buffer and
+  the in-game session data (`Saved/WS2/Perf.json`) and writes
+  `diagnosebericht.md` plus `report.json`. Without a device it reports
+  `PHONE_TEST_ROUND_BLOCKED`; `--prepare-only` only creates the folder. Tests:
+  `Tools/test_phone_test_round.py`; template `Docs/Pruefliste-Telefon-LAN-Test.md`.
+- `Tools/release_finalize.py` runs notes/docs checks, creates and pushes the tag,
+  publishes through `Tools/release_all.py --skip-build --skip-package --skip-sim`,
+  waits for `windows-release.yml` and `python-tests.yml`, checks the hosted
+  preflight step `Check documented artifacts` after publication (reruns only the
+  preflight job when the step was skipped), and verifies tag, public/latest
+  release, 9 assets and the release body against `NOTIZEN.md`. `--verify-only`
+  (`actions: write`, `contents: read`) is also exposed by
+  `.github/workflows/release-finalize.yml` via `workflow_dispatch`. Tests:
+  `Tools/test_release_finalize.py`. The Windows self-hosted runner itself stays
+  with the user.
 
 ## Assets: Blender and Meshy into the game
 
@@ -538,6 +582,32 @@ Generating an asset:
   untracked `Tools/release_paths.local.json` so the argument-free gates work on
   that machine; a folder for another version fails loudly instead of verifying
   an old release.
+
+Sizes, hashes and check values come from the build manifest
+`Docs/Release/v1.1.73/manifest.json`; `python Tools/release_docs.py --sync
+--version 1.1.73` renders both generated blocks and `--check-docs` verifies
+them together with the release notes. `python Tools/check_doc_facts.py` checks
+the current design docs for wrong colour claims and wrong totals; historical
+release notes (`Docs/Release-*.md`, `Docs/Release/**`, `Docs/evidence/**`) and
+`HANDOFF.md` are excluded.
+
+<!-- RELEASE_VALUES:BEGIN -->
+- Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`
+- Android-APK: 232.955.839 Bytes, SHA-256 `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`
+- Delta 1.1.72 → 1.1.73: 101.504.442 Bytes, SHA-256 `4da495e3542d366b99fc70214b36b62a629272bae090f2c8fdbdceb530f03bde`
+- Debug-Symbole: 76.700.754 Bytes, SHA-256 `056930bfba9f7939307792447e43fb633fdb9fd4eb72aa8d8f8a4454ccfe55d6`
+- Engine-Extras: 21.828.121 Bytes, SHA-256 `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `b185ab0a664441b7e6eaafebb9dcd6fa65a121d9b1911eb18a10820e217876e9`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7bab356ec6fa6c56da5f2d6452e1738db4baaf538e7378ddf95b54514612b640`
+- Update-Simulation: 531.210.754 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.955.839 Bytes, Luft 52.044.161 Bytes, Python-Tests 372 OK (1 Skip), Delta 6 geändert / 0 entfernt
+- Version 1.1.73 · Android-Versionscode 90 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+
+| Artefakt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.73-Windows-x64.zip` | 427.578.951 | `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282` |
+| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.839 | `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a` |
+<!-- RELEASE_VALUES:END -->
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
