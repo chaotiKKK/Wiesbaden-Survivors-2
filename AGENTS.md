@@ -375,8 +375,11 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
   kein ..." does not exempt a positive claim; colour names include English
   "yellow"; negations such as "weder ... noch", "isn't", "No HUD element is
-  yellow." and "Gelb ist der Rahmen nicht." count, a negated removal state
-  does not) and totals
+  yellow." and "Gelb ist der Rahmen nicht." count; "Kein Rahmen ist gelb."
+  and coordinated subject negation count too, a negated removal state does
+  not; nur/lediglich/bloß/only/just after a negation cancels it, adverbs before
+  a negated removal verb are flagged, and und/and/sowie start a new segment
+  for history exemptions) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.

@@ -16,11 +16,14 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   Markierungsfarbe.", "Gelb ist der Rahmen nicht.", "Yellow isn't the marker
   colour."); a negated removal state ("Gelb ist nicht entfernt.", "Yellow
   isn't removed.") is flagged.  A negation must sit directly before the colour
-  word; English subject negation ("No HUD element is yellow.") and "weder/
-  neither ... noch/nor" also count.  A later "und nicht ...", "und nicht
-  entfernt", "und war früher rot", "sowie kein ..." or "nicht nur gelb" does
-  not exempt a positive claim.  Historic words count only before the colour in
-  the same clause segment.
+  word; subject negation ("No HUD element is yellow.", "Kein Rahmen ist
+  gelb.") and "weder/neither ... noch/nor" also count.  A later "und nicht
+  ...", "und nicht entfernt", "und war früher rot", "sowie kein ...", a
+  negation followed by nur/lediglich/bloß/only/just ("Yellow is not only
+  bright.") or a negated removal with adverbs ("Gelb ist nicht ganz
+  entfernt.") does not exempt a positive claim.  Historic words count only
+  before the colour in the same coordinating segment ("Historisch war der
+  Rahmen gelb und heute ist er amber." is flagged).
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 
@@ -127,8 +130,10 @@ NEGATIVE_CONTINUATION = re.compile(
     r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
     re.IGNORECASE)
 SUBJECT_NEGATION = re.compile(
-    r"^[^\w]*(?:no|none)\b(?:(?!\b(?:and|or|but|aber|oder|und)\b)[^,;])*\b(?:is|are|was|were)\s+$",
+    r"^[^\w]*(?:(?:no|none)\b.*\b(?:is|are|was|were)"
+    r"|kein\w*\b.*\b(?:ist|sind|war|waren|wird|werden))\s+$",
     re.IGNORECASE)
+BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely)\b"
 NEGATION_PAIR = re.compile(
     r"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\s+$", re.IGNORECASE)
 LOOKBACK = 24
@@ -172,7 +177,8 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
 def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
                      postfix_patterns: list[re.Pattern], negation: re.Pattern,
                      direct_before: re.Pattern, direct_after: re.Pattern,
-                     subject_final_negation: re.Pattern, splitters: re.Pattern) -> str | None:
+                     subject_final_negation: re.Pattern, splitters: re.Pattern,
+                     postfix_splitters: re.Pattern) -> str | None:
     """Return a colour match unless an exemption governs its colour predicate.
 
     For each colour word in the match, a negation directly before that word
@@ -188,7 +194,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     for pattern in colour_patterns:
         for match in pattern.finditer(line):
             phrase = match.group(0)
-            left, right = clause_bounds(line, match.start(), match.end(), splitters)
+            _, right = clause_bounds(line, match.start(), match.end(), postfix_splitters)
             after = line[match.end():right].lower()
             tokens = list(COLOUR_WORD.finditer(phrase))
             if not tokens:
@@ -243,7 +249,8 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
     direct_before = re.compile(rf"(?:{negation_source})\s+{DIRECT_FILLERS}$", re.IGNORECASE)
     removal_source = "|".join(policy["colour"].get("postfix_exemptions", [])) or r"(?!x)x"
     direct_after = re.compile(
-        rf"\s*(?:{negation_source})(?!\s+(?:nur\b|(?:mehr\s+|länger\s+|wieder\s+)?(?:{removal_source})))",
+        rf"\s*(?:{negation_source})(?!\s+(?:(?:{BLOCKED_AFTER_NEGATION})"
+        rf"|(?:[a-zäöüß]+\s+){{0,3}}(?:{removal_source})))",
         re.IGNORECASE)
     subject_final_negation = re.compile(
         rf"^\s+(?:[a-zäöüß]+\s+){{1,3}}(?:{negation_source})(?:\s+(?:mehr|länger))?"
@@ -251,12 +258,15 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
         re.IGNORECASE)
     splitters = re.compile(policy["colour"].get(
         "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
+    postfix_splitters = re.compile(policy["colour"].get(
+        "postfix_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"),
+        re.IGNORECASE)
     for relative in colour_documents(root, policy):
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
             claim = colour_violation(line, colour_patterns, exemptions, postfix_patterns,
                                      negation, direct_before, direct_after,
-                                     subject_final_negation, splitters)
+                                     subject_final_negation, splitters, postfix_splitters)
             if claim is not None:
                 violations.append(
                     f"{relative}:{number}: colour claim {claim!r} :: {line.strip()[:160]}"

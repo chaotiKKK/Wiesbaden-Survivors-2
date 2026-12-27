@@ -137,6 +137,18 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Der Rahmen ist noch gelb.",
             "Der Rahmen ist gelb noch amber.",
             "The HUD isn't yellow, it is amber.",
+            "Yellow is not only bright.",
+            "Yellow is not just a marker colour.",
+            "Gelb ist nicht lediglich hell.",
+            "Gelb ist nicht bloß hell.",
+            "Yellow is not yet removed.",
+            "Yellow is not fully removed.",
+            "Yellow is not completely removed.",
+            "Gelb ist nicht ganz entfernt.",
+            "Gelb ist nicht vollständig abgelöst.",
+            "Historisch war der Rahmen gelb und heute ist er amber.",
+            "Früher war der Rahmen gelb und der Ring ist amber.",
+            "Formerly the HUD was yellow and now the ring is amber.",
         )
         for sentence in flagged:
             with self.subTest(sentence=sentence):
@@ -184,6 +196,15 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Der Rahmen ist weder gelb noch sauber.",
             "Der Rahmen ist weder sauber noch gelb.",
             "The HUD is neither clear nor yellow.",
+            "No HUD element is yellow, and no marker is amber.",
+            "No HUD element is yellow and no marker is amber.",
+            "Kein Rahmen ist gelb.",
+            "Kein Rahmen ist gelb, und kein Ring ist amber.",
+            "Keine Markierung ist gelb.",
+            "Gelb ist nicht ganz sichtbar.",
+            "Yellow is not yet visible.",
+            "Die Palette ist ohne Gelb und Amber.",
+            "Die Palette ist ohne Gelb oder Amber.",
         )
         for sentence in allowed:
             with self.subTest(sentence=sentence):

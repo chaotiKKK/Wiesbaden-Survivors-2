@@ -49,7 +49,11 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
   „yellow“; Verneinungen wie „weder … noch“, „isn't“, „No HUD element is
   yellow.“ und „Gelb ist der Rahmen nicht.“ zählen ebenfalls, die Verneinung
-  eines Entfernungszustands dagegen nicht) und Zahlen gegen `Content/Data`;
+  eines Entfernungszustands dagegen nicht; „nur/lediglich/bloß/only/just“
+  nach einer Verneinung hebt sie auf, Adverbien vor einem verneinten
+  Entfernungsverb werden gemeldet, „und/and/sowie“ trennen Satzteile für
+  Historienausnahmen; „Kein Rahmen ist gelb.“ und „No HUD element is yellow and
+  no marker is amber.“ zählen als Verneinung) und Zahlen gegen `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
   historischen Arbeitsstände sind ausgenommen.
