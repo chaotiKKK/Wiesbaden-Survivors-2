@@ -6,6 +6,7 @@ import contextlib
 import copy
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,26 +69,83 @@ class DocFactsRepositoryTests(unittest.TestCase):
 
     def test_colour_grammar_lists_have_single_source(self):
         raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
-        self.assertEqual(raw["schema"], 2)
+        self.assertEqual(raw["schema"], 3)
         colour = raw["colour"]
         grammar = check_doc_facts.colour_grammar(raw)
+        fragments = check_doc_facts.colour_fragments(raw)
+        words = grammar["colour_words"]
+        word_keys = [form["key"] for form in words["forms"]]
+        by_key = {form["key"]: form for form in words["forms"]}
+        expected_colour_word = (
+            f"(?:{words['compound_prefix']})*(?:"
+            + "|".join(form.get("pattern", form["key"]) for form in words["forms"])
+            + f")(?:{'|'.join(words['suffixes'])})?"
+        )
+        expected_capitalised = "|".join(
+            by_key[key]["key"][:1].upper() + by_key[key]["key"][1:]
+            for key in words["capitalised_order"]
+        )
+        expected_capitalised_word = (
+            f"(?:{words['compound_prefix']})*(?:{expected_capitalised})"
+        )
+        red = grammar["red_colour_word"]
+        red_prefixes = "|".join(red["prefixes"])
+        red_suffixes = "|".join(red["suffixes"])
+        red_alternatives = [
+            rf"(?:{red_prefixes})?{red['inflected_forms'][0]}(?:{red_suffixes})?"
+        ]
+        red_alternatives.extend(
+            rf"{form}(?:{red_suffixes})?" for form in red["inflected_forms"][1:]
+        )
+        red_alternatives.extend(red["fixed_forms"])
+        expected_red = "(?:(?:" + "|".join(red_alternatives) + "))"
+        self.assertEqual(fragments["COLOUR_WORD"], expected_colour_word)
+        self.assertEqual(fragments["CAPITALISED_COLOUR_WORD"], expected_capitalised_word)
+        self.assertEqual(fragments["COLOUR_NOUNS"], "|".join(grammar["colour_nouns"]))
+        self.assertEqual(fragments["DOUBLE_ABSENCE_HEDGES"],
+                         "|".join(grammar["double_absence_hedges"]))
+        self.assertEqual(fragments["RED_COLOUR_WORD"], expected_red)
 
-        # Pattern templates and negation_words reference the shared grammar lists.
-        for pattern in colour["patterns"][3:5]:
-            self.assertIn("{NEGATED_COPULAS}", pattern)
-            self.assertIn("{COLOUR_VERBS}", pattern)
-            self.assertNotIn("isn['’]t", pattern)
+        # Pattern templates use grammar placeholders, never copied regex fragments.
+        self.assertEqual(len(colour["patterns"]), 5)
+        self.assertIn("{COLOUR_WORD}", colour["patterns"][0])
+        self.assertIn("{COLOUR_NOUNS}", colour["patterns"][0])
+        self.assertIn("{COLOUR_NOUNS}", colour["patterns"][1])
+        self.assertIn("{COLOUR_WORD}", colour["patterns"][1])
+        self.assertIn("{CAPITALISED_COLOUR_WORD}", colour["patterns"][2])
+        for index in (3, 4):
+            self.assertIn("{NEGATED_COPULAS}", colour["patterns"][index])
+            self.assertIn("{COLOUR_VERBS}", colour["patterns"][index])
+            self.assertIn("{COLOUR_WORD}", colour["patterns"][index])
+            self.assertNotIn("isn['’]t", colour["patterns"][index])
         self.assertEqual(colour["negation_words"].count("{NEGATED_COPULAS}"), 1)
         self.assertNotIn("isn['’]t", colour["negation_words"])
         for index, pattern in enumerate(colour["patterns"]):
-            if index in (3, 4):
-                self.assertIn("{NEGATED_COPULAS}", pattern)
-                self.assertIn("{COLOUR_VERBS}", pattern)
-            else:
+            if index not in (3, 4):
                 self.assertNotIn("{NEGATED_COPULAS}", pattern)
                 self.assertNotIn("{COLOUR_VERBS}", pattern)
+            if index not in (0, 1):
+                self.assertNotIn("{COLOUR_NOUNS}", pattern)
+            if index != 2:
+                self.assertNotIn("{CAPITALISED_COLOUR_WORD}", pattern)
 
-        # Verb, filler and history entries are unique and filler groups disjoint.
+        # No colour-word/noun regex is repeated in policy templates or tool source.
+        literals = ("goldgelb", "markierung|marker", "Gelb|Gold", "[a-zäöüß]+-",
+                    "dunkel|hell", "unbedingt")
+        for pattern in colour["patterns"]:
+            for fragment in fragments.values():
+                self.assertNotIn(fragment, pattern)
+            for literal in literals:
+                self.assertNotIn(literal, pattern)
+        source = Path(check_doc_facts.__file__).read_text(encoding="utf-8")
+        for fragment in fragments.values():
+            self.assertNotIn(fragment, source)
+        for literal in ("goldgelb\\w*", "markierung|marker|ring",
+                        "(?:[a-zäöüß]+-)*(?:", "Gelb|Gold|Yellow",
+                        "unbedingt|notwendigerweise"):
+            self.assertNotIn(literal, source)
+
+        # Verb, filler, history and colour regex entries are unique and disjoint.
         verbs = grammar["verbs"]
         for name in ("copula_claim", "copula_only", "finite_only", "negated_copula_patterns"):
             self.assertEqual(len(verbs[name]), len(set(verbs[name])), name)
@@ -105,6 +163,17 @@ class DocFactsRepositoryTests(unittest.TestCase):
         self.assertEqual(len(history), len(set(history)))
         self.assertTrue(history_fillers)
         self.assertFalse(set(history_fillers) - set(history))
+        self.assertEqual(len(word_keys), len(set(word_keys)))
+        self.assertEqual(len(words["capitalised_order"]), len(set(words["capitalised_order"])))
+        self.assertTrue(set(words["capitalised_order"]) <= set(word_keys))
+        self.assertTrue(words["compound_prefix"])
+        self.assertTrue(words["suffixes"])
+        self.assertEqual(len(grammar["colour_nouns"]), len(set(grammar["colour_nouns"])))
+        hedges = grammar["double_absence_hedges"]
+        self.assertEqual(len(hedges), len(set(hedges)))
+        for field in ("prefixes", "suffixes", "inflected_forms", "fixed_forms"):
+            self.assertEqual(len(red[field]), len(set(red[field])), field)
+        self.assertTrue(red["prefixes"] and red["suffixes"] and red["inflected_forms"])
 
         # Policy history terms are added from grammar, never listed twice.
         exemption_lower = {item.lower() for item in colour["exemptions"]}
@@ -112,27 +181,37 @@ class DocFactsRepositoryTests(unittest.TestCase):
         resolved = check_doc_facts.load_policy(ROOT)
         self.assertEqual(resolved["colour"]["exemptions"],
                          colour["exemptions"] + [item.lower() for item in history])
-        negated = "|".join(verbs["negated_copula_patterns"])
-        colour_verbs = "|".join(verbs["copula_claim"])
+        placeholders = {
+            "COLOUR_WORD": expected_colour_word,
+            "CAPITALISED_COLOUR_WORD": expected_capitalised_word,
+            "COLOUR_NOUNS": "|".join(grammar["colour_nouns"]),
+            "RED_COLOUR_WORD": expected_red,
+            "DOUBLE_ABSENCE_HEDGES": "|".join(grammar["double_absence_hedges"]),
+            "NEGATED_COPULAS": "|".join(verbs["negated_copula_patterns"]),
+            "COLOUR_VERBS": "|".join(verbs["copula_claim"]),
+        }
+        placeholder = re.compile(r"\{([A-Z][A-Z_]*)\}")
+
+        def expand(template: str) -> str:
+            return placeholder.sub(lambda match: placeholders[match.group(1)], template)
+
         self.assertEqual(len(resolved["colour"]["patterns"]), len(colour["patterns"]))
-        self.assertEqual(
-            resolved["colour"]["patterns"],
-            [pattern.replace("{NEGATED_COPULAS}", negated)
-             .replace("{COLOUR_VERBS}", colour_verbs) for pattern in colour["patterns"]],
-        )
-        placeholders = ("{NEGATED_COPULAS}", "{COLOUR_VERBS}", "{SUBJECT_FILLERS}",
-                        "{NEGATION_FILLERS}")
+        self.assertEqual(resolved["colour"]["patterns"],
+                         [expand(pattern) for pattern in colour["patterns"]])
         for pattern in resolved["colour"]["patterns"]:
-            for token in placeholders:
-                self.assertNotIn(token, pattern)
+            self.assertIsNone(placeholder.search(pattern))
         for word in resolved["colour"]["negation_words"]:
-            self.assertFalse(any(token in word for token in placeholders), word)
+            self.assertIsNone(placeholder.search(word))
         self.assertTrue(set(resolved["colour"]["negation_words"])
                         >= set(verbs["negated_copula_patterns"]))
         for token in verbs["negated_copula_patterns"]:
             self.assertIn(token, resolved["colour"]["negation_words"])
 
         # Derived module tables come from the same grammar source.
+        self.assertIsNotNone(check_doc_facts.DEFAULT_RULES.colour_word.search(
+            "Der Rahmen ist gelb."))
+        self.assertIsNotNone(check_doc_facts.DEFAULT_RULES.double_absence_hedges.search(
+            "nicht unbedingt"))
         self.assertEqual(set(check_doc_facts.FINITE_VERBS.split("|")),
                          set(verbs["copula_claim"]) | set(verbs["copula_only"])
                          | set(verbs["finite_only"]))
@@ -175,21 +254,29 @@ class DocFactsRepositoryTests(unittest.TestCase):
     def test_scan_uses_grammar_from_requested_root(self):
         raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
         raw["colour"]["grammar"]["history"].append({"text": "gestern"})
+        raw["colour"]["grammar"]["colour_words"]["forms"].append({"key": "gruen"})
+        raw["colour"]["grammar"]["double_absence_hedges"].remove("unbedingt")
         raw["documents"]["colour_files"] = ["Doc.md"]
         raw["documents"]["colour_roots"] = []
         raw["documents"]["colour_exclude"] = []
         raw["documents"]["number_exclude"] = []
         raw["numbers"]["rules"] = []
+        text = ("# Farbe\n\nDer Rahmen war gelb gestern.\n\nDer Rahmen war gruen.\n\n"
+                "Der Rahmen ist nicht unbedingt ohne Rot.\n")
         with tempfile.TemporaryDirectory() as directory:
             root = self._write_policy_root(directory, raw)
-            (root / "Doc.md").write_text(
-                "# Farbe\n\nDer Rahmen war gelb gestern.\n", encoding="utf-8")
-            self.assertEqual(check_doc_facts.scan(root), [])
+            (root / "Doc.md").write_text(text, encoding="utf-8")
+            violations = check_doc_facts.scan(root)
+        self.assertEqual(len(violations), 2, violations)
+        self.assertTrue(any("gruen" in item for item in violations), violations)
+        self.assertTrue(any("ohne Rot" in item for item in violations), violations)
         self.assertNotIn("gestern", check_doc_facts.HISTORY_WORDS)
+        self.assertIsNone(check_doc_facts.DEFAULT_RULES.colour_word.search(
+            "Der Rahmen war gruen."))
         default = check_doc_facts.scan(
-            ROOT, overrides={"Docs/Sehhilfe-Modus-20261211.md":
-                             "# Farbe\n\nDer Rahmen war gelb gestern.\n"})
-        self.assertTrue(any("colour claim" in item for item in default), default)
+            ROOT, overrides={"Docs/Sehhilfe-Modus-20261211.md": text})
+        self.assertEqual(len(default), 1, default)
+        self.assertIn("gelb", default[0])
 
     def test_malformed_policy_reports_doc_facts_error(self):
         raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
@@ -197,9 +284,18 @@ class DocFactsRepositoryTests(unittest.TestCase):
         missing = copy.deepcopy(raw)
         del missing["colour"]["grammar"]["fillers"]["negation_only"]
         cases["missing filler group"] = missing
+        missing_words = copy.deepcopy(raw)
+        del missing_words["colour"]["grammar"]["colour_words"]
+        cases["missing colour words"] = missing_words
+        old_schema = copy.deepcopy(raw)
+        old_schema["schema"] = 2
+        cases["old schema"] = old_schema
         bad_regex = copy.deepcopy(raw)
         bad_regex["colour"]["patterns"][0] = "("
         cases["bad regex"] = bad_regex
+        bad_red = copy.deepcopy(raw)
+        bad_red["colour"]["grammar"]["red_colour_word"]["fixed_forms"][0] = "("
+        cases["bad red regex"] = bad_red
         unknown = copy.deepcopy(raw)
         unknown["colour"]["patterns"][3] += "{UNKNOWN}"
         cases["unknown placeholder"] = unknown

@@ -2,8 +2,9 @@
 """Check current design documents for wrong colour claims and wrong totals.
 
 The rules live in ``Config/WS2DocFactsPolicy.json``.  Shared verb, filler and
-history token lists live once under ``colour.grammar``; placeholders in
-patterns and negation_words are expanded from that single source.
+history token lists plus colour-word, colour-noun, red double-absence and hedge
+regex fragments live once under ``colour.grammar``; placeholders in patterns
+and negation_words are expanded from that single source.
 
 * Historical release notes (``Docs/Release-*.md``, ``Docs/Release/**``),
   evidence folders and ``HANDOFF.md`` are excluded.
@@ -145,7 +146,7 @@ def _read_policy(root: Path = ROOT) -> dict:
         policy = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as error:
         raise DocFactsError(f"cannot read doc facts policy {path}: {error}") from error
-    if not isinstance(policy, dict) or policy.get("schema") != 2:
+    if not isinstance(policy, dict) or policy.get("schema") != 3:
         raise DocFactsError(f"unsupported doc facts policy schema in {path}")
     for section in ("documents", "numbers"):
         if not isinstance(policy.get(section), dict):
@@ -168,7 +169,7 @@ def _string_list(value, label: str, allow_empty: bool = False) -> list[str]:
 
 
 def colour_grammar(policy: dict) -> dict:
-    """Return the validated shared verb, filler and history tables from one policy source."""
+    """Return the validated shared verb, filler, history and colour regex tables."""
     colour = policy.get("colour")
     grammar = colour.get("grammar") if isinstance(colour, dict) else None
     if not isinstance(grammar, dict):
@@ -193,7 +194,89 @@ def colour_grammar(policy: dict) -> dict:
             raise DocFactsError(f"doc facts policy grammar history[{index}] needs non-empty text")
         if not set(entry) <= {"text", "filler"} or ("filler" in entry and not isinstance(entry["filler"], bool)):
             raise DocFactsError(f"doc facts policy grammar history[{index}] has unsupported fields")
+    colour_words = grammar.get("colour_words")
+    if not isinstance(colour_words, dict):
+        raise DocFactsError("doc facts policy colour grammar colour_words is missing")
+    if not isinstance(colour_words.get("compound_prefix"), str) or not colour_words["compound_prefix"]:
+        raise DocFactsError("doc facts policy grammar colour_words.compound_prefix must be a non-empty string")
+    _string_list(colour_words.get("suffixes"), "colour_words.suffixes")
+    forms = colour_words.get("forms")
+    if not isinstance(forms, list) or not forms:
+        raise DocFactsError("doc facts policy grammar colour_words.forms must be a non-empty list")
+    keys: list[str] = []
+    for index, form in enumerate(forms):
+        if not isinstance(form, dict) or not isinstance(form.get("key"), str) or not form["key"]:
+            raise DocFactsError(f"doc facts policy grammar colour_words.forms[{index}] needs a non-empty key")
+        if not set(form) <= {"key", "pattern"}:
+            raise DocFactsError(f"doc facts policy grammar colour_words.forms[{index}] has unsupported fields")
+        if "pattern" in form and (not isinstance(form["pattern"], str) or not form["pattern"]):
+            raise DocFactsError(f"doc facts policy grammar colour_words.forms[{index}] pattern must be a non-empty string")
+        keys.append(form["key"])
+    if len(keys) != len(set(keys)):
+        raise DocFactsError("doc facts policy grammar colour_words.forms keys must be unique")
+    order = _string_list(colour_words.get("capitalised_order"), "colour_words.capitalised_order")
+    if len(order) != len(set(order)) or any(key not in keys for key in order):
+        raise DocFactsError("doc facts policy grammar colour_words.capitalised_order must reference unique form keys")
+    nouns = _string_list(grammar.get("colour_nouns"), "colour_nouns")
+    if len(nouns) != len(set(nouns)):
+        raise DocFactsError("doc facts policy grammar colour_nouns must be unique")
+    red_word = grammar.get("red_colour_word")
+    if not isinstance(red_word, dict):
+        raise DocFactsError("doc facts policy grammar red_colour_word is missing")
+    if not set(red_word) <= {"prefixes", "suffixes", "inflected_forms", "fixed_forms"}:
+        raise DocFactsError("doc facts policy grammar red_colour_word has unsupported fields")
+    for group in ("prefixes", "suffixes", "inflected_forms"):
+        tokens = _string_list(red_word.get(group), f"red_colour_word.{group}")
+        if len(tokens) != len(set(tokens)):
+            raise DocFactsError(f"doc facts policy grammar red_colour_word.{group} must be unique")
+    fixed_forms = _string_list(red_word.get("fixed_forms"),
+                               "red_colour_word.fixed_forms", allow_empty=True)
+    if len(fixed_forms) != len(set(fixed_forms)):
+        raise DocFactsError("doc facts policy grammar red_colour_word.fixed_forms must be unique")
+    hedges = _string_list(grammar.get("double_absence_hedges"), "double_absence_hedges")
+    if len(hedges) != len(set(hedges)):
+        raise DocFactsError("doc facts policy grammar double_absence_hedges must be unique")
     return grammar
+
+
+PLACEHOLDER = re.compile(r"\{([A-Z][A-Z_]*)\}")
+
+
+def _colour_fragments(grammar: dict) -> dict[str, str]:
+    """Derive every shared colour-word and colour-noun regex from grammar."""
+    words = grammar["colour_words"]
+    prefix = words["compound_prefix"]
+    suffixes = "|".join(words["suffixes"])
+    forms = words["forms"]
+    lower = "|".join(form.get("pattern", form["key"]) for form in forms)
+    by_key = {form["key"]: form for form in forms}
+    capitalised = "|".join(
+        by_key[key]["key"][:1].upper() + by_key[key]["key"][1:]
+        for key in words["capitalised_order"]
+    )
+    red = grammar["red_colour_word"]
+    red_prefixes = "|".join(red["prefixes"])
+    red_suffixes = "|".join(red["suffixes"])
+    red_inflected = red["inflected_forms"]
+    red_alternatives = [
+        rf"(?:{red_prefixes})?{red_inflected[0]}(?:{red_suffixes})?"
+    ]
+    red_alternatives.extend(
+        rf"{form}(?:{red_suffixes})?" for form in red_inflected[1:]
+    )
+    red_alternatives.extend(red["fixed_forms"])
+    return {
+        "COLOUR_WORD": rf"(?:{prefix})*(?:{lower})(?:{suffixes})?",
+        "CAPITALISED_COLOUR_WORD": rf"(?:{prefix})*(?:{capitalised})",
+        "COLOUR_NOUNS": "|".join(grammar["colour_nouns"]),
+        "RED_COLOUR_WORD": "(?:(?:" + "|".join(red_alternatives) + "))",
+        "DOUBLE_ABSENCE_HEDGES": "|".join(grammar["double_absence_hedges"]),
+    }
+
+
+def colour_fragments(policy: dict) -> dict[str, str]:
+    """Return the shared colour-word, colour-noun and absence regex fragments."""
+    return _colour_fragments(colour_grammar(policy))
 
 
 def _expand_negated_copulas(patterns: list[str]) -> tuple[str, ...]:
@@ -223,28 +306,32 @@ def _resolve_colour_policy(policy: dict) -> None:
         raise DocFactsError("doc facts policy colour negation_words must be a list of non-empty strings")
     if not are_strings(exemptions):
         raise DocFactsError("doc facts policy colour exemptions must be a list of non-empty strings")
-    negated = "|".join(grammar["verbs"]["negated_copula_patterns"])
-    verbs = "|".join(grammar["verbs"]["copula_claim"])
-    resolved_patterns = [
-        pattern.replace("{NEGATED_COPULAS}", negated).replace("{COLOUR_VERBS}", verbs)
-        for pattern in patterns
-    ]
-    placeholder = re.compile(r"\{[A-Z][A-Z_]*\}")
-    for value in resolved_patterns:
-        leftover = placeholder.search(value)
+    fragments = _colour_fragments(grammar)
+    fragments["NEGATED_COPULAS"] = "|".join(grammar["verbs"]["negated_copula_patterns"])
+    fragments["COLOUR_VERBS"] = "|".join(grammar["verbs"]["copula_claim"])
+
+    def expand(value: str, label: str) -> str:
+        def replace(match: re.Match[str]) -> str:
+            name = match.group(1)
+            if name not in fragments:
+                raise DocFactsError(
+                    f"doc facts policy {label} has unknown placeholder {match.group(0)}")
+            return fragments[name]
+
+        resolved = PLACEHOLDER.sub(replace, value)
+        leftover = PLACEHOLDER.search(resolved)
         if leftover:
             raise DocFactsError(
-                f"doc facts policy colour pattern has unknown placeholder {leftover.group(0)}")
-    colour["patterns"] = resolved_patterns
+                f"doc facts policy {label} has unknown placeholder {leftover.group(0)}")
+        return resolved
+
+    colour["patterns"] = [expand(pattern, "colour pattern") for pattern in patterns]
     words: list[str] = []
     for word in negation_words:
         if word == "{NEGATED_COPULAS}":
             words.extend(grammar["verbs"]["negated_copula_patterns"])
-        elif placeholder.search(word):
-            raise DocFactsError(
-                f"doc facts policy colour negation word has unknown placeholder {word}")
         else:
-            words.append(word)
+            words.append(expand(word, "colour negation word"))
     colour["negation_words"] = words
     colour["exemptions"] = list(exemptions) + [entry["text"].lower() for entry in grammar["history"]]
 
@@ -314,22 +401,10 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
 
 
 HISTORY_MODIFIER = r"(?:wie\s+(?:schon\s+)?|schon\s+|laut\s+doku\s+)?"
-COLOUR_WORD = re.compile(
-    r"(?i)\b(?:[a-zäöüß]+-)*(?:goldgelb\w*|gelblich\w*|goldig\w*|gold(?:en)?|gelb|yellow|amber|orange)"
-    r"(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\w*|ton|töne|tön\w*|stich\w*|schimmer\w*|misch\w*)?\b"
-)
 PENDING_REMOVAL = re.compile(
     r"(?:\b(?:yet|still|unlikely|likely|going|about|due|bound)\s+to\s+(?:be|get|become)\s+"
     r"|\bto\s+(?:be|get|become)\s+|\bzu\s+)$",
     re.IGNORECASE)
-RED_COLOUR_WORD = (
-    r"(?:(?:(?:dunkel|hell|tief|wein|blut|feuer|kirsch|blass|purpur|karmin"
-    r"|zinnober|bräunlich|orange|rosa|gelb|grau|schwarz|braun)?rot(?:e|en|er|es|em)?"
-    r"|rötlich(?:e|en|er|es|em)?|rotfarb(?:en|ig)(?:e|en|er|es|em)?|red(?:s|dish)?))"
-)
-DOUBLE_ABSENCE_HEDGES = re.compile(
-    r"\b(?:unbedingt|notwendigerweise|zwingend|zwangsläufig|automatisch"
-    r"|selbstverständlich|necessarily|automatically)\b", re.IGNORECASE)
 COLOUR_LIST_GAP = re.compile(
     r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
     re.IGNORECASE)
@@ -352,6 +427,8 @@ class ColourRules:
     negation_fillers: str
     trailing_negation_qualifiers: str
     direct_fillers: str
+    colour_word: re.Pattern
+    double_absence_hedges: re.Pattern
     red_double_absence: re.Pattern
     subject_negation: re.Pattern
     prepositional_negation: re.Pattern
@@ -376,6 +453,7 @@ class ColourRules:
 def _build_colour_rules(policy: dict) -> ColourRules:
     """Build every derived colour regex from one resolved policy."""
     grammar = colour_grammar(policy)
+    fragments = _colour_fragments(grammar)
     verbs = grammar["verbs"]
     fillers = grammar["fillers"]
     history = grammar["history"]
@@ -414,8 +492,11 @@ def _build_colour_rules(policy: dict) -> ColourRules:
         + "|".join(history_filler_words)
         + r")\s+){0,6}"
     )
+    colour_word = re.compile(rf"(?i)\b{fragments['COLOUR_WORD']}\b")
+    double_absence_hedges = re.compile(
+        rf"\b(?:{fragments['DOUBLE_ABSENCE_HEDGES']})\b", re.IGNORECASE)
     red_double_absence = re.compile(
-        rf"\b(?:ohne|without)\s+{direct_fillers}{RED_COLOUR_WORD}\b", re.IGNORECASE)
+        rf"\b(?:ohne|without)\s+{direct_fillers}{fragments['RED_COLOUR_WORD']}\b", re.IGNORECASE)
     subject_negation = re.compile(
         rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\s+)?"
         rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
@@ -511,6 +592,8 @@ def _build_colour_rules(policy: dict) -> ColourRules:
         negation_fillers=negation_fillers,
         trailing_negation_qualifiers=trailing_negation_qualifiers,
         direct_fillers=direct_fillers,
+        colour_word=colour_word,
+        double_absence_hedges=double_absence_hedges,
         red_double_absence=red_double_absence,
         subject_negation=subject_negation,
         prepositional_negation=prepositional_negation,
@@ -557,7 +640,7 @@ def double_absence_bridge(between: str, rules: ColourRules | None = None) -> boo
     """Return True when only fillers (and the idiom und gar) bridge negation and absence."""
     active = rules or DEFAULT_RULES
     bridge = re.sub(r"\b(?:und|and)\s+gar\b", " ", between.strip(), flags=re.IGNORECASE)
-    return (not DOUBLE_ABSENCE_HEDGES.search(between)
+    return (not active.double_absence_hedges.search(between)
             and (not between.strip() or bool(re.fullmatch(
                 rf"(?:{active.direct_fillers})", bridge + " ", re.IGNORECASE))))
 
@@ -678,6 +761,7 @@ def comma_postfix_removal(rest: str, postfix_patterns: tuple[re.Pattern, ...],
     tail = rest[match.end():]
     end = re.search(r"[.!?;]", tail)
     clause = tail[:end.start()] if end else tail
+    active = rules or DEFAULT_RULES
     for pattern in postfix_patterns:
         for found in pattern.finditer(clause):
             before = clause[:found.start()]
@@ -685,7 +769,7 @@ def comma_postfix_removal(rest: str, postfix_patterns: tuple[re.Pattern, ...],
             paren = after.find("(")
             if paren >= 0:
                 after = after[:paren]
-            if COLOUR_WORD.search(before):
+            if active.colour_word.search(before):
                 continue
             if has_removal_negation(before, negation) or PENDING_REMOVAL.search(before):
                 continue
@@ -775,7 +859,7 @@ def colour_violation(line: str, rules: ColourRules | None = None) -> str | None:
         sentence_start = max(line.rfind(mark, 0, colour_start) for mark in ".!?;") + 1
         window_start = max(sentence_start, colour_start - 240)
         before = line[window_start:colour_start].lower()
-        previous = list(COLOUR_WORD.finditer(before))
+        previous = list(active.colour_word.finditer(before))
         if not previous:
             return False
         token = previous[-1]
@@ -813,7 +897,7 @@ def colour_violation(line: str, rules: ColourRules | None = None) -> str | None:
             sentence_right = (match.end() + sentence_end.start()
                              if sentence_end else len(line))
             sentence_after = line[match.end():sentence_right].lower()
-            tokens = list(COLOUR_WORD.finditer(phrase))
+            tokens = list(active.colour_word.finditer(phrase))
             if not tokens:
                 continue
             governed = True
