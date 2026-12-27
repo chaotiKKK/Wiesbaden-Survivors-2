@@ -143,9 +143,9 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   D:/Epic-Unreal/UE_5.9 --stop-after-sim` auf dem lokalen Rechner mit UE 5.9
   (der Runner `WS2-HP-UE59` ist offline): Shipping-, Editor- und
   BuildCookRun-Schritt, Windows-ZIP, Android-APK, Größenprüfung
-  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955235 budget_bytes=285000000
-  headroom_bytes=52044765`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
-  101.502.768 Bytes) und Update-Simulation (531.358.413 Bytes, 30 Einträge,
+  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955839 budget_bytes=285000000
+  headroom_bytes=52044161`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
+  101.504.442 Bytes) und Update-Simulation (531.210.754 Bytes, 30 Einträge,
   kein neuer Download nach Neustart). Beleg:
   `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`).
 - Veröffentlichung aus den fertigen `Dist`-Paketen mit
@@ -153,11 +153,11 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   --skip-sim`: `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`;
   Beleg `Build/release_all_1.1.73_publish.log`. Das öffentliche Release
   `v1.1.73` ist Latest mit 9 Assets und genau diesem Notiztext.
-- Artefakte: Windows-ZIP 427.577.277 Bytes, SHA-256
-  `57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5`;
-  Android-APK 232.955.235 Bytes, SHA-256
-  `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a`;
-  Debug-Symbole 76.848.631 Bytes; Engine-Extras 21.828.121 Bytes.
+- Artefakte: Windows-ZIP 427.578.951 Bytes, SHA-256
+  `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`;
+  Android-APK 232.955.839 Bytes, SHA-256
+  `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`;
+  Debug-Symbole 76.700.754 Bytes; Engine-Extras 21.828.121 Bytes.
 - Python-Tests: 372 Tests OK, 1 Umgebungs-Skip (`Build/unittest_1.1.73.log`);
   fokussierter Wächterlauf grün in `Build/unittest_marker_1.1.73.log`.
 - UE-Automation: 20 Tests in 9 Gruppen, 0 Fehler

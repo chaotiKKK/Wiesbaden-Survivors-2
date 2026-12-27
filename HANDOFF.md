@@ -34,18 +34,18 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → Exit 0,
   `RELEASE_ALL_LOCAL_OK`; Beleg `Build/release_all_1.1.73_local.log`. Der
   Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
-  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955235 budget_bytes=285000000
-  headroom_bytes=52044765`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
-  0 entfernt, 101.502.768 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
-  (531.358.413 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955839 budget_bytes=285000000
+  headroom_bytes=52044161`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
+  0 entfernt, 101.504.442 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
+  (531.210.754 Bytes, 30 Einträge, kein neuer Download nach Neustart).
   Veröffentlichung aus den fertigen `Dist`-Paketen mit
   `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
   and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
-- **Windows-ZIP 1.1.73:** 427.577.277 Bytes, SHA-256
-  `57e064936a29887fc22da339acc99385dbce3310b2d89d7fcd95ba8a4ab8f7a5`;
-  Debug-Symbole 76.848.631 Bytes, Engine-Extras 21.828.121 Bytes.
-- **Android-APK 1.1.73:** 232.955.235 Bytes, SHA-256
-  `53af19f31683ac92932638ba06f57d7c100540ae9a832936ccc2b78d5ecb086a`, Paket
+- **Windows-ZIP 1.1.73:** 427.578.951 Bytes, SHA-256
+  `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`;
+  Debug-Symbole 76.700.754 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.73:** 232.955.839 Bytes, SHA-256
+  `720157c468a677b70fe3c4035f3b490d5481e1446fbe57c5c5b703d1d4200c1a`, Paket
   `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
   Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
