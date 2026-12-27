@@ -43,13 +43,20 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   Farbnennung, regierendes Historien-/Entfernungswort davor, bejahendes
   Entfernungsverb direkt danach oder direkte Verneinung mit Prädikatsnomen
   „Gelb ist nicht die Markierungsfarbe.“; die Verneinung eines
-  Entfernungszustands wird gemeldet; Historienwörter zählen nur vor der
-  Farbnennung; ein späteres „und
+  Entfernungszustands wird gemeldet; Historienwörter zählen vor der
+  Farbnennung oder direkt danach am Satzende („Der Rahmen war gelb früher.“),
+  nicht in anderen Teilsätzen; ein späteres „und
   nicht …“, „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“
   lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
-  „yellow“; Verneinungen wie „weder … noch“, „isn't“, „No HUD element is
-  yellow.“ und „Gelb ist der Rahmen nicht.“ zählen ebenfalls, die Verneinung
-  eines Entfernungszustands dagegen nicht; „nur/lediglich/bloß/only/just“
+  „yellow“ samt Hilfsverben und Kontraktionen („The HUD won't be yellow.“ bleibt
+  sauber; die Verneinung eines Entfernungszustands mit Kontraktion wird
+  gemeldet); Verneinungen wie „weder …
+  noch“, „isn't“, „No HUD element is yellow.“, „Weder Rahmen noch Ring sind
+  gelb.“, „Neither the frame nor the ring is yellow.“, „Never is the HUD
+  yellow.“, „The HUD is nowhere yellow.“ und „Gelb ist der Rahmen nicht.“ zählen
+  ebenfalls, die Verneinung eines Entfernungszustands dagegen nicht;
+  „nicht ganz/vollständig/teilweise“ vor der Farbnennung und in Nachstellung
+  („Der Rahmen ist nicht ganz gelb.“, „Gelb ist der Rahmen nicht ganz.“) zählen; „nur/lediglich/bloß/only/just“
   nach einer Verneinung hebt sie auf, Adverbien vor einem verneinten
   Entfernungsverb werden gemeldet, „und/and/sowie“ trennen Satzteile für
   Historienausnahmen; „Kein Rahmen ist gelb.“ und „No HUD element is yellow and

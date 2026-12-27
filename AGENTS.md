@@ -371,15 +371,20 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   directly before the colour word, a governing history/removal word before it,
   an affirmative removal verb directly after it, or a direct copula negation
   with a predicate nominal ("Gelb ist nicht die Markierungsfarbe."); a negated
-  removal state is flagged; history words count only before the colour; a
+  removal state is flagged; history words count before the colour or directly
+  at clause end ("Der Rahmen war gelb früher."), not in other clauses; a
   later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
   kein ..." does not exempt a positive claim; colour names include English
-  "yellow"; negations such as "weder ... noch", "isn't", "No HUD element is
-  yellow." and "Gelb ist der Rahmen nicht." count; "Kein Rahmen ist gelb."
-  and coordinated subject negation count too, a negated removal state does
-  not; nur/lediglich/bloß/only/just after a negation cancels it, adverbs before
-  a negated removal verb are flagged, and und/and/sowie start a new segment
-  for history exemptions) and totals
+  "yellow" with auxiliaries and contractions ("The HUD won't be yellow." is
+  clean; a negated removal state with a contraction is flagged); negations such as "weder ...
+  noch", "isn't", "No HUD element is yellow.", "Weder Rahmen noch Ring sind
+  gelb.", "Neither the frame nor the ring is yellow.", "Never is the HUD
+  yellow.", "The HUD is nowhere yellow." and "Gelb ist der Rahmen nicht."
+  count; "Kein Rahmen ist gelb." and coordinated subject negation count too,
+  a negated removal state does not; qualifiers such as "nicht ganz gelb" and
+  "Gelb ist der Rahmen nicht ganz." count; nur/lediglich/bloß/only/just after
+  a negation cancels it, adverbs before a negated removal verb are flagged,
+  and und/and/sowie start a new segment for history exemptions) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.

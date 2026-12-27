@@ -15,14 +15,20 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   copula negation with a predicate nominal ("Gelb ist nicht die
   Markierungsfarbe.", "Gelb ist der Rahmen nicht.", "Yellow isn't the marker
   colour."); a negated removal state ("Gelb ist nicht entfernt.", "Yellow
-  isn't removed.") is flagged.  A negation must sit directly before the colour
-  word; subject negation ("No HUD element is yellow.", "Kein Rahmen ist
-  gelb.") and "weder/neither ... noch/nor" also count.  A later "und nicht
-  ...", "und nicht entfernt", "und war früher rot", "sowie kein ...", a
-  negation followed by nur/lediglich/bloß/only/just ("Yellow is not only
-  bright.") or a negated removal with adverbs ("Gelb ist nicht ganz
-  entfernt.") does not exempt a positive claim.  Historic words count only
-  before the colour in the same coordinating segment ("Historisch war der
+  isn't removed.", "Yellow won't be removed.") is flagged.  Negations count
+  before the colour word, including auxiliaries, contractions and qualifiers
+  ("The HUD won't be yellow.", "Der Rahmen ist nicht ganz gelb."), and in
+  German clause-final position ("Gelb ist der Rahmen nicht ganz.").  Subject
+  negation ("No HUD element is yellow.", "Kein Rahmen ist gelb.", "Neither HUD
+  element is yellow.", "Weder Rahmen noch Ring sind gelb.", "Never is the HUD
+  yellow.", "The HUD is nowhere yellow.") and "weder/neither ... noch/nor"
+  also count.  A later "und nicht ...", "und nicht entfernt", "und war früher
+  rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
+  ("Yellow is not only bright.") or a negated removal with adverbs ("Gelb ist
+  nicht ganz entfernt.") does not exempt a positive claim.  Historic words
+  count before the colour in the same coordinating segment or directly after
+  it at clause end ("Der Rahmen war gelb früher.", "The HUD was yellow
+  formerly."); a history word in another clause does not ("Historisch war der
   Rahmen gelb und heute ist er amber." is flagged).
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
@@ -121,21 +127,36 @@ COLOUR_WORD = re.compile(
     r"(?i)\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\w*)?\b"
 )
 COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden",
-                "is", "are")
-NEGATED_COPULAS = ("isn't", "isn’t", "aren't", "aren’t", "wasn't", "wasn’t",
-                   "weren't", "weren’t")
-DIRECT_FILLERS = r"(?:(?:mehr|länger|die|der|das|ein|eine|einen|einem|einer|the|a|an|any)\s+)?"
+                "is", "are", "was", "were", "will", "can", "should", "would",
+                "could", "must")
+NEGATED_COPULAS = (
+    "isn't", "isn’t", "aren't", "aren’t", "wasn't", "wasn’t", "weren't", "weren’t",
+    "won't", "won’t", "can't", "can’t", "shouldn't", "shouldn’t", "wouldn't",
+    "wouldn’t", "couldn't", "couldn’t", "mustn't", "mustn’t", "don't", "don’t",
+    "doesn't", "doesn’t", "didn't", "didn’t")
+DIRECT_FILLERS = (
+    r"(?:(?:mehr|länger|ganz|vollständig|teilweise|die|der|das|ein|eine|einen|einem|einer"
+    r"|the|a|an|any|be|look|appear|become|stay|remain|seem|always|usually|fully"
+    r"|completely|entirely|yet)\s+){0,2}"
+)
 COLOUR_LIST_GAP = re.compile(r"[\s,/]*(?:(?:und|oder|noch|and|or|nor)\b[\s,/]*)?", re.IGNORECASE)
 NEGATIVE_CONTINUATION = re.compile(
     r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
     re.IGNORECASE)
 SUBJECT_NEGATION = re.compile(
-    r"^[^\w]*(?:(?:no|none)\b.*\b(?:is|are|was|were)"
+    r"^[^\w]*(?:(?:no|none|neither|never|nowhere)\b.*\b(?:is|are|was|were)"
     r"|kein\w*\b.*\b(?:ist|sind|war|waren|wird|werden))\s+$",
     re.IGNORECASE)
+INVERSION_NEGATION = re.compile(
+    r"^[^\w]*(?:never|nowhere)\s+(?:is|are|was|were)\b.*\s$", re.IGNORECASE)
 BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely)\b"
 NEGATION_PAIR = re.compile(
-    r"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\s+$", re.IGNORECASE)
+    r"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
+    r"(?:\s*$|[^,;.!?]*\b(?:ist|sind|war|waren|wird|werden|is|are|was|were)\s+$)",
+    re.IGNORECASE)
+POSTFIX_HISTORY = re.compile(
+    r"\s*(?:früher|ehemals|vorher|bisher|historisch|veraltet|formerly|previously)\s*",
+    re.IGNORECASE)
 LOOKBACK = 24
 
 
@@ -166,7 +187,7 @@ def unnegated_hit(text: str, word: str, negation: re.Pattern) -> bool:
 
 def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
                         negation: re.Pattern) -> bool:
-    """Return True when an affirmative removal/history verb follows the colour claim."""
+    """Return True when an affirmative removal verb follows the colour claim."""
     for pattern in postfix_patterns:
         for match in pattern.finditer(after):
             if not negation.search(after[:match.start()]):
@@ -209,6 +230,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 context = line[segment_left:colour_start].lower()
                 token_governed = (bool(direct_before.search(context))
                                   or bool(SUBJECT_NEGATION.search(context))
+                                  or bool(INVERSION_NEGATION.search(context))
                                   or bool(NEGATION_PAIR.search(context)) or any(
                                       unnegated_hit(context, word, negation)
                                       for word in exemptions))
@@ -226,6 +248,8 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
             words = phrase.lower().split()
             last = words[-1] if words else ""
             negated_copula = last in NEGATED_COPULAS
+            if POSTFIX_HISTORY.fullmatch(after):
+                continue
             if not negated_copula and affirmative_postfix(after, postfix_patterns, negation):
                 continue
             if last in COPULA_VERBS and (direct_after.match(after)
@@ -253,7 +277,8 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
         rf"|(?:[a-zäöüß]+\s+){{0,3}}(?:{removal_source})))",
         re.IGNORECASE)
     subject_final_negation = re.compile(
-        rf"^\s+(?:[a-zäöüß]+\s+){{1,3}}(?:{negation_source})(?:\s+(?:mehr|länger))?"
+        rf"^\s+(?:[a-zäöüß]+\s+){{1,5}}(?:{negation_source})"
+        rf"(?:\s+(?:mehr|länger|ganz|vollständig|teilweise)){{0,2}}"
         rf"(?:\s+und\s+(?:{negation_source})\s+[a-zäöüß]+)*\s*$",
         re.IGNORECASE)
     splitters = re.compile(policy["colour"].get(
