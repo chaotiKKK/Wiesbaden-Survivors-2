@@ -13,23 +13,24 @@ UE-Wächter ab. Details:
 Endstand aus dem Release-Lauf vom 26. Dezember 2026 (Neubau nach den
 Wächter- und Laufzeitfarben-Änderungen):
 
-- Windows-ZIP: 427.576.061 Bytes, SHA-256
-  `1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6`.
-- Android-APK: 232.954.663 Bytes, SHA-256
-  `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f`.
-- Delta 1.1.72 → 1.1.73: 101.501.552 Bytes, SHA-256
-  `9eebe984fcedfe0e55da394e5d5bd5b29ed999dbf735b20e0c5b1f7eeaa48f0e`.
-- Debug-Symbole: 77.329.861 Bytes, SHA-256
-  `c198785ce08453434e49d7706edab0919c929e0901ab0e6987eb87cfe55473d2`;
+- Windows-ZIP: 427.578.771 Bytes, SHA-256
+  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`.
+- Android-APK: 232.955.447 Bytes, SHA-256
+  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`.
+- Delta 1.1.72 → 1.1.73: 101.504.264 Bytes, SHA-256
+  `1295cbb3555237bd5f952ce0759d3a9a8f8c142b3f1ae80bf8e491d19bf78a36`.
+- Debug-Symbole: 76.692.929 Bytes, SHA-256
+  `f62651481fdf65832a41c42ea95d4919cc30a2f072d005244de37178ffba01b2`;
   Engine-Extras: 21.828.121 Bytes, SHA-256
   `629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a`;
   äußere `.sha256`: 319 Bytes, SHA-256
-  `a193f2e87426cd100fb1447a23868717cb338c7a6426bc298bd6048ab39de0ad`;
-  Update-Simulation: 531.836.644 Bytes, 30 Einträge, kein neuer Download nach
+  `79938e744cf6526490d55828757bca616ec66472a2162a4a18ca4680a1acfced`;
+  Update-Simulation: 531.206.708 Bytes, 30 Einträge, kein neuer Download nach
   Neustart.
 - Wächter: gemeinsame Policy `Config/WS2MarkerPalettePolicy.json`; beide
   Wächter scannen alle Dateien unter `Source` (Endungen `.cpp`, `.h`, `.hpp`,
-  `.inl`) vollständig, ohne Schlüsselwort- oder Helper-Ausnahmen; einzige
+  `.inl`, `.cs`, `.xml`) vollständig, ohne Schlüsselwort- oder
+  Helper-Ausnahmen; einzige
   Ausnahme ist der Palettentest selbst für seine Negativ-Fixtures. Benannte
   Farben (`FLinearColor::Yellow`, `FColor::Yellow`, `FLinearColor::Orange`,
   `FColor::Orange`, `FLinearColor::Gold`, `FColor::Gold`) werden erkannt.
@@ -37,7 +38,7 @@ Wächter- und Laufzeitfarben-Änderungen):
   `Build/negative_probe_python.log` und `Build/negative_probe_ue.log` rot,
   danach `Build/unittest_marker_1.1.73.log` und
   `Build/ue_automation_1.1.73.log` wieder grün.
-- Tests: Python-Tests (373 Tests OK, 1 Umgebungs-Skip;
+- Tests: Python-Tests (372 Tests OK, 1 Umgebungs-Skip;
   `Build/unittest_1.1.73.log`); UE-Automation 20 Tests in 9 Gruppen (Flow,
   Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
   BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
@@ -62,7 +63,7 @@ Wächter- und Laufzeitfarben-Änderungen):
   `RELEASE_ALL_LOCAL_OK` (`Build/release_all_1.1.73_local.log`);
   Veröffentlichung `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`
   (`Build/release_all_1.1.73_publish.log`); `DOWNLOAD_SIZE_OK 1.1.73
-  apk_bytes=232954663 budget_bytes=285000000 headroom_bytes=52045337`;
+  apk_bytes=232955447 budget_bytes=285000000 headroom_bytes=52044553`;
   GitHub-Release `v1.1.73` ist Latest mit 9 Assets und Release-Notizen
   gleich `Docs/Release/v1.1.73/NOTIZEN.md`.
 
@@ -70,7 +71,7 @@ Wächter- und Laufzeitfarben-Änderungen):
 
 | Paket | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.954.663 | `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f` |
+| `WiesbadenSurvivors2-1.1.73-Android-arm64.apk` | 232.955.447 | `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e` |
 
 Paket `de.wiesbadensurvivors.ws2`, Version 1.1.73, Versionscode 90, minSdk 26,
 targetSdk 36, native `arm64-v8a`, v2-Signatur mit dem Release-Signer.

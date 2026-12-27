@@ -28,18 +28,18 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → Exit 0,
   `RELEASE_ALL_LOCAL_OK`; Beleg `Build/release_all_1.1.73_local.log`. Der
   Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
-  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954663 budget_bytes=285000000
-  headroom_bytes=52045337`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
-  0 entfernt, 101.501.552 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
-  (531.836.644 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955447 budget_bytes=285000000
+  headroom_bytes=52044553`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
+  0 entfernt, 101.504.264 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
+  (531.206.708 Bytes, 30 Einträge, kein neuer Download nach Neustart).
   Veröffentlichung aus den fertigen `Dist`-Paketen mit
   `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
   and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
-- **Windows-ZIP 1.1.73:** 427.576.061 Bytes, SHA-256
-  `1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6`;
-  Debug-Symbole 77.329.861 Bytes, Engine-Extras 21.828.121 Bytes.
-- **Android-APK 1.1.73:** 232.954.663 Bytes, SHA-256
-  `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f`, Paket
+- **Windows-ZIP 1.1.73:** 427.578.771 Bytes, SHA-256
+  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`;
+  Debug-Symbole 76.692.929 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.73:** 232.955.447 Bytes, SHA-256
+  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`, Paket
   `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
   Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
@@ -48,7 +48,7 @@ Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
   (Flow, Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
   BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
   (`Build/automation_marker_suites_1.1.73.log`; Einzellauf-Wächter grün in
-  `Build/ue_automation_1.1.73.log`); Python-Tests 373 Tests OK,
+  `Build/ue_automation_1.1.73.log`); Python-Tests 372 Tests OK,
   1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); die GitHub-CI auf Tag
   `v1.1.73` führt die nicht-Runner-abhängigen Prüfungen (Python-Tests,
   Versions-Sync, Doku-Artefakte gegen die Release-Assets,

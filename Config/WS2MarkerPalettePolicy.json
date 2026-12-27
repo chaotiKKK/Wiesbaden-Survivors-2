@@ -3,6 +3,7 @@
   "palette": {
     "header": "Source/WS2Core/Public/WS2GroundMarkers.h",
     "source": "Source/WS2Core/Private/WS2GroundMarkers.cpp",
+    "test_file": "Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp",
     "entry_count": 74
   },
   "detector": {
@@ -22,7 +23,7 @@
   },
   "scan": {
     "roots": ["Source"],
-    "extensions": [".cpp", ".h", ".hpp", ".inl"],
+    "extensions": [".cpp", ".h", ".hpp", ".inl", ".cs", ".xml"],
     "excluded_files": [
       "Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp"
     ],
@@ -43,6 +44,7 @@
       "Content/Data/fusion_recipes.json"
     ],
     "fusion_recipes": "Content/Data/fusion_recipes.json",
+    "crowd_file": "Source/WS2Gameplay/Private/WS2Crowd.cpp",
     "crowd_marker_function": "void AWS2Crowd::EnsureEnemyStatusMeshes()",
     "crowd_required_needles": [
       "WS2GroundMarkers::StatusRing(Type)",

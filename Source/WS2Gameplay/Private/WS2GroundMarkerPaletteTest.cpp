@@ -43,6 +43,7 @@ namespace
 		TMap<FString, TArray<FString>> PaletteExpectations;
 		TArray<FString> CrowdRequiredNeedles;
 		TArray<FString> CrowdRemovedTokens;
+		FString CrowdFile;
 		FString CrowdMarkerFunction;
 		FString FusionRecipes;
 		TArray<FString> NamedProbes;
@@ -180,6 +181,7 @@ namespace
 			|| !ReadStringArray(*ScanObj, TEXT("strict_files"), Out.StrictFiles)
 			|| !ReadStringArray(*ScanObj, TEXT("crowd_required_needles"), Out.CrowdRequiredNeedles)
 			|| !ReadStringArray(*ScanObj, TEXT("crowd_removed_tokens"), Out.CrowdRemovedTokens)
+			|| !(*ScanObj)->TryGetStringField(TEXT("crowd_file"), Out.CrowdFile)
 			|| !(*ScanObj)->TryGetStringField(TEXT("crowd_marker_function"), Out.CrowdMarkerFunction)
 			|| !(*ScanObj)->TryGetStringField(TEXT("fusion_recipes"), Out.FusionRecipes)
 			|| !ReadStringMap(*ScanObj, TEXT("palette_expectations"), Out.PaletteExpectations))
@@ -436,11 +438,13 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("policy excludes only the palette test negative fixtures"),
 		Policy.ExcludedFiles.Num(), 1);
+	FString SelfFile = FPaths::ConvertRelativePathToFull(FString(__FILE__));
+	FPaths::MakePathRelativeTo(SelfFile, *FPaths::ProjectDir());
+	SelfFile.ReplaceInline(TEXT("\\"), TEXT("/"));
 	if (Policy.ExcludedFiles.Num() == 1)
 	{
 		TestEqual(TEXT("only the palette test is excluded"),
-			Policy.ExcludedFiles[0],
-			FString(TEXT("Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp")));
+			Policy.ExcludedFiles[0], SelfFile);
 	}
 
 	TestTrue(TEXT("runtime detector matches policy on old stun amber"),
@@ -636,6 +640,43 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// Non-C++ Source files (cs/xml) must be scanned too; inject a hex probe into one of each.
+	for (const TCHAR* Pattern : {TEXT("*.cs"), TEXT("*.xml")})
+	{
+		TArray<FString> Files;
+		const FString SourceRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Source"));
+		IFileManager::Get().FindFilesRecursive(Files, *SourceRoot, Pattern, true, false);
+		if (!TestTrue(*FString::Printf(TEXT("Source has a %s file"), Pattern), Files.Num() > 0))
+		{
+			continue;
+		}
+		FString Relative = FPaths::ConvertRelativePathToFull(Files[0]);
+		FPaths::MakePathRelativeTo(Relative, *FPaths::ProjectDir());
+		Relative.ReplaceInline(TEXT("\\"), TEXT("/"));
+		FString Original;
+		if (!TestTrue(*FString::Printf(TEXT("read %s"), *Relative), LoadProjectFile(Relative, Original)))
+		{
+			continue;
+		}
+		const FString Injection = FString(Pattern).EndsWith(TEXT(".xml"))
+			? TEXT("<!-- #E0A030 -->") : TEXT("// #E0A030");
+		TMap<FString, FString> Overrides;
+		Overrides.Add(Relative, Original + TEXT("\n") + Injection + TEXT("\n"));
+		TArray<FString> InjectedErrors;
+		ScanProjectFiles(Policy, Overrides, InjectedErrors);
+		bool bFoundTarget = false;
+		for (const FString& Error : InjectedErrors)
+		{
+			if (Error.Contains(Relative))
+			{
+				bFoundTarget = true;
+				break;
+			}
+		}
+		TestTrue(*FString::Printf(TEXT("injected hex probe turns scan red for %s"), *Relative),
+			bFoundTarget);
+	}
+
 	// Palette usage expectations from the policy.
 	for (const FString& Relative : Policy.PaletteExpectationFiles)
 	{
@@ -655,7 +696,8 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 	// The Crowd marker setup must read from the shared palette only.
 	{
 		FString CrowdText;
-		if (TestTrue(TEXT("read WS2Crowd.cpp"), LoadProjectFile(TEXT("Source/WS2Gameplay/Private/WS2Crowd.cpp"), CrowdText)))
+		if (TestTrue(*FString::Printf(TEXT("read %s"), *Policy.CrowdFile),
+			LoadProjectFile(Policy.CrowdFile, CrowdText)))
 		{
 			FString MarkerBlock;
 			if (TestTrue(TEXT("find EnsureEnemyStatusMeshes"),

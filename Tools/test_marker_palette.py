@@ -158,14 +158,31 @@ def matching_brace_end(text, open_index):
 class MarkerPaletteTest(unittest.TestCase):
     def test_policy_declares_only_the_negative_fixture_exclusion(self):
         scan = POLICY["scan"]
+        test_file = POLICY["palette"]["test_file"]
         self.assertEqual(
-            scan["excluded_files"],
-            ["Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp"],
+            scan["excluded_files"], [test_file],
             "only the palette test negative fixtures may be excluded",
         )
+        self.assertTrue((ROOT / test_file).is_file(), "palette test file must exist")
         self.assertNotIn("allowlist", scan)
         self.assertNotIn("non_marker_allowlist", scan)
         self.assertNotIn("context_files", scan)
+
+    def test_scan_extensions_cover_every_source_file(self):
+        scan = POLICY["scan"]
+        extensions = set(scan["extensions"])
+        excluded = set(scan["excluded_files"])
+        uncovered = sorted(
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / "Source").rglob("*")
+            if path.is_file()
+            and path.suffix.lower() not in extensions
+            and path.relative_to(ROOT).as_posix() not in excluded
+        )
+        self.assertEqual(
+            uncovered, [],
+            "policy extensions must cover every file below Source: %s" % uncovered,
+        )
 
     def test_palette_table_has_no_yellow_amber_tone(self):
         palette = POLICY["palette"]
@@ -263,14 +280,20 @@ class MarkerPaletteTest(unittest.TestCase):
                     "injected %s in %s was not rejected:\n%s"
                     % (probe, target, "\n".join(violations)))
 
-    def test_strict_marker_sources_have_no_yellow_amber_literal(self):
-        for relative in POLICY["scan"]["strict_files"]:
-            with self.subTest(file=relative):
-                text = read_source(relative)
-                hits = yellow_literals(text)
-                self.assertEqual(
-                    hits, [],
-                    "yellow/amber marker colour literal found:\n" + describe_hits(relative, text, hits))
+    def test_extension_probe_files_turn_scan_red(self):
+        probes = POLICY["negative_probes"]
+        for suffix, wrapper in ((".cs", "// %s\n"), (".xml", "<!-- %s -->\n")):
+            candidates = sorted(
+                path for path in (ROOT / "Source").rglob("*")
+                if path.is_file() and path.suffix.lower() == suffix)
+            self.assertTrue(candidates, "no Source %s file found" % suffix)
+            target = candidates[0].relative_to(ROOT).as_posix()
+            injected = read_source(target) + "\n" + (wrapper % probes["hex"])
+            violations = scan_project(overrides={target: injected})
+            self.assertTrue(
+                any(item.startswith(target + ":") for item in violations),
+                "injected hex probe in %s was not rejected:\n%s"
+                % (target, "\n".join(violations)))
 
     def test_all_source_files_have_no_yellow_amber_literal(self):
         violations = scan_project()
@@ -279,8 +302,8 @@ class MarkerPaletteTest(unittest.TestCase):
             "yellow/amber literal in scanned source files:\n" + "\n".join(violations))
 
     def test_crowd_marker_block_reads_only_from_palette(self):
-        relative = "Source/WS2Gameplay/Private/WS2Crowd.cpp"
         scan = POLICY["scan"]
+        relative = scan["crowd_file"]
         text = read_source(relative)
         for old_name in scan["crowd_removed_tokens"]:
             self.assertNotIn(old_name, text,
@@ -305,19 +328,6 @@ class MarkerPaletteTest(unittest.TestCase):
                 with self.subTest(file=relative, needle=needle):
                     self.assertIn(needle, text)
 
-    def test_player_controller_has_no_yellow_marker_or_cue_literal(self):
-        relative = "Source/WS2Gameplay/Private/WS2PlayerController.cpp"
-        text = read_source(relative)
-        hits = yellow_literals(text)
-        self.assertEqual(hits, [], "yellow/amber literal in PlayerController:\n"
-                         + describe_hits(relative, text, hits))
-
-    def test_fusion_recipe_tints_have_no_yellow_amber(self):
-        relative = POLICY["scan"]["fusion_recipes"]
-        text = read_source(relative)
-        hits = yellow_literals(text)
-        self.assertEqual(hits, [], "yellow/amber fusion tint found:\n"
-                         + describe_hits(relative, text, hits))
 
 
 if __name__ == "__main__":

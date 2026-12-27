@@ -303,12 +303,17 @@ def archive_paths(dist, version=None):
     )
 
 
+def outer_sha_text(entries):
+    """Format outer checksum lines (name, digest) with LF line endings."""
+    return "".join("%s *%s\n" % (digest.upper(), name) for name, digest in entries)
+
+
 def write_outer_sha(path, archives):
-    lines = ["%s *%s" % (sha256_file(item).upper(), item.name) for item in archives]
+    entries = [(item.name, sha256_file(item)) for item in archives]
     # Force LF: a CRLF checksum file makes ``sha256sum -c`` look for ``*.zip\r``
     # on Windows shells that do not strip the carriage return.
     with path.open("w", encoding="ascii", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+        handle.write(outer_sha_text(entries))
 
 
 def verify_outer_sha(path, archives):
@@ -538,12 +543,11 @@ def manifest_artifact_entries(manifest):
         debug = manifest.get("WiesbadenSurvivors2-%s-debug-symbols.zip" % VERSION)
         engine = manifest.get("WiesbadenSurvivors2-%s-engine-extras.zip" % VERSION)
         if name == "WiesbadenSurvivors2-%s.sha256" % VERSION and windows and debug and engine:
-            lines = [
-                "%s *WiesbadenSurvivors2-%s.zip" % (windows[0].upper(), VERSION),
-                "%s *WiesbadenSurvivors2-%s-debug-symbols.zip" % (debug[0].upper(), VERSION),
-                "%s *WiesbadenSurvivors2-%s-engine-extras.zip" % (engine[0].upper(), VERSION),
-            ]
-            raw = ("\n".join(lines) + "\n").encode("ascii")
+            raw = outer_sha_text([
+                ("WiesbadenSurvivors2-%s.zip" % VERSION, windows[0]),
+                ("WiesbadenSurvivors2-%s-debug-symbols.zip" % VERSION, debug[0]),
+                ("WiesbadenSurvivors2-%s-engine-extras.zip" % VERSION, engine[0]),
+            ]).encode("ascii")
             actual[name] = (hashlib.sha256(raw).hexdigest(), len(raw))
             continue
         problems.append("artifact missing in release manifest: %s" % name)

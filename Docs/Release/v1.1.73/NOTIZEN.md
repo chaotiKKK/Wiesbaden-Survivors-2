@@ -46,7 +46,9 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
 - **HUD-Cues:** Die Sägeblatt-Kante ist kühlweiß, die Messerkante eis-cyan,
   der Bullseye-Text kühlweiß; Projektiltreffer und Projektilschaden nutzen
   die rote Palette statt orange. Der Slate-Menüakzent im Lobby-Bildschirm
-  (Hervorhebung und Schaft) ist jetzt lavendel.
+  (Hervorhebung und Schaft) ist jetzt lavendel. Der Steuerungshinweis im
+  Titelmenü nennt jetzt schmale farbige Linien statt gelber oder grüner
+  Gegnerlinien.
 - **Weitere Laufzeitfarben:** Alle übrigen warmen Farbliterale in `Source`
   (u. a. in `WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`, `WS2PlayerPawn.cpp`,
   Boss-Fallback, Gegnerhit-Feedback, thermische Skalen, Arena-, Brandmauer-,
@@ -67,10 +69,13 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   UE-Wächter enthalten keine duplizierten Datei- oder Schlüsselwortlisten
   mehr.
 - **Vollständiger Scan ohne Schlüsselwörter:** Beide Wächter scannen jede
-  Datei unter `Source` mit den konfigurierten Endungen vollständig – ohne
-  Marker-Schlüsselwort-Abhängigkeit und ohne Ausnahme für Hilfsfunktionen
-  oder lokale Arrays. Einzige Ausnahme ist der Palettentest selbst mit
-  seinen absichtlichen Negativ-Fixtures.
+  Datei unter `Source` mit den konfigurierten Endungen (`.cpp`, `.h`, `.hpp`,
+  `.inl`, `.cs`, `.xml`) vollständig – ohne Marker-Schlüsselwort-Abhängigkeit
+  und ohne Ausnahme für Hilfsfunktionen oder lokale Arrays. Einzige Ausnahme
+  ist der Palettentest selbst mit seinen absichtlichen Negativ-Fixtures. Ein
+  Abdeckungstest stellt sicher, dass jede Datei unter `Source` von den
+  Endungen erfasst wird; Negativ-Proben in `.cs`- und `.xml`-Dateien werden
+  ebenfalls rot.
 - **Benannte Farben:** `FLinearColor::Yellow`, `FColor::Yellow`,
   `FLinearColor::Orange`, `FColor::Orange`, `FLinearColor::Gold` und
   `FColor::Gold` werden über die Farbtabelle der Policy erkannt; die Muster
@@ -78,11 +83,12 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
 - **Python-Test `Tools/test_marker_palette.py`:** lädt die Policy und prüft
   alle 74 Paletteneinträge, alle strikten Marker-Quellen, den
   Crowd-Markerblock, die Fusionstints, den PlayerController und den
-  vollständigen Quellscan. Negativ-Tests speisen Linear-, Byte-, Hex- und
-  benannte Farbproben ein und schleusen ein gelbes Helper-Literal in jede
+  vollständigen Quellscan.   Negativ-Tests speisen Linear-, Byte-, Hex- und
+  benannte Farbproben ein, schleusen ein gelbes Helper-Literal in jede
   früher ausgenommene Datei (`WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`,
-  `WS2PlayerPawn.cpp`) ein; der Scan wird nachweislich rot und ohne
-  Einschleusung wieder grün. Belege:
+  `WS2PlayerPawn.cpp`) ein und prüfen eine Hex-Probe in einer `.cs`- und
+  einer `.xml`-Datei; der Scan wird nachweislich rot und ohne Einschleusung
+  wieder grün. Belege:
   `Build/negative_probe_python.log` (rot mit eingeschleustem Gelb und
   `FLinearColor::Yellow`) und `Build/unittest_marker_1.1.73.log` (grün).
 - **UE-Automation `WS2.Visual.GroundMarkers.NoYellowAmber`:** liest dieselbe
@@ -90,8 +96,9 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   Upgrade-, Flow- und Boss-Akzente, den vollständigen Quellscan, die
   strikten Dateien, Erwartungen, den Crowd-Markerblock sowie Negativ-Proben
   inklusive Einschleusung eines gelben Helper- und eines benannten
-  Farb-Literals. Belege: `Build/negative_probe_ue.log` (rot mit
-  eingeschleustem Gelb) und `Build/ue_automation_1.1.73.log` (grün).
+  Farb-Literals sowie Hex-Proben in `.cs`- und `.xml`-Dateien. Belege:
+  `Build/negative_probe_ue.log` (rot mit eingeschleustem Gelb) und
+  `Build/ue_automation_1.1.73.log` (grün).
 - **Bestehende UE-Automation:** Die Erwartungen an die Flow-Auren in
   `WS2StageOneFeelTest.cpp` lesen die neuen Palette-Akzente; der frühere
   „Pinned legacy look“-Kommentar ist durch die Palettenreferenz ersetzt. 20
@@ -122,9 +129,9 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   D:/Epic-Unreal/UE_5.9 --stop-after-sim` auf dem lokalen Rechner mit UE 5.9
   (der Runner `WS2-HP-UE59` ist offline): Shipping-, Editor- und
   BuildCookRun-Schritt, Windows-ZIP, Android-APK, Größenprüfung
-  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954663 budget_bytes=285000000
-  headroom_bytes=52045337`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
-  101.501.552 Bytes) und Update-Simulation (531.836.644 Bytes, 30 Einträge,
+  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232955447 budget_bytes=285000000
+  headroom_bytes=52044553`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
+  101.504.264 Bytes) und Update-Simulation (531.206.708 Bytes, 30 Einträge,
   kein neuer Download nach Neustart). Beleg:
   `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`).
 - Veröffentlichung aus den fertigen `Dist`-Paketen mit
@@ -132,12 +139,12 @@ und sichert beides mit einer gemeinsamen Wächter-Policy ab.
   --skip-sim`: `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`;
   Beleg `Build/release_all_1.1.73_publish.log`. Das öffentliche Release
   `v1.1.73` ist Latest mit 9 Assets und genau diesem Notiztext.
-- Artefakte: Windows-ZIP 427.576.061 Bytes, SHA-256
-  `1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6`;
-  Android-APK 232.954.663 Bytes, SHA-256
-  `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f`;
-  Debug-Symbole 77.329.861 Bytes; Engine-Extras 21.828.121 Bytes.
-- Python-Tests: 373 Tests OK, 1 Umgebungs-Skip (`Build/unittest_1.1.73.log`);
+- Artefakte: Windows-ZIP 427.578.771 Bytes, SHA-256
+  `1c54073506a0cacf845dfd5f2c9b6f346259a6cd89a2b70dca062f1219334d6a`;
+  Android-APK 232.955.447 Bytes, SHA-256
+  `38476a2adc2079412a0247d434a0fb096cb5313bed3d452e7f3728c578fede6e`;
+  Debug-Symbole 76.692.929 Bytes; Engine-Extras 21.828.121 Bytes.
+- Python-Tests: 372 Tests OK, 1 Umgebungs-Skip (`Build/unittest_1.1.73.log`);
   fokussierter Wächterlauf grün in `Build/unittest_marker_1.1.73.log`.
 - UE-Automation: 20 Tests in 9 Gruppen, 0 Fehler
   (`Build/automation_marker_suites_1.1.73.log`), darunter
