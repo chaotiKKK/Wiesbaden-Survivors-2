@@ -372,21 +372,25 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   an affirmative removal verb directly after it, or a direct copula negation
   with a predicate nominal ("Gelb ist nicht die Markierungsfarbe."); a negated
   removal state is flagged; history words count before the colour, also with a
-  following comma or colon ("Formerly, the HUD was yellow.", "Historisch gesehen: Der Rahmen war gelb.", "Der Rahmen war ursprünglich gelb.", "The HUD used to be yellow.", "The HUD was yellow in the past."), or directly at clause end ("Der Rahmen war gelb früher.", "Der Rahmen war gelb früher einmal.", "Der Rahmen war gelb, historisch betrachtet.", "The HUD was yellow (formerly)."), not in other
+  following comma or colon ("Formerly, the HUD was yellow.", "Historisch gesehen: Der Rahmen war gelb.", "Der Rahmen war ursprünglich gelb.", "Der Rahmen war vormals gelb.", "Der Rahmen war einst gelb.", "The HUD used to be yellow.", "The HUD was yellow in the past."), or directly at clause end ("Der Rahmen war gelb früher.", "Der Rahmen war gelb früher einmal.", "Der Rahmen war gelb, historisch betrachtet.", "Der Rahmen war gelb, laut Doku früher.", "Gelb war der Rahmen früher.", "The HUD was yellow (formerly)."), not in other
   clauses; a
   later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
   kein ..." does not exempt a positive claim; colour names include English
   "yellow" with auxiliaries and contractions ("The HUD won't be yellow.",
-  "The HUD cannot be yellow.", "The HUD is no more yellow.", "The HUD used to
-  be yellow.", "The HUD is no longer yellow.", "Formerly, the HUD was
+  "The HUD cannot be yellow.",   "The HUD is no more yellow.", "The HUD used to
+  be yellow.", "The HUD is no longer yellow.", "The HUD is by no means
+  yellow.", "The HUD never shows yellow.", "Formerly, the HUD was
   yellow." and "Never has the HUD been yellow." are clean; a negated removal
-  state with a contraction or modal is flagged); compounds and mixed forms such as "goldgelb", "gelblich",
-  "Goldton" and "Gelb-Gold" count; negations such as "weder ...
+  state with a contraction or modal is flagged); active verbs flag positive claims, while
+  negated active forms ("Gelb markiert den Rahmen nicht.", "The HUD never shows yellow.") stay clean;
+  compounds and mixed forms such as "goldgelb", "gelblich",
+  "Goldton", "Gelb-Gold", "Gelb & Amber" and "Gelb und/oder Amber" count;
+  negations such as "weder ...
   noch", "isn't", "No HUD element is yellow.", "No HUD element can be yellow.",
-  "Kein Rahmen kann gelb sein.", "Weder Rahmen noch Ring sind
-  gelb.", "Weder Rahmen noch Ring sind jemals gelb.", "Neither frame nor ring can be yellow.", "Never is the HUD
+  "Kein Rahmen kann gelb sein.", "Kein Rahmen zeigt Gelb.", "Nirgends auf dem Boden ist der Kreis gelb.", "Weder Rahmen noch Ring sind
+  gelb.", "Weder Rahmen noch Ring sind jemals gelb.", "Weder Rahmen noch Ring sind sichtbar gelb.", "Neither frame nor ring can be yellow.", "Neither frame nor ring is visibly yellow.", "Never is the HUD
   yellow.", "The HUD is nowhere yellow.", "Nirgends im HUD ist gelb zu sehen.", "Der Rahmen ist nirgends gelb.",
-  "Niemals ist der Rahmen gelb.", "Weder ist der Rahmen gelb noch der Ring amber.", "Der Rahmen ist keinesfalls gelb.", "Der Rahmen ist auf keinen Fall gelb.", "Gelb ist der Rahmen, keinesfalls.", "Gelb ist der Rahmen nicht im Geringsten." and
+  "Niemals ist der Rahmen gelb.", "Weder ist der Rahmen gelb noch der Ring amber.", "Der Rahmen ist keinesfalls gelb.", "Der Rahmen ist auf keinen Fall gelb.", "Gelb ist der Rahmen, keinesfalls.", "Gelb ist auf dem HUD nicht zu sehen.", "Gelb ist der Rahmen nicht im Geringsten." and
   "Gelb ist der Rahmen nicht."
   count; "Kein Rahmen ist gelb." and coordinated subject negation count too,
   a negated removal state does not; qualifiers such as "nicht ganz gelb" and

@@ -14,39 +14,55 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   an affirmative removal verb (policy key ``postfix_exemptions``) or a direct
   copula negation with a predicate nominal ("Gelb ist nicht die
   Markierungsfarbe.", "Gelb ist der Rahmen nicht.", "Yellow isn't the marker
-  colour."); a negated removal state ("Gelb ist nicht entfernt.", "Yellow
-  isn't removed.", "Yellow won't be removed.", "Yellow cannot be removed.") is
-  flagged.  Negations count before the colour word, including auxiliaries,
+  colour."), a late clause negation ("Gelb ist auf dem HUD nicht zu sehen.") or
+  an affirmative removal in the clause after a comma ("Die Markierung ist
+  gelb, wurde später entfernt."); a negated removal state ("Gelb ist nicht
+  entfernt.", "Yellow isn't removed.", "Yellow won't be removed.", "Yellow
+  cannot be removed.", "Yellow does not have to be removed.", "Yellow did not
+  get removed.", "Yellow doesn't get removed.") is flagged; active verbs flag
+  positive claims ("Gelb markiert den Rahmen.", "Yellow marks the frame.").
+  Negations count before the colour word, including auxiliaries,
   contractions, fillers and qualifiers ("The HUD won't be yellow.", "The HUD
-  cannot be yellow.", "The HUD is no longer yellow.", "The HUD is no more
-  yellow.", "The HUD has not been yellow.", "Formerly, the HUD was yellow.",
-  "The HUD used to be yellow.", "Der Rahmen ist nicht ganz gelb.", "Der Rahmen
-  ist keinesfalls gelb.", "Der Rahmen ist auf keinen Fall gelb.", "Der Rahmen
-  ist in keinster Weise gelb.", "Der Rahmen ist nicht im Geringsten gelb."),
-  and in German clause-final position ("Gelb ist der Rahmen nicht ganz.", "Gelb
-  ist der Rahmen nicht im Geringsten.", "Gelb ist der Rahmen, keinesfalls.").
+  won't ever be yellow.", "The HUD cannot be yellow.", "The HUD is no longer
+  yellow.", "The HUD is no more yellow.", "The HUD has not been yellow.", "The
+  HUD is by no means yellow.", "The HUD never shows yellow.", "No HUD element
+  shows yellow.", "Formerly, the HUD was yellow.", "The HUD used to be
+  yellow.", "Der Rahmen ist nicht ganz gelb.", "Der Rahmen ist keinesfalls
+  gelb.", "Der Rahmen ist auf keinen Fall gelb.", "Der Rahmen ist in keinster
+  Weise gelb.", "Der Rahmen ist nicht im Geringsten gelb.", "Der Rahmen ist
+  nie und nimmer gelb.", "Der Rahmen war nicht früher gelb."), and in German
+  clause-final position ("Gelb ist der Rahmen nicht ganz.", "Gelb ist der
+  Rahmen nicht im Geringsten.", "Gelb ist der Rahmen, keinesfalls.").
   Subject negation and verb-first negation ("No HUD element is yellow.", "No
-  HUD element can be yellow.", "Kein Rahmen ist gelb.", "Kein Rahmen kann gelb
-  sein.", "Neither HUD element is yellow.", "Neither frame nor ring can be
-  yellow.", "Weder Rahmen noch Ring sind gelb.", "Weder Rahmen noch Ring sind
-  jemals gelb.", "Weder ist der Rahmen gelb noch der Ring amber.", "Never has
-  the HUD been yellow.", "Niemals ist der Rahmen gelb.", "Nirgends im HUD ist
-  gelb zu sehen.", "Der Rahmen ist nirgends gelb.", "The HUD is nowhere
-  yellow.") and "weder/neither ... noch/nor" also count.  A later "und nicht
-  ...", "und nicht entfernt", "und war früher rot", "sowie kein ...", a
-  negation followed by nur/lediglich/bloß/only/just ("Yellow is not only
-  bright.") or a negated removal with adverbs ("Gelb ist nicht ganz
-  entfernt.") does not exempt a positive claim.  Historic words count before
-  the colour in the same coordinating segment (also with a following comma or
-  colon: "Formerly, the HUD was yellow.", "Historisch gesehen: Der Rahmen war
-  gelb.", "Der Rahmen war ursprünglich gelb.", "The HUD was yellow in the
-  past.") or directly after it at clause end ("Der Rahmen war gelb früher.",
-  "Der Rahmen war gelb früher einmal.", "Der Rahmen war gelb wie früher.",
-  "The HUD was yellow formerly.", "Der Rahmen war gelb, historisch
-  betrachtet.", "The HUD was yellow (formerly)."); a history word in another
-  clause does not ("Historisch war der Rahmen gelb und heute ist er amber." is
-  flagged).  Colour compounds such as goldgelb, gelblich, Goldton and
-  hyphenated lists (Gelb-Gold) count as colour claims.
+  HUD element can be yellow.", "No HUD element is visibly yellow.", "Kein
+  Rahmen ist gelb.", "Kein Rahmen kann gelb sein.", "Kein Rahmen zeigt Gelb.",
+  "Nirgends zeigt der Rahmen Gelb.", "Nirgends auf dem Boden ist der Kreis
+  gelb.", "Neither HUD element is yellow.", "Neither frame nor ring can be
+  yellow.", "Neither frame nor ring is visibly yellow.", "Weder Rahmen noch
+  Ring sind gelb.", "Weder Rahmen noch Ring sind jemals gelb.", "Weder Rahmen
+  noch Ring sind sichtbar gelb.", "Weder ist der Rahmen gelb noch der Ring
+  amber.", "Never has the HUD been yellow.", "Never on the HUD is the marker
+  yellow.", "Niemals ist der Rahmen gelb.", "Nirgends im HUD ist gelb zu
+  sehen.", "Der Rahmen ist nirgends gelb.", "The HUD is nowhere yellow.",
+  "Keineswegs ist der Rahmen gelb.") and "weder/neither ... noch/nor" also
+  count.  A later "und nicht ...", "und nicht entfernt", "und war früher
+  rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
+  ("Yellow is not only bright.") or a negated removal with adverbs ("Gelb ist
+  nicht ganz entfernt.") does not exempt a positive claim.  Historic words
+  count before the colour in the same coordinating segment (also with a
+  following comma or colon: "Formerly, the HUD was yellow.", "Historisch
+  gesehen: Der Rahmen war gelb.", "Der Rahmen war ursprünglich gelb.", "Der
+  Rahmen war vormals gelb.", "Der Rahmen war einst gelb.", "The HUD was
+  yellow in the past.") or directly after it at clause end ("Der Rahmen war
+  gelb früher.", "Der Rahmen war gelb früher einmal.", "Der Rahmen war gelb
+  wie früher.", "Der Rahmen war gelb, laut Doku früher.", "Der Rahmen war
+  gelb, wie schon früher.", "Gelb war der Rahmen früher.", "The HUD was
+  yellow formerly.", "Der Rahmen war gelb, historisch betrachtet.", "The HUD
+  was yellow (formerly)."); a history word in another clause does not
+  ("Historisch war der Rahmen gelb und heute ist er amber." is flagged).
+  Colour compounds such as goldgelb, gelblich, Goldton and hyphenated or
+  punctuation lists (Gelb-Gold, Gelb & Amber, Gelb und/oder Amber) count as
+  colour claims.
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 
@@ -141,24 +157,33 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
 
 
 HISTORY_WORDS = (
-    r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet"
+    r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet|vormals|einst"
     r"|formerly|previously|originally|in\s+the\s+past|in\s+der\s+Vergangenheit"
 )
+HISTORY_MODIFIER = r"(?:wie\s+(?:schon\s+)?|schon\s+|laut\s+doku\s+)?"
 FINITE_VERBS = (
     r"is|are|was|were|has|have|had|will|can|could|should|would|must|may|might"
     r"|shall|ought|do|does|did|remains|stays|becomes|looks|appears|seems"
+    r"|shows|show|displays|display|uses|use|contains|contain|marks|mark"
+    r"|indicates|indicate|glows|glow"
     r"|ist|sind|war|waren|wird|werden|bleibt|bleiben|kann|können|muss|müssen"
     r"|soll|sollen|darf|dürfen|hat|haben|hatte|hatten|wirkt|wirken|scheint|scheinen"
+    r"|zeigt|zeigen|verwendet|verwenden|nutzt|nutzen|enthält|enthalten"
+    r"|markiert|markieren|kennzeichnet|kennzeichnen|erscheint|erscheinen"
+    r"|leuchtet|leuchten|trägt|tragen|bietet|bieten"
 )
 SUBJECT_FILLERS = (
     r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
     r"|entirely|really|actually|still|look|appear|become|stay|remain|seem"
+    r"|visibly|clearly|shown|show|shows|display|displays|use|uses|contain|contains"
     r"|mehr|länger|ganz|vollständig|teilweise|noch|jemals|überhaupt"
-    r"|sichtbar|deutlich|wirklich|tatsächlich|auffällig|erkennbar"
+    r"|sichtbar|deutlich|wirklich|tatsächlich|auffällig|erkennbar|angezeigt|gezeigt"
 )
 NEGATION_FILLERS = (
     r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
-    r"|entirely|jemals|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
+    r"|entirely|visibly|clearly|shown|show|shows|display|displays"
+    r"|jemals|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
+    r"|sichtbar|deutlich|angezeigt|gezeigt"
 )
 TRAILING_NEGATION_QUALIFIERS = r"mehr|more|länger|ganz|vollständig|teilweise"
 COLOUR_WORD = re.compile(
@@ -167,7 +192,16 @@ COLOUR_WORD = re.compile(
 )
 COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden",
                 "is", "are", "was", "were", "will", "can", "should", "would",
-                "could", "must", "may", "might", "shall", "ought", "has", "have", "had")
+                "could", "must", "may", "might", "shall", "ought", "do", "does",
+                "did", "need", "has", "have", "had", "shows", "show", "displays", "display",
+                "uses", "use", "contains", "contain", "marks", "mark", "indicates",
+                "indicate", "glows", "glow", "appears", "appear", "remains", "remain",
+                "stays", "stay", "becomes", "become", "looks", "look", "seems", "seem",
+                "markiert",
+                "markieren", "kennzeichnet", "kennzeichnen", "erscheint", "erscheinen",
+                "leuchtet", "leuchten", "zeigt", "zeigen", "verwendet", "verwenden",
+                "nutzt", "nutzen", "enthält", "enthalten", "trägt", "tragen",
+                "bietet", "bieten", "wirkt", "wirken", "scheint", "scheinen")
 NEGATED_COPULAS = (
     "isn't", "isn’t", "aren't", "aren’t", "wasn't", "wasn’t", "weren't", "weren’t",
     "won't", "won’t", "can't", "can’t", "cannot", "shouldn't", "shouldn’t",
@@ -180,10 +214,14 @@ DIRECT_FILLERS = (
     r"|the|a|an|any|be|been|look|appear|become|stay|remain|seem|always|usually|fully"
     r"|completely|entirely|yet|to|longer|use|im|geringsten|mindesten|entferntesten"
     r"|sichtbar|deutlich|wirklich|tatsächlich|erkennbar|clearly|visibly|really|actually"
-    r"|still|definitely)\s+){0,3}"
+    r"|still|definitely|ever|immer|früher|ursprünglich|anfangs|vormals|einst"
+    r"|formerly|previously|originally|show|shows|display|displays|uses|use|contains|contain"
+    r"|marks|mark|indicates|indicate|glow|glows|appear|appears|zeigt|zeigen|verwendet|verwenden"
+    r"|nutzt|nutzen|enthält|enthalten|markiert|markieren|kennzeichnet|erscheint|leuchtet)\s+){0,3}"
 )
 COLOUR_LIST_GAP = re.compile(
-    r"[\s,/–-]*(?:(?:und|oder|noch|sowie|and|or|nor)\b[\s,/]*)?", re.IGNORECASE)
+    r"[\s,/&+–-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–-]*)?",
+    re.IGNORECASE)
 NEGATIVE_CONTINUATION = re.compile(
     r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
     re.IGNORECASE)
@@ -193,18 +231,24 @@ SUBJECT_NEGATION = re.compile(
     rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,3}})\s+$",
     re.IGNORECASE)
 INVERSION_NEGATION = re.compile(
-    rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder)\s+"
-    rf"(?:{FINITE_VERBS})\b(?:\s+(?:{SUBJECT_FILLERS})){{0,3}}.*\s$", re.IGNORECASE)
-BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely)\b"
+    rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs"
+    rf"|auf\s+(?:gar\s+)?keinen\s+Fall|in\s+keinster\s+Weise|in\s+keiner\s+Weise"
+    rf"|in\s+keinerlei\s+Weise|durchaus\s+nicht)\b"
+    rf"(?:\s+[a-zäöüß']+){{0,4}}\s+(?:{FINITE_VERBS})\b.*\s$", re.IGNORECASE)
+BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
 NEGATION_PAIR = re.compile(
     rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
     rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,3}}\s+$)",
     re.IGNORECASE)
 POSTFIX_HISTORY = re.compile(
-    rf"\s*(?:wie\s+)?(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
+    rf"\s*{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
+    re.IGNORECASE)
+POSTFIX_CLAUSE_HISTORY = re.compile(
+    rf"\s+(?:[a-zäöüß]+\s+){{1,4}}{HISTORY_MODIFIER}(?:{HISTORY_WORDS})"
+    rf"(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
     re.IGNORECASE)
 TRAILING_HISTORY_TAG = re.compile(
-    rf"^\s*(?:,\s*|\(\s*)?(?:wie\s+)?(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?"
+    rf"^\s*(?:,\s*|\(\s*)?{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?"
     rf"\s*\)?\s*[“”\"'»«]?\s*(?=[.,;:!?)]|$)",
     re.IGNORECASE)
 INTRO_HISTORY = re.compile(
@@ -248,6 +292,43 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
     return False
 
 
+def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern]) -> bool:
+    """Return True for an affirmative removal in the clause after a comma."""
+    match = re.match(
+        r"^\s*(?:war|waren|ist|sind|wurde|wurden|wird|werden)?\s*,\s*"
+        r"(?:(?:sie|er|es)\s+)?"
+        r"(?:(?:wurde|wurden|war|waren|ist|sind|wird|werden)\b\s*)?"
+        r"(?:(?:aber|jedoch|später|danach|dann|bereits|inzwischen|früher|gestern"
+        r"|sofort|anschließend|vollständig|komplett|endgültig|damals|zuvor|vorher|einst)\s+){0,3}",
+        rest, re.IGNORECASE)
+    if not match:
+        return False
+    tail = rest[match.end():]
+    return any(pattern.match(tail) for pattern in postfix_patterns)
+
+
+def late_negation_exempts(after: str, negation: re.Pattern,
+                          postfix_patterns: list[re.Pattern]) -> bool:
+    """Return True for a clause negation later in a colour-first claim."""
+    excluded = {"ohne", "weder", "neither", "no", "kein", "keine", "keiner",
+                "keines", "keinem", "keinen", "keinerlei"}
+    for match in negation.finditer(after):
+        word = match.group(0).strip().lower()
+        if word in excluded:
+            continue
+        if re.search(r"\b(?:und|oder|sondern|aber|and|or|but)\b",
+                     after[:match.start()], re.IGNORECASE):
+            continue
+        tail = after[match.end():]
+        if re.match(r"\s*(?:nur|lediglich|bloß|only|just|merely|solely|erst|ohne)\b", tail):
+            continue
+        window = " ".join(tail.split()[:4])
+        if any(pattern.search(window) for pattern in postfix_patterns):
+            continue
+        return True
+    return False
+
+
 def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
                      postfix_patterns: list[re.Pattern], negation: re.Pattern,
                      direct_before: re.Pattern, direct_after: re.Pattern,
@@ -288,6 +369,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 token_tail = line[colour_end:].lower()
                 token_postfix_history = (
                     bool(POSTFIX_HISTORY.fullmatch(token_after))
+                    or bool(POSTFIX_CLAUSE_HISTORY.fullmatch(token_after))
                     or bool(TRAILING_HISTORY_TAG.match(token_tail)))
                 token_governed = (bool(direct_before.search(context))
                                   or bool(SUBJECT_NEGATION.search(context))
@@ -312,10 +394,14 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
             negated_copula = last in NEGATED_COPULAS
             if trailing_negation.match(line[match.end():].lower()):
                 continue
-            if not negated_copula and affirmative_postfix(after, postfix_patterns, negation):
+            if not negated_copula and (
+                    affirmative_postfix(after, postfix_patterns, negation)
+                    or comma_postfix_removal(line[match.end():], postfix_patterns)):
                 continue
-            if last in COPULA_VERBS and (direct_after.match(after)
-                                         or subject_final_negation.match(after)):
+            if last in COPULA_VERBS and (
+                    direct_after.match(after)
+                    or subject_final_negation.match(after)
+                    or late_negation_exempts(after, negation, postfix_patterns)):
                 continue
             if negated_copula and not any(pattern.search(after) for pattern in postfix_patterns):
                 continue
