@@ -114,10 +114,26 @@ def main() -> int:
         recorded_fingerprint = json.loads(fingerprint_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         fail(f"invalid build fingerprint {fingerprint_path}: {error}")
-    changed = [key for key, value in expected_fingerprint.items()
-               if recorded_fingerprint.get(key) != value]
-    if changed:
-        fail(f"{fingerprint_path} does not match the current source/cook state: {', '.join(changed)}")
+    try:
+        drift = package_android.compare_fingerprints(recorded_fingerprint, expected_fingerprint,
+                                                     project=project)
+    except (ValueError, OSError) as error:
+        fail(f"cannot compare build fingerprint {fingerprint_path}: {error}")
+    if drift["runtime"]:
+        changed = package_android.runtime_difference_text(drift["runtime"])
+        fail(f"{fingerprint_path} does not match the current source/cook state: {changed}")
+    if drift["support"]:
+        keys = package_android.runtime_difference_text(drift["support"])
+        print(f"TOOLING_FINGERPRINT_DRIFT {version} {keys} "
+              f"recorded={str(recorded_fingerprint.get('support_sha256'))[:12]} "
+              f"current={str(expected_fingerprint.get('support_sha256'))[:12]} "
+              "(tools/tests/docs changed; package rebuild not required)")
+    elif drift["legacy"]:
+        print(f"PACKAGE_FINGERPRINT_OK {version} code_sha256={expected_fingerprint['code_sha256'][:12]} "
+              "(legacy schema; package files unchanged)")
+    else:
+        print(f"PACKAGE_FINGERPRINT_OK {version} code_sha256={expected_fingerprint['code_sha256']} "
+              f"support_sha256={expected_fingerprint['support_sha256']}")
 
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
                or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk")

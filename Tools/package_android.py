@@ -33,6 +33,25 @@ QA_PACKAGE = RELEASE_PACKAGE + ".qa"
 RELEASE_SIGNER_SHA256 = "34ee8756d4504618438c34fdf9b5c16025b5abaf763abd5005a8859f9f91a1c9"
 QA_DISPLAY_NAME = "Wiesbaden Survivors 2 (Test)"
 FINGERPRINT = "android-build-fingerprint.json"
+# Schema 2 splits the build fingerprint into two checksums:
+#   code_sha256      runtime/package inputs only (Config except tooling-only
+#                    files, Source, Plugins, the .uproject, Content, binary)
+#   support_sha256   tools, tests, docs, CI workflows and tooling-only Config
+#                    files; a drift here never requires a package rebuild
+FINGERPRINT_SCHEMA = 2
+# Test/tool-only Config files never enter the cooked APK, the Shipping binary
+# or the staged Windows package.  Changing one of these files changes only the
+# support fingerprint.
+TOOLING_CONFIG_FILES = (
+    "Config/WS2MarkerPalettePolicy.json",
+    "Config/WS2DocFactsPolicy.json",
+)
+SUPPORT_ROOTS = (
+    ("Tools", (".py", ".ps1", ".cmd", ".md")),
+    ("Docs", (".md",)),
+    (".github", (".yml", ".yaml")),
+)
+SUPPORT_FILES = ("README.md", "AGENTS.md", "HANDOFF.md")
 VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?")
 # The in-game APK installer ships with the release after 1.1.12. Older
 # artifacts stay verifiable without the provider and install permission.
@@ -131,13 +150,83 @@ def ndk_revision(ndk: Path) -> str:
     return match.group(1) if match else ""
 
 
-def android_input_fingerprint(project: Path, architecture: str, version: str, version_code: str,
-                             package_name: str, texture_format: str, configuration: str,
-                             engine: Path, sdk: Path, ndk: Path, java: Path) -> dict:
-    """Describe the exact source, content, engine and binary state of a package."""
+RUNTIME_FOLDERS = ("Config", "Source", "Plugins")
+RUNTIME_KEYS = (
+    "version", "version_code", "architecture", "package", "texture_format",
+    "configuration", "engine_version", "sdk", "ndk_version", "jdk",
+    "code_sha256", "content_sha256", "content_mtime_ns", "binary_sha256",
+    "binary_mtime_ns",
+)
+
+
+def runtime_code_files(root: Path) -> list[Path]:
+    """Files that enter the cook/binary; tooling-only Config files are excluded."""
+    excluded = {(root / relative).resolve() for relative in TOOLING_CONFIG_FILES}
+    files: list[Path] = []
+    for folder in RUNTIME_FOLDERS:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_file() and path.resolve() not in excluded:
+                files.append(path)
+    return files
+
+
+def support_source_files(root: Path) -> list[Path]:
+    """Tools, tests, docs, CI workflows and tooling-only Config files."""
+    files: list[Path] = []
+    for folder, suffixes in SUPPORT_ROOTS:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in suffixes:
+                continue
+            if "__pycache__" in path.parts:
+                continue
+            files.append(path)
+    for relative in SUPPORT_FILES + TOOLING_CONFIG_FILES:
+        path = root / relative
+        if path.is_file():
+            files.append(path)
+    return sorted(set(files))
+
+
+def runtime_code_sha256(project: Path) -> str:
+    """Hash every runtime/package input (Config without tooling files, Source, Plugins, .uproject)."""
     root = project.parent
     digest = hashlib.sha256()
-    for folder in ("Config", "Source", "Plugins"):
+    for path in runtime_code_files(root):
+        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    digest.update(project.name.encode("utf-8"))
+    with project.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def support_sha256(root: Path) -> str:
+    """Hash tools, tests, docs, CI workflows and tooling-only Config files."""
+    digest = hashlib.sha256()
+    for path in support_source_files(root):
+        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def legacy_code_sha256(project: Path) -> str:
+    """Schema-1 code hash: all files below Config, Source and Plugins plus the .uproject."""
+    root = project.parent
+    digest = hashlib.sha256()
+    for folder in RUNTIME_FOLDERS:
         base = root / folder
         if not base.is_dir():
             continue
@@ -152,35 +241,86 @@ def android_input_fingerprint(project: Path, architecture: str, version: str, ve
     with project.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
+    return digest.hexdigest()
+
+
+def android_input_fingerprint(project: Path, architecture: str, version: str, version_code: str,
+                             package_name: str, texture_format: str, configuration: str,
+                             engine: Path, sdk: Path, ndk: Path, java: Path) -> dict:
+    """Describe the exact runtime/package state plus a separate tooling/docs checksum."""
+    root = project.parent
     content = root / "Content"
     content_mtime = max((path.stat().st_mtime_ns for path in content.rglob("*")
                          if path.is_file()), default=0) if content.is_dir() else 0
     binary = root / f"Binaries/Android/WiesbadenSurvivors2-Android-Shipping-{architecture}.so"
     return {
+        "fingerprint_schema": FINGERPRINT_SCHEMA,
         "version": version, "version_code": version_code, "architecture": architecture,
         "package": package_name, "texture_format": texture_format,
         "configuration": configuration, "engine_version": engine_version(engine),
         "sdk": str(sdk), "ndk_version": ndk_revision(ndk), "jdk": str(java),
-        "code_sha256": digest.hexdigest(), "content_sha256": tree_sha256(root, content),
+        "code_sha256": runtime_code_sha256(project),
+        "support_sha256": support_sha256(root),
+        "content_sha256": tree_sha256(root, content),
         "content_mtime_ns": content_mtime,
         "binary_sha256": sha256_file(binary) if binary.is_file() else "",
         "binary_mtime_ns": binary.stat().st_mtime_ns if binary.is_file() else 0,
     }
 
 
-def fingerprint_problems(output: Path, expected: dict) -> list[str]:
+def compare_fingerprints(recorded: dict, expected: dict, project: Path | None = None) -> dict:
+    """Split drift into runtime/package changes and tooling/docs-only changes.
+
+    Schema-1 fingerprints (no ``fingerprint_schema``) are still accepted: their
+    ``code_sha256`` is compared with the legacy full hash.  They carry no
+    support checksum, so no support drift is reported for them.
+    """
+    schema = int(recorded.get("fingerprint_schema") or 1)
+    legacy = schema < FINGERPRINT_SCHEMA
+    reference = dict(expected)
+    if legacy:
+        if project is None:
+            raise ValueError("legacy fingerprint comparison needs the project path")
+        reference["code_sha256"] = legacy_code_sha256(project)
+    runtime = [(key, recorded.get(key), reference.get(key))
+               for key in RUNTIME_KEYS if recorded.get(key) != reference.get(key)]
+    support: list[tuple[str, object, object]] = []
+    if not legacy:
+        if recorded.get("support_sha256") != expected.get("support_sha256"):
+            support.append(("support_sha256", recorded.get("support_sha256"),
+                            expected.get("support_sha256")))
+    return {"runtime": runtime, "support": support, "legacy": legacy}
+
+
+def fingerprint_drift(output: Path, expected: dict,
+                      project: Path | None = None) -> dict | None:
+    """Return compare_fingerprints for the recorded output fingerprint, or None."""
+    path = output / FINGERPRINT
+    if not path.is_file():
+        return None
+    try:
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+        return compare_fingerprints(recorded, expected, project=project)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def runtime_difference_text(differences: list[tuple[str, object, object]]) -> str:
+    return ", ".join(key for key, _, _ in differences)
+
+
+def fingerprint_problems(output: Path, expected: dict, project: Path | None = None) -> list[str]:
+    """Return only runtime/package problems; a support drift never blocks --skip-build."""
     path = output / FINGERPRINT
     if not path.is_file():
         return [f"missing {path}; run a full build before using --skip-build or --skip-cook"]
     try:
         recorded = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        drift = compare_fingerprints(recorded, expected, project=project)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
         return [f"invalid {path}: {error}"]
-    keys = ("version", "version_code", "architecture", "package", "texture_format",
-            "configuration", "engine_version", "sdk", "ndk_version", "jdk",
-            "code_sha256", "content_sha256", "content_mtime_ns", "binary_sha256", "binary_mtime_ns")
-    return [f"{path} differs in {key}: {recorded.get(key)!r} != {expected[key]!r}"
-            for key in keys if recorded.get(key) != expected[key]]
+    return [f"{path} differs in {key}: {old!r} != {new!r}"
+            for key, old, new in drift["runtime"]]
 
 
 def write_fingerprint(output: Path, fingerprint: dict) -> Path:
@@ -463,7 +603,11 @@ def main() -> int:
                                             expected_package, args.texture_format, args.configuration,
                                             ue, sdk, ndk, java)
     if args.skip_build or args.skip_cook:
-        missing.extend(fingerprint_problems(output, fingerprint))
+        missing.extend(fingerprint_problems(output, fingerprint, project=project))
+        drift = fingerprint_drift(output, fingerprint, project=project)
+        if drift and not drift["runtime"] and drift["support"]:
+            print("NOTE  support fingerprint drifted (%s); tools/tests/docs changed, "
+                  "no package rebuild needed" % runtime_difference_text(drift["support"]))
     if java is None or not is_jdk_21(java):
         missing.append("Set --java or JAVA_HOME to an installed JDK 21")
     elif not args.skip_build:
