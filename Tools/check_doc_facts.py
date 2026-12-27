@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check current design documents for wrong colour claims and wrong totals.
 
-The rules live in ``Config/WS2DocFactsPolicy.json``:
+The rules live in ``Config/WS2DocFactsPolicy.json``.  Shared verb, filler and
+history token lists live once under ``colour.grammar``; placeholders in
+patterns and negation_words are expanded from that single source.
 
 * Historical release notes (``Docs/Release-*.md``, ``Docs/Release/**``),
   evidence folders and ``HANDOFF.md`` are excluded.
@@ -126,6 +128,7 @@ import fnmatch
 import json
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,14 +139,119 @@ class DocFactsError(RuntimeError):
     pass
 
 
-def load_policy(root: Path = ROOT) -> dict:
+def _read_policy(root: Path = ROOT) -> dict:
     path = root / POLICY_PATH
     try:
         policy = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as error:
         raise DocFactsError(f"cannot read doc facts policy {path}: {error}") from error
-    if not isinstance(policy, dict) or policy.get("schema") != 1:
+    if not isinstance(policy, dict) or policy.get("schema") != 2:
         raise DocFactsError(f"unsupported doc facts policy schema in {path}")
+    for section in ("documents", "numbers"):
+        if not isinstance(policy.get(section), dict):
+            raise DocFactsError(f"doc facts policy section {section} is missing in {path}")
+    documents = policy["documents"]
+    if (not isinstance(documents.get("colour_extensions"), list)
+            or not documents["colour_extensions"]):
+        raise DocFactsError(f"doc facts policy documents.colour_extensions is missing in {path}")
+    if not isinstance(policy["numbers"].get("rules"), list):
+        raise DocFactsError(f"doc facts policy numbers.rules is missing in {path}")
+    return policy
+
+
+def _string_list(value, label: str, allow_empty: bool = False) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+        raise DocFactsError(f"doc facts policy grammar {label} must be a list of non-empty strings")
+    if not value and not allow_empty:
+        raise DocFactsError(f"doc facts policy grammar {label} must not be empty")
+    return value
+
+
+def colour_grammar(policy: dict) -> dict:
+    """Return the validated shared verb, filler and history tables from one policy source."""
+    colour = policy.get("colour")
+    grammar = colour.get("grammar") if isinstance(colour, dict) else None
+    if not isinstance(grammar, dict):
+        raise DocFactsError("doc facts policy colour grammar is missing")
+    verbs = grammar.get("verbs")
+    fillers = grammar.get("fillers")
+    history = grammar.get("history")
+    if not isinstance(verbs, dict) or not isinstance(fillers, dict) or not isinstance(history, list):
+        raise DocFactsError("doc facts policy colour grammar is incomplete")
+    _string_list(verbs.get("copula_claim"), "verbs.copula_claim")
+    _string_list(verbs.get("copula_only"), "verbs.copula_only", allow_empty=True)
+    _string_list(verbs.get("finite_only"), "verbs.finite_only", allow_empty=True)
+    _string_list(verbs.get("negated_copula_patterns"), "verbs.negated_copula_patterns")
+    for group in ("prepositions", "qualifiers", "common", "subject_negation",
+                  "subject_direct", "negation_direct", "subject_only",
+                  "negation_only", "direct_only"):
+        _string_list(fillers.get(group), f"fillers.{group}", allow_empty=True)
+    if not history:
+        raise DocFactsError("doc facts policy grammar history must not be empty")
+    for index, entry in enumerate(history):
+        if not isinstance(entry, dict) or not isinstance(entry.get("text"), str) or not entry["text"].strip():
+            raise DocFactsError(f"doc facts policy grammar history[{index}] needs non-empty text")
+        if not set(entry) <= {"text", "filler"} or ("filler" in entry and not isinstance(entry["filler"], bool)):
+            raise DocFactsError(f"doc facts policy grammar history[{index}] has unsupported fields")
+    return grammar
+
+
+def _expand_negated_copulas(patterns: list[str]) -> tuple[str, ...]:
+    expanded: list[str] = []
+    for pattern in patterns:
+        if "['’]" in pattern:
+            expanded.extend((pattern.replace("['’]", "'"), pattern.replace("['’]", "’")))
+        else:
+            expanded.append(pattern)
+    return tuple(expanded)
+
+
+def _resolve_colour_policy(policy: dict) -> None:
+    """Expand grammar placeholders so callers see the complete rules as before."""
+    colour = policy.get("colour")
+    if not isinstance(colour, dict):
+        raise DocFactsError("doc facts policy colour rules are missing")
+    grammar = colour_grammar(policy)
+    patterns = colour.get("patterns")
+    negation_words = colour.get("negation_words")
+    exemptions = colour.get("exemptions")
+    are_strings = (lambda value: isinstance(value, list)
+                   and all(isinstance(item, str) and item for item in value))
+    if not are_strings(patterns):
+        raise DocFactsError("doc facts policy colour patterns must be a list of non-empty strings")
+    if not are_strings(negation_words):
+        raise DocFactsError("doc facts policy colour negation_words must be a list of non-empty strings")
+    if not are_strings(exemptions):
+        raise DocFactsError("doc facts policy colour exemptions must be a list of non-empty strings")
+    negated = "|".join(grammar["verbs"]["negated_copula_patterns"])
+    verbs = "|".join(grammar["verbs"]["copula_claim"])
+    resolved_patterns = [
+        pattern.replace("{NEGATED_COPULAS}", negated).replace("{COLOUR_VERBS}", verbs)
+        for pattern in patterns
+    ]
+    placeholder = re.compile(r"\{[A-Z][A-Z_]*\}")
+    for value in resolved_patterns:
+        leftover = placeholder.search(value)
+        if leftover:
+            raise DocFactsError(
+                f"doc facts policy colour pattern has unknown placeholder {leftover.group(0)}")
+    colour["patterns"] = resolved_patterns
+    words: list[str] = []
+    for word in negation_words:
+        if word == "{NEGATED_COPULAS}":
+            words.extend(grammar["verbs"]["negated_copula_patterns"])
+        elif placeholder.search(word):
+            raise DocFactsError(
+                f"doc facts policy colour negation word has unknown placeholder {word}")
+        else:
+            words.append(word)
+    colour["negation_words"] = words
+    colour["exemptions"] = list(exemptions) + [entry["text"].lower() for entry in grammar["history"]]
+
+
+def load_policy(root: Path = ROOT) -> dict:
+    policy = _read_policy(root)
+    _resolve_colour_policy(policy)
     return policy
 
 
@@ -205,185 +313,260 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
     return counts
 
 
-HISTORY_WORDS = (
-    r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet|vormals|einst|seinerzeit"
-    r"|zu\s+(?:jener|dieser)\s+Zeit|in\s+earlier\s+times|in\s+former\s+times"
-    r"|back\s+then|at\s+that\s+time|at\s+the\s+time|in\s+those\s+days"
-    r"|anno\s+dazumal|vor\s+Zeiten|in\s+früheren\s+Zeiten|zu\s+früheren\s+Zeiten|in\s+alten\s+Zeiten"
-    r"|vor\s+Jahren|vor\s+langer\s+Zeit|in\s+jener\s+Zeit|long\s+ago|years\s+ago|ages\s+ago"
-    r"|in\s+olden\s+times|in\s+bygone\s+days"
-    r"|formerly|previously|originally|in\s+the\s+past|in\s+der\s+Vergangenheit"
-)
 HISTORY_MODIFIER = r"(?:wie\s+(?:schon\s+)?|schon\s+|laut\s+doku\s+)?"
-FINITE_VERBS = (
-    r"is|are|was|were|has|have|had|will|can|could|should|would|must|may|might"
-    r"|shall|ought|do|does|did|need|needs|needed|remains|remain|remained|remaining"
-    r"|stays|stay|stayed|staying|becomes|become|became|becoming|looks|look|looked|looking"
-    r"|appears|appear|appeared|appearing|seems|seem|seemed|shows|show|showed|shown"
-    r"|displays|display|displayed|displaying|uses|use|used|using|contains|contain|contained|containing"
-    r"|marks|mark|marked|marking|indicates|indicate|indicated|indicating|glows|glow|glowed|glowing"
-    r"|turns|turn|turned|turning|gets|get|got|getting|grows|grow|grew|grown|growing"
-    r"|shines|shine|shone|shining|gleams|gleam|gleamed|gleaming|glitters|glitter|glittered"
-    r"|ist|sind|war|waren|wird|werden|wurde|wurden|bleibt|bleiben|blieb|blieben"
-    r"|kann|können|konnte|konnten|muss|müssen|musste|mussten|soll|sollen|sollte|sollten"
-    r"|darf|dürfen|durfte|durften|müsste|müssten|könnte|könnten|dürfte|dürften|wollte|wollten|mochte|mochten"
-    r"|wäre|wären|hätte|hätten"
-    r"|hat|haben|hatte|hatten|wirkt|wirken|wirkte|wirkten|scheint|scheinen|schien|schienen"
-    r"|zeigt|zeigen|zeigte|zeigten|verwendet|verwenden|verwendete|verwendeten"
-    r"|nutzt|nutzen|nutzte|nutzten|enthält|enthalten|enthielt|enthielten"
-    r"|markiert|markieren|kennzeichnet|kennzeichnen|erscheint|erscheinen|erschien|erschienen"
-    r"|leuchtet|leuchten|leuchtete|leuchteten|trägt|tragen|trug|trugen|bietet|bieten|bot|boten"
-    r"|erstrahlt|erstrahlen|erstrahlte|erstrahlten|glänzt|glänzen|glänzte|glänzten"
-    r"|schimmert|schimmern|schimmerte|schimmerten|besitzt|besitzen|besaß|besaßen|steht|stehen|stand|standen"
-    r"|geht|gehen|ging|gingen|kommt|kommen|kam|kamen|liegt|liegen|lag|lagen"
-)
-NEGATION_FILLER_PREPOSITIONS = (
-    r"have|has|had|having|auf|bei|nach|von|vom|aus|zu|zum|zur|mit|über|unter|vor|hinter|neben|zwischen|für|gegen"
-    r"|durch|seit|trotz|während|innerhalb|außerhalb|jenseits|diesseits|gegenüber|entlang|um|bis"
-    r"|an|am|im|dem|den|des|der|die|das|eines|on|at|from|by|with|under|over|above|against|into|onto|of|off|for"
-    r"|inside|within|behind|beside|between|through|during|the|a|an"
-)
-SUBJECT_FILLERS = (
-    r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
-    r"|entirely|really|actually|still|look|appear|become|stay|remain|seem"
-    r"|visibly|clearly|shown|show|shows|display|displays|use|uses|contain|contains"
-    r"|to|supposed|going|able|likely|unlikely|turns|turn|turned|turning"
-    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stayed|staying"
-    r"|remains|remained|remaining|appears|appeared|appearing|seems|seemed|looking|looked"
-    r"|shining|shines|shine|shone|gleams|gleam|glitter|glitters|glows|glow|glowing"
-    r"|displaying|displayed|using|used|containing|contained|showing|showed|marking|marked"
-    r"|indicating|indicated|becoming|became"
-    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
-    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
-    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
-    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
-    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
-    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
-    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
-    rf"|{NEGATION_FILLER_PREPOSITIONS}"
-    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
-    r"|mehr|länger|ganz|vollständig|teilweise|noch|jemals|überhaupt|einmal|mal|bisschen"
-    r"|sichtbar|deutlich|wirklich|tatsächlich|auffällig|erkennbar|angezeigt|gezeigt"
-)
-NEGATION_FILLERS = (
-    r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
-    r"|entirely|visibly|clearly|shown|show|shows|display|displays"
-    r"|still|to|supposed|going|able|likely|unlikely|turns|turn|turned|turning"
-    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stay|stayed|staying"
-    r"|remains|remain|remained|remaining|appears|appear|appeared|seems|seem|seemed|looking|looked|look"
-    r"|shining|shines|shine|shone|gleams|gleam|glow|glows|glowing|displaying|displayed"
-    r"|using|used|containing|contained|showing|showed|marking|marked|indicating|indicated|mark|indicate"
-    r"|become|becoming|became|glitter|glitters|contain"
-    r"|jemals|einmal|mal|bisschen|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
-    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
-    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
-    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
-    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
-    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
-    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
-    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
-    rf"|{NEGATION_FILLER_PREPOSITIONS}"
-    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
-    r"|sichtbar|deutlich|angezeigt|gezeigt"
-)
-TRAILING_NEGATION_QUALIFIERS = r"mehr|more|länger|ganz|vollständig|teilweise|einmal|mal|bisschen"
 COLOUR_WORD = re.compile(
     r"(?i)\b(?:[a-zäöüß]+-)*(?:goldgelb\w*|gelblich\w*|goldig\w*|gold(?:en)?|gelb|yellow|amber|orange)"
     r"(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\w*|ton|töne|tön\w*|stich\w*|schimmer\w*|misch\w*)?\b"
 )
-COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden", "wurde", "wurden",
-                "kann", "können", "konnte", "konnten", "muss", "müssen", "musste", "mussten",
-                "soll", "sollen", "sollte", "sollten", "darf", "dürfen", "durfte", "durften",
-                "müsste", "müssten", "könnte", "könnten", "dürfte", "dürften", "wollte", "wollten",
-                "wäre", "wären", "hätte", "hätten",
-                "blieb", "blieben", "schien", "schienen", "wirkte", "wirkten", "erschien", "erschienen",
-                "erstrahlt", "erstrahlen", "erstrahlte", "erstrahlten", "glänzt", "glänzen", "glänzte", "glänzten",
-                "schimmert", "schimmern", "schimmerte", "schimmerten", "leuchtete", "leuchteten",
-                "zeigte", "zeigten", "verwendete", "verwendeten", "nutzte", "nutzten", "enthielt", "enthielten",
-                "trug", "trugen", "bot", "boten", "besitzt", "besitzen", "besaß", "besaßen",
-                "steht", "stehen", "stand", "standen",
-                "is", "are", "was", "were", "will", "can", "should", "would",
-                "could", "must", "may", "might", "shall", "ought", "do", "does",
-                "did", "need", "needs", "has", "have", "had", "shows", "show", "showed", "shown",
-                "displays", "display", "displayed", "uses", "use", "used", "contains", "contain", "contained",
-                "marks", "mark", "marked", "indicates", "indicate", "indicated",
-                "glows", "glow", "glowed", "appears", "appear", "appeared", "remains", "remain", "remained",
-                "stays", "stay", "stayed", "becomes", "become", "became", "looks", "look", "looked",
-                "seems", "seem", "seemed", "turns", "turn", "turned", "gets", "get", "got",
-                "grows", "grow", "grew", "grown", "shines", "shine", "shone", "gleams", "gleam",
-                "glitter", "glitters",
-                "markiert",
-                "markieren", "kennzeichnet", "kennzeichnen", "erscheint", "erscheinen",
-                "leuchtet", "leuchten", "zeigt", "zeigen", "verwendet", "verwenden",
-                "nutzt", "nutzen", "enthält", "enthalten", "trägt", "tragen",
-                "bietet", "bieten", "wirkt", "wirken", "scheint", "scheinen")
-NEGATED_COPULAS = (
-    "isn't", "isn’t", "aren't", "aren’t", "wasn't", "wasn’t", "weren't", "weren’t",
-    "won't", "won’t", "can't", "can’t", "cannot", "shouldn't", "shouldn’t",
-    "wouldn't", "wouldn’t", "couldn't", "couldn’t", "mustn't", "mustn’t",
-    "mightn't", "mightn’t", "needn't", "needn’t", "oughtn't", "oughtn’t",
-    "shan't", "shan’t", "hasn't", "hasn’t", "haven't", "haven’t", "hadn't",
-    "hadn’t", "don't", "don’t", "doesn't", "doesn’t", "didn't", "didn’t",
-    "daren't", "daren’t")
 PENDING_REMOVAL = re.compile(
     r"(?:\b(?:yet|still|unlikely|likely|going|about|due|bound)\s+to\s+(?:be|get|become)\s+"
     r"|\bto\s+(?:be|get|become)\s+|\bzu\s+)$",
     re.IGNORECASE)
-DIRECT_FILLERS = (
-    r"(?:(?:mehr|more|länger|ganz|vollständig|teilweise|die|der|das|ein|eine|einen|einem|einer"
-    r"|einmal|mal|bisschen|wenig|viele|vieles|viel|etwas|genug|einige|mehrere|paar|some|several"
-    r"|the|a|an|any|be|been|being|look|looks|looked|looking"
-    r"|appear|appears|appeared|appearing|become|becomes|became|becoming|stay|stays|stayed|staying"
-    r"|remain|remains|remained|remaining|seem|seems|seemed|always|usually|fully"
-    r"|completely|entirely|yet|to|longer|use|uses|used|using|show|shows|showed|shown|showing"
-    r"|display|displays|displayed|displaying|contain|contains|contained|containing"
-    r"|im|geringsten|mindesten|entferntesten|sichtbar|deutlich|wirklich|tatsächlich"
-    r"|erkennbar|clearly|visibly|really|actually|still|definitely|ever|immer|früher|ursprünglich"
-    r"|anfangs|vormals|einst|seinerzeit|formerly|previously|originally|supposed|going|able|likely|unlikely"
-    r"|marks|mark|marked|marking|indicates|indicate|indicated|indicating|glow|glows|glowed|glowing"
-    r"|turns|turn|turned|turning|gets|get|got|getting|grows|grow|grew|grown|growing"
-    r"|shines|shine|shone|gleams|gleam|glitters|glitter"
-    r"|zeigt|zeigen|zeigte|verwendet|verwenden|verwendete|nutzt|nutzen|nutzte"
-    r"|enthält|enthalten|enthielt|markiert|markieren|kennzeichnet|erscheint|erscheinen|erschien"
-    r"|leuchtet|leuchten|leuchtete|erstrahlt|erstrahlen|glänzt|glänzen|schimmert|schimmern"
-    r"|besitzt|besitzen|steht|stehen|trägt|tragen|bietet|bieten|wirkt|wirken|scheint|scheinen"
-    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
-    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
-    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
-    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
-    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
-    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
-    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
-    rf"|{NEGATION_FILLER_PREPOSITIONS}"
-    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den|etwa"
-    r"|weiteres|weiteren|weiterem|weiterer)\s+){0,6}"
-)
 RED_COLOUR_WORD = (
     r"(?:(?:(?:dunkel|hell|tief|wein|blut|feuer|kirsch|blass|purpur|karmin"
     r"|zinnober|bräunlich|orange|rosa|gelb|grau|schwarz|braun)?rot(?:e|en|er|es|em)?"
     r"|rötlich(?:e|en|er|es|em)?|rotfarb(?:en|ig)(?:e|en|er|es|em)?|red(?:s|dish)?))"
 )
-RED_DOUBLE_ABSENCE = re.compile(
-    rf"\b(?:ohne|without)\s+{DIRECT_FILLERS}{RED_COLOUR_WORD}\b", re.IGNORECASE)
 DOUBLE_ABSENCE_HEDGES = re.compile(
     r"\b(?:unbedingt|notwendigerweise|zwingend|zwangsläufig|automatisch"
     r"|selbstverständlich|necessarily|automatically)\b", re.IGNORECASE)
+COLOUR_LIST_GAP = re.compile(
+    r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
+    re.IGNORECASE)
+NEGATIVE_CONTINUATION = re.compile(
+    r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
+    re.IGNORECASE)
+BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
+LOOKBACK = 24
 
 
-def double_absence_bridge(between: str) -> bool:
+@dataclass(frozen=True)
+class ColourRules:
+    history_words: str
+    history_filler_words: tuple[str, ...]
+    finite_verbs: str
+    copula_verbs: tuple[str, ...]
+    negated_copulas: tuple[str, ...]
+    negation_filler_prepositions: str
+    subject_fillers: str
+    negation_fillers: str
+    trailing_negation_qualifiers: str
+    direct_fillers: str
+    red_double_absence: re.Pattern
+    subject_negation: re.Pattern
+    prepositional_negation: re.Pattern
+    inversion_negation: re.Pattern
+    negation_pair: re.Pattern
+    postfix_history: re.Pattern
+    postfix_clause_history: re.Pattern
+    trailing_history_tag: re.Pattern
+    intro_history: re.Pattern
+    colour_patterns: tuple[re.Pattern, ...]
+    exemptions: tuple[str, ...]
+    postfix_patterns: tuple[re.Pattern, ...]
+    negation: re.Pattern
+    direct_before: re.Pattern
+    direct_after: re.Pattern
+    subject_final_negation: re.Pattern
+    trailing_negation: re.Pattern
+    splitters: re.Pattern
+    postfix_splitters: re.Pattern
+
+
+def _build_colour_rules(policy: dict) -> ColourRules:
+    """Build every derived colour regex from one resolved policy."""
+    grammar = colour_grammar(policy)
+    verbs = grammar["verbs"]
+    fillers = grammar["fillers"]
+    history = grammar["history"]
+    history_words = "|".join(
+        entry["text"].replace(" ", r"\s+") for entry in history
+    )
+    history_filler_words = tuple(
+        entry["text"] for entry in history if entry.get("filler")
+    )
+    finite_verbs = "|".join(
+        verbs["copula_claim"] + verbs["copula_only"] + verbs["finite_only"]
+    )
+    copula_verbs = tuple(verbs["copula_claim"] + verbs["copula_only"])
+    negated_copulas = _expand_negated_copulas(verbs["negated_copula_patterns"])
+
+    def filler_tokens(*groups: str) -> str:
+        return "|".join(token for group in groups for token in fillers[group])
+
+    negation_filler_prepositions = "|".join(fillers["prepositions"])
+    trailing_negation_qualifiers = "|".join(fillers["qualifiers"])
+    subject_fillers = filler_tokens(
+        "prepositions", "qualifiers", "common", "subject_negation",
+        "subject_direct", "subject_only",
+    )
+    negation_fillers = filler_tokens(
+        "prepositions", "qualifiers", "common", "subject_negation",
+        "negation_direct", "negation_only",
+    )
+    direct_base = filler_tokens(
+        "prepositions", "qualifiers", "common", "subject_direct",
+        "negation_direct", "direct_only",
+    )
+    direct_fillers = (
+        r"(?:(?:" + direct_base
+        + ("|" if history_filler_words else "")
+        + "|".join(history_filler_words)
+        + r")\s+){0,6}"
+    )
+    red_double_absence = re.compile(
+        rf"\b(?:ohne|without)\s+{direct_fillers}{RED_COLOUR_WORD}\b", re.IGNORECASE)
+    subject_negation = re.compile(
+        rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\s+)?"
+        rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
+        rf"\b(?:{finite_verbs})(?:\s+(?:{subject_fillers})){{0,6}}"
+        rf"|kein\w*\b.*\b(?:{finite_verbs})(?:\s+(?:{subject_fillers})){{0,6}})\s+$",
+        re.IGNORECASE,
+    )
+    prepositional_negation = re.compile(
+        rf"^[^\w]*(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\b[^,;.!?]*?"
+        rf"(?:(?:\b(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b[^,;.!?]*?\b(?:{finite_verbs})\b"
+        rf"|\b(?:{finite_verbs})\s+(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b))[^,;.!?]*\s$",
+        re.IGNORECASE,
+    )
+    inversion_negation = re.compile(
+        rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs|mitnichten"
+        rf"|unter\s+(?:gar\s+)?keinen\s+Umständen"
+        rf"|auf\s+(?:gar\s+)?keinen\s+Fall|in\s+keinster\s+Weise|in\s+keiner\s+Weise"
+        rf"|in\s+keinerlei\s+Weise|durchaus\s+nicht)\b"
+        rf"(?:\s+[a-zäöüß']+){{0,8}}\s+(?:{finite_verbs})\b.*\s$",
+        re.IGNORECASE,
+    )
+    negation_pair = re.compile(
+        rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
+        rf"(?:\s*$|[^,;.!?]*\b(?:{finite_verbs})(?:\s+(?:{negation_fillers})){{0,6}}\s+$)",
+        re.IGNORECASE,
+    )
+    postfix_history = re.compile(
+        rf"\s*{HISTORY_MODIFIER}(?:{history_words})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
+        re.IGNORECASE,
+    )
+    postfix_clause_history = re.compile(
+        rf"\s+(?:[a-zäöüß]+\s+)+{HISTORY_MODIFIER}(?:{history_words})"
+        rf"(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
+        re.IGNORECASE,
+    )
+    trailing_history_tag = re.compile(
+        rf"^\s*(?:,\s*|\(\s*)?{HISTORY_MODIFIER}(?:{history_words})(?:\s+(?:betrachtet|gesehen|einmal))?"
+        rf"\s*\)?\s*[“”\"'»«]?\s*(?=[.,;:!?)]|$)",
+        re.IGNORECASE,
+    )
+    intro_history = re.compile(
+        rf"\b(?:{history_words})(?:\s+(?:betrachtet|gesehen))?\s*[,:]\s*$",
+        re.IGNORECASE,
+    )
+    colour = policy["colour"]
+    colour_patterns = tuple(re.compile(pattern) for pattern in colour["patterns"])
+    exemptions = tuple(item.lower() for item in colour["exemptions"])
+    postfix_patterns = tuple(
+        re.compile(pattern, re.IGNORECASE)
+        for pattern in colour.get("postfix_exemptions", [])
+    )
+    negation_source = r"\b(?:" + "|".join(colour["negation_words"]) + r")\b"
+    negation = re.compile(negation_source, re.IGNORECASE)
+    direct_before = re.compile(
+        rf"(?:{negation_source})\s+{direct_fillers}$", re.IGNORECASE)
+    removal_source = "|".join(colour.get("postfix_exemptions", [])) or r"(?!x)x"
+    direct_after = re.compile(
+        rf"\s*(?:{negation_source})(?!\s+(?:(?:{BLOCKED_AFTER_NEGATION})"
+        rf"|(?:[a-zäöüß]+\s+){{0,3}}(?:{removal_source})))",
+        re.IGNORECASE,
+    )
+    subject_final_negation = re.compile(
+        rf"^\s+(?:[a-zäöüß]+\s+){{1,5}}(?:{negation_source})"
+        rf"(?:\s+(?:{trailing_negation_qualifiers})){{0,2}}"
+        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?"
+        rf"(?:\s+und\s+(?:{negation_source})\s+[a-zäöüß]+)*\s*$",
+        re.IGNORECASE,
+    )
+    trailing_negation = re.compile(
+        rf"^(?:\s*(?:[a-zäöüß]+(?:\s+[a-zäöüß]+){{0,4}})?\s*,\s*|\s*)"
+        rf"(?:{negation_source})"
+        rf"(?:\s+(?:{trailing_negation_qualifiers})){{0,2}}"
+        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?[“”\"'»«]?\s*"
+        rf"(?=[.,;:!?)]|$)",
+        re.IGNORECASE,
+    )
+    splitters = re.compile(
+        colour.get("clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"),
+        re.IGNORECASE,
+    )
+    postfix_splitters = re.compile(
+        colour.get("postfix_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"),
+        re.IGNORECASE,
+    )
+    return ColourRules(
+        history_words=history_words,
+        history_filler_words=history_filler_words,
+        finite_verbs=finite_verbs,
+        copula_verbs=copula_verbs,
+        negated_copulas=negated_copulas,
+        negation_filler_prepositions=negation_filler_prepositions,
+        subject_fillers=subject_fillers,
+        negation_fillers=negation_fillers,
+        trailing_negation_qualifiers=trailing_negation_qualifiers,
+        direct_fillers=direct_fillers,
+        red_double_absence=red_double_absence,
+        subject_negation=subject_negation,
+        prepositional_negation=prepositional_negation,
+        inversion_negation=inversion_negation,
+        negation_pair=negation_pair,
+        postfix_history=postfix_history,
+        postfix_clause_history=postfix_clause_history,
+        trailing_history_tag=trailing_history_tag,
+        intro_history=intro_history,
+        colour_patterns=colour_patterns,
+        exemptions=exemptions,
+        postfix_patterns=postfix_patterns,
+        negation=negation,
+        direct_before=direct_before,
+        direct_after=direct_after,
+        subject_final_negation=subject_final_negation,
+        trailing_negation=trailing_negation,
+        splitters=splitters,
+        postfix_splitters=postfix_splitters,
+    )
+
+
+def compile_colour_rules(policy: dict) -> ColourRules:
+    """Compile policy regexes and turn malformed patterns into DocFactsError."""
+    try:
+        return _build_colour_rules(policy)
+    except re.error as error:
+        raise DocFactsError(f"invalid doc facts policy regex: {error}") from error
+
+
+DEFAULT_RULES = compile_colour_rules(load_policy(ROOT))
+HISTORY_WORDS = DEFAULT_RULES.history_words
+FINITE_VERBS = DEFAULT_RULES.finite_verbs
+NEGATION_FILLER_PREPOSITIONS = DEFAULT_RULES.negation_filler_prepositions
+TRAILING_NEGATION_QUALIFIERS = DEFAULT_RULES.trailing_negation_qualifiers
+SUBJECT_FILLERS = DEFAULT_RULES.subject_fillers
+NEGATION_FILLERS = DEFAULT_RULES.negation_fillers
+COPULA_VERBS = DEFAULT_RULES.copula_verbs
+NEGATED_COPULAS = DEFAULT_RULES.negated_copulas
+DIRECT_FILLERS = DEFAULT_RULES.direct_fillers
+
+
+def double_absence_bridge(between: str, rules: ColourRules | None = None) -> bool:
     """Return True when only fillers (and the idiom und gar) bridge negation and absence."""
+    active = rules or DEFAULT_RULES
     bridge = re.sub(r"\b(?:und|and)\s+gar\b", " ", between.strip(), flags=re.IGNORECASE)
     return (not DOUBLE_ABSENCE_HEDGES.search(between)
             and (not between.strip() or bool(re.fullmatch(
-                rf"(?:{DIRECT_FILLERS})", bridge + " ", re.IGNORECASE))))
+                rf"(?:{active.direct_fillers})", bridge + " ", re.IGNORECASE))))
 
 
-def red_double_absence_claim(line: str, negation: re.Pattern) -> str | None:
+def red_double_absence_claim(line: str, negation: re.Pattern,
+                            rules: ColourRules | None = None) -> str | None:
     """Return a red/red double-absence colour claim; plain red mentions stay clean."""
-    for match in RED_DOUBLE_ABSENCE.finditer(line):
+    active = rules or DEFAULT_RULES
+    for match in active.red_double_absence.finditer(line):
         absence = re.match(r"(?:ohne|without)\b", line[match.start():], re.IGNORECASE)
         if absence and re.match(r"\s+(?:weiteres|weiteren|weiterem|weiterer)\b",
                                 line[match.start() + absence.end():], re.IGNORECASE):
@@ -394,54 +577,10 @@ def red_double_absence_claim(line: str, negation: re.Pattern) -> str | None:
         if not previous:
             continue
         between = prefix[previous[-1].end():].strip()
-        if not double_absence_bridge(between):
+        if not double_absence_bridge(between, active):
             continue
         return line[sentence_start + previous[-1].start():match.end()]
     return None
-
-
-COLOUR_LIST_GAP = re.compile(
-    r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
-    re.IGNORECASE)
-NEGATIVE_CONTINUATION = re.compile(
-    r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
-    re.IGNORECASE)
-SUBJECT_NEGATION = re.compile(
-    rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\s+)?"
-    rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
-    rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,6}}"
-    rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,6}})\s+$",
-    re.IGNORECASE)
-PREPOSITIONAL_NEGATION = re.compile(
-    rf"^[^\w]*(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\b[^,;.!?]*?"
-    rf"(?:(?:\b(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b[^,;.!?]*?\b(?:{FINITE_VERBS})\b"
-    rf"|\b(?:{FINITE_VERBS})\s+(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b))[^,;.!?]*\s$", re.IGNORECASE)
-INVERSION_NEGATION = re.compile(
-    rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs|mitnichten"
-    rf"|unter\s+(?:gar\s+)?keinen\s+Umständen"
-    rf"|auf\s+(?:gar\s+)?keinen\s+Fall|in\s+keinster\s+Weise|in\s+keiner\s+Weise"
-    rf"|in\s+keinerlei\s+Weise|durchaus\s+nicht)\b"
-    rf"(?:\s+[a-zäöüß']+){{0,8}}\s+(?:{FINITE_VERBS})\b.*\s$", re.IGNORECASE)
-BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
-NEGATION_PAIR = re.compile(
-    rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
-    rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,6}}\s+$)",
-    re.IGNORECASE)
-POSTFIX_HISTORY = re.compile(
-    rf"\s*{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
-    re.IGNORECASE)
-POSTFIX_CLAUSE_HISTORY = re.compile(
-    rf"\s+(?:[a-zäöüß]+\s+)+{HISTORY_MODIFIER}(?:{HISTORY_WORDS})"
-    rf"(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
-    re.IGNORECASE)
-TRAILING_HISTORY_TAG = re.compile(
-    rf"^\s*(?:,\s*|\(\s*)?{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?"
-    rf"\s*\)?\s*[“”\"'»«]?\s*(?=[.,;:!?)]|$)",
-    re.IGNORECASE)
-INTRO_HISTORY = re.compile(
-    rf"\b(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen))?\s*[,:]\s*$",
-    re.IGNORECASE)
-LOOKBACK = 24
 
 
 def clause_bounds(line: str, start: int, end: int, splitters: re.Pattern) -> tuple[int, int]:
@@ -487,8 +626,10 @@ def has_removal_negation(text: str, negation: re.Pattern) -> bool:
 
 
 def tail_negates_removal(tail: str, negation: re.Pattern,
-                         sentence_tail: str | None = None) -> bool:
+                         sentence_tail: str | None = None,
+                         rules: ColourRules | None = None) -> bool:
     """Return True when a negation after the removal verb negates it."""
+    active = rules or DEFAULT_RULES
     if has_removal_negation(postfix_tail_segment(tail), negation):
         return True
     extended = tail if sentence_tail is None else sentence_tail
@@ -498,14 +639,15 @@ def tail_negates_removal(tail: str, negation: re.Pattern,
         for match in negation.finditer(rest):
             if match.group(0).strip().lower() in REMOVAL_BENIGN_NEGATIONS:
                 continue
-            if not re.search(rf"\b(?:{FINITE_VERBS})\b", rest[:match.start()],
+            if not re.search(rf"\b(?:{active.finite_verbs})\b", rest[:match.start()],
                              re.IGNORECASE):
                 return True
     return False
 
 
-def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
-                        negation: re.Pattern, sentence_after: str | None = None) -> bool:
+def affirmative_postfix(after: str, postfix_patterns: tuple[re.Pattern, ...],
+                        negation: re.Pattern, sentence_after: str | None = None,
+                        rules: ColourRules | None = None) -> bool:
     """Return True when an affirmative removal verb follows the colour claim."""
     full_after = after if sentence_after is None else sentence_after
     for pattern in postfix_patterns:
@@ -516,7 +658,7 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
             tail = after[match.end():]
             full_tail = full_after[match.end():] if match.end() <= len(full_after) else tail
             segment = postfix_tail_segment(tail)
-            if tail_negates_removal(tail, negation, full_tail):
+            if tail_negates_removal(tail, negation, full_tail, rules):
                 continue
             if re.search(r"\b(?:werden|wird)\b", segment):
                 continue
@@ -524,8 +666,9 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
     return False
 
 
-def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern],
-                          negation: re.Pattern) -> bool:
+def comma_postfix_removal(rest: str, postfix_patterns: tuple[re.Pattern, ...],
+                          negation: re.Pattern,
+                          rules: ColourRules | None = None) -> bool:
     """Return True for an affirmative removal in the clause after a comma."""
     match = re.match(
         r"^\s*(?:war|waren|ist|sind|wurde|wurden|wird|werden)?\s*,\s*",
@@ -547,7 +690,7 @@ def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern],
             if has_removal_negation(before, negation) or PENDING_REMOVAL.search(before):
                 continue
             segment = postfix_tail_segment(after)
-            if tail_negates_removal(after, negation) or re.search(r"\b(?:werden|wird)\b", segment):
+            if tail_negates_removal(after, negation, None, rules) or re.search(r"\b(?:werden|wird)\b", segment):
                 continue
             if PENDING_REMOVAL.search(segment):
                 continue
@@ -577,11 +720,7 @@ def late_negation_exempts(after: str, negation: re.Pattern,
     return False
 
 
-def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
-                     postfix_patterns: list[re.Pattern], negation: re.Pattern,
-                     direct_before: re.Pattern, direct_after: re.Pattern,
-                     subject_final_negation: re.Pattern, trailing_negation: re.Pattern,
-                     splitters: re.Pattern, postfix_splitters: re.Pattern) -> str | None:
+def colour_violation(line: str, rules: ColourRules | None = None) -> str | None:
     """Return a colour match unless an exemption governs its colour predicate.
 
     For each colour word in the match, a negation directly before that word
@@ -596,13 +735,14 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     double absence that directly asserts it is flagged as the same kind of
     colour claim.
     """
-    red_claim = red_double_absence_claim(line, negation)
+    active = rules or DEFAULT_RULES
+    red_claim = red_double_absence_claim(line, active.negation, active)
     if red_claim is not None:
         return red_claim
 
     def context_governed(context: str, intro_history: bool = False,
                           raw_before: str | None = None) -> bool:
-        direct = direct_before.search(context)
+        direct = active.direct_before.search(context)
         if direct:
             base = raw_before if raw_before is not None and len(raw_before) >= len(context) else context
             offset = len(base) - len(context)
@@ -612,20 +752,20 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                                 context[absence.end():], re.IGNORECASE):
                         break
                     prefix = base[:offset + absence.start()]
-                    previous = list(negation.finditer(prefix))
+                    previous = list(active.negation.finditer(prefix))
                     if previous:
                         between = prefix[previous[-1].end():].strip()
-                        if double_absence_bridge(between):
+                        if double_absence_bridge(between, active):
                             direct = None
                     break
         return (bool(direct)
-                or bool(SUBJECT_NEGATION.search(context))
-                or bool(PREPOSITIONAL_NEGATION.search(context))
-                or bool(INVERSION_NEGATION.search(context))
-                or bool(NEGATION_PAIR.search(context))
+                or bool(active.subject_negation.search(context))
+                or bool(active.prepositional_negation.search(context))
+                or bool(active.inversion_negation.search(context))
+                or bool(active.negation_pair.search(context))
                 or intro_history
-                or any(unnegated_hit(context, word, negation)
-                       for word in exemptions))
+                or any(unnegated_hit(context, word, active.negation)
+                       for word in active.exemptions))
 
     def list_predecessor_governed(colour_start: int, colour_end: int,
                                   depth: int = 0) -> bool:
@@ -645,29 +785,29 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
             return False
         prev_start = window_start + token.start()
         prev_end = window_start + token.end()
-        prev_left, _ = clause_bounds(line, prev_start, prev_end, splitters)
+        prev_left, _ = clause_bounds(line, prev_start, prev_end, active.splitters)
         prev_context = line[prev_left:prev_start].lower()
         if (re.search(r"[,;/&+–—-]|\b(?:und|oder|and|or|sowie|noch)\b", gap, re.IGNORECASE)
-                and re.search(rf"\b(?:{FINITE_VERBS})\b", prev_context,
+                and re.search(rf"\b(?:{active.finite_verbs})\b", prev_context,
                               re.IGNORECASE)):
             return False
         if (re.search(r"[,;–—-]", gap)
                 and not re.search(r"\b(?:und|oder|noch|sowie|and|or|nor)\b", gap,
                                   re.IGNORECASE)
-                and re.match(rf"\s+(?:{FINITE_VERBS})\b", line[colour_end:],
+                and re.match(rf"\s+(?:{active.finite_verbs})\b", line[colour_end:],
                              re.IGNORECASE)
                 and len(previous) < 2):
             return False
-        prev_intro = bool(INTRO_HISTORY.search(
+        prev_intro = bool(active.intro_history.search(
             line[max(0, prev_left - 50):prev_left]))
         if context_governed(prev_context, prev_intro):
             return True
         return list_predecessor_governed(prev_start, prev_end, depth + 1)
 
-    for pattern in colour_patterns:
+    for pattern in active.colour_patterns:
         for match in pattern.finditer(line):
             phrase = match.group(0)
-            _, right = clause_bounds(line, match.start(), match.end(), postfix_splitters)
+            _, right = clause_bounds(line, match.start(), match.end(), active.postfix_splitters)
             after = line[match.end():right].lower()
             sentence_end = re.search(r"[.!?;]", line[match.end():])
             sentence_right = (match.end() + sentence_end.start()
@@ -682,20 +822,20 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
             for token in tokens:
                 colour_start = match.start() + token.start()
                 colour_end = match.start() + token.end()
-                segment_left, _ = clause_bounds(line, colour_start, colour_end, splitters)
+                segment_left, _ = clause_bounds(line, colour_start, colour_end, active.splitters)
                 context = line[segment_left:colour_start].lower()
                 sentence_start = max(line.rfind(mark, 0, colour_start)
                                      for mark in ".!?;") + 1
                 sentence_before = line[sentence_start:colour_start].lower()
-                intro_history = bool(INTRO_HISTORY.search(
+                intro_history = bool(active.intro_history.search(
                     line[max(0, segment_left - 50):segment_left]))
-                _, token_right = clause_bounds(line, colour_start, colour_end, splitters)
+                _, token_right = clause_bounds(line, colour_start, colour_end, active.splitters)
                 token_after = line[colour_end:token_right].lower()
                 token_tail = line[colour_end:].lower()
                 token_postfix_history = (
-                    bool(POSTFIX_HISTORY.fullmatch(token_after))
-                    or bool(POSTFIX_CLAUSE_HISTORY.fullmatch(token_after))
-                    or bool(TRAILING_HISTORY_TAG.match(token_tail)))
+                    bool(active.postfix_history.fullmatch(token_after))
+                    or bool(active.postfix_clause_history.fullmatch(token_after))
+                    or bool(active.trailing_history_tag.match(token_tail)))
                 token_governed = (context_governed(context, intro_history, sentence_before)
                                   or token_postfix_history)
                 if not token_governed and previous_governed:
@@ -713,20 +853,22 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 continue
             words = phrase.lower().split()
             last = words[-1] if words else ""
-            negated_copula = last in NEGATED_COPULAS
-            if trailing_negation.match(line[match.end():].lower()):
+            negated_copula = last in active.negated_copulas
+            if active.trailing_negation.match(line[match.end():].lower()):
                 continue
             if not negated_copula and (
-                    affirmative_postfix(after, postfix_patterns, negation, sentence_after)
-                    or comma_postfix_removal(line[match.end():], postfix_patterns,
-                                             negation)):
+                    affirmative_postfix(after, active.postfix_patterns, active.negation,
+                                       sentence_after, active)
+                    or comma_postfix_removal(line[match.end():], active.postfix_patterns,
+                                             active.negation, active)):
                 continue
-            if last in COPULA_VERBS and (
-                    direct_after.match(after)
-                    or subject_final_negation.match(after)
-                    or late_negation_exempts(after, negation, postfix_patterns)):
+            if last in active.copula_verbs and (
+                    active.direct_after.match(after)
+                    or active.subject_final_negation.match(after)
+                    or late_negation_exempts(after, active.negation,
+                                             active.postfix_patterns)):
                 continue
-            if negated_copula and not any(pattern.search(after) for pattern in postfix_patterns):
+            if negated_copula and not any(pattern.search(after) for pattern in active.postfix_patterns):
                 continue
             return phrase
     return None
@@ -734,44 +876,12 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
 
 def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str]:
     policy = load_policy(root)
+    rules = compile_colour_rules(policy)
     violations: list[str] = []
-    colour_patterns = [re.compile(pattern) for pattern in policy["colour"]["patterns"]]
-    exemptions = [item.lower() for item in policy["colour"]["exemptions"]]
-    postfix_patterns = [re.compile(pattern, re.IGNORECASE)
-                        for pattern in policy["colour"].get("postfix_exemptions", [])]
-    negation_source = r"\b(?:" + "|".join(policy["colour"]["negation_words"]) + r")\b"
-    negation = re.compile(negation_source, re.IGNORECASE)
-    direct_before = re.compile(rf"(?:{negation_source})\s+{DIRECT_FILLERS}$", re.IGNORECASE)
-    removal_source = "|".join(policy["colour"].get("postfix_exemptions", [])) or r"(?!x)x"
-    direct_after = re.compile(
-        rf"\s*(?:{negation_source})(?!\s+(?:(?:{BLOCKED_AFTER_NEGATION})"
-        rf"|(?:[a-zäöüß]+\s+){{0,3}}(?:{removal_source})))",
-        re.IGNORECASE)
-    subject_final_negation = re.compile(
-        rf"^\s+(?:[a-zäöüß]+\s+){{1,5}}(?:{negation_source})"
-        rf"(?:\s+(?:{TRAILING_NEGATION_QUALIFIERS})){{0,2}}"
-        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?"
-        rf"(?:\s+und\s+(?:{negation_source})\s+[a-zäöüß]+)*\s*$",
-        re.IGNORECASE)
-    trailing_negation = re.compile(
-        rf"^(?:\s*(?:[a-zäöüß]+(?:\s+[a-zäöüß]+){{0,4}})?\s*,\s*|\s*)"
-        rf"(?:{negation_source})"
-        rf"(?:\s+(?:{TRAILING_NEGATION_QUALIFIERS})){{0,2}}"
-        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?[“”\"'»«]?\s*"
-        rf"(?=[.,;:!?)]|$)",
-        re.IGNORECASE)
-    splitters = re.compile(policy["colour"].get(
-        "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
-    postfix_splitters = re.compile(policy["colour"].get(
-        "postfix_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"),
-        re.IGNORECASE)
     for relative in colour_documents(root, policy):
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
-            claim = colour_violation(line, colour_patterns, exemptions, postfix_patterns,
-                                     negation, direct_before, direct_after,
-                                     subject_final_negation, trailing_negation,
-                                     splitters, postfix_splitters)
+            claim = colour_violation(line, rules)
             if claim is not None:
                 violations.append(
                     f"{relative}:{number}: colour claim {claim!r} :: {line.strip()[:160]}"
@@ -788,7 +898,11 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
             if any(phrase in lowered for phrase in exempt_phrases):
                 continue
             for rule in policy["numbers"]["rules"]:
-                pattern = re.compile(rule["pattern"])
+                try:
+                    pattern = re.compile(rule["pattern"])
+                except (KeyError, TypeError, re.error) as error:
+                    raise DocFactsError(
+                        f"invalid doc facts number rule: {error}") from error
                 for match in pattern.finditer(line):
                     value = int(match.group(1))
                     expected = counts[rule["key"]]

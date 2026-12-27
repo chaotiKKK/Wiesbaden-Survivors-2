@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -62,6 +65,154 @@ class DocFactsRepositoryTests(unittest.TestCase):
         self.assertNotIn("160 tiers", text)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("48 Waffen", readme)
+
+    def test_colour_grammar_lists_have_single_source(self):
+        raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
+        self.assertEqual(raw["schema"], 2)
+        colour = raw["colour"]
+        grammar = check_doc_facts.colour_grammar(raw)
+
+        # Pattern templates and negation_words reference the shared grammar lists.
+        for pattern in colour["patterns"][3:5]:
+            self.assertIn("{NEGATED_COPULAS}", pattern)
+            self.assertIn("{COLOUR_VERBS}", pattern)
+            self.assertNotIn("isn['’]t", pattern)
+        self.assertEqual(colour["negation_words"].count("{NEGATED_COPULAS}"), 1)
+        self.assertNotIn("isn['’]t", colour["negation_words"])
+        for index, pattern in enumerate(colour["patterns"]):
+            if index in (3, 4):
+                self.assertIn("{NEGATED_COPULAS}", pattern)
+                self.assertIn("{COLOUR_VERBS}", pattern)
+            else:
+                self.assertNotIn("{NEGATED_COPULAS}", pattern)
+                self.assertNotIn("{COLOUR_VERBS}", pattern)
+
+        # Verb, filler and history entries are unique and filler groups disjoint.
+        verbs = grammar["verbs"]
+        for name in ("copula_claim", "copula_only", "finite_only", "negated_copula_patterns"):
+            self.assertEqual(len(verbs[name]), len(set(verbs[name])), name)
+        self.assertFalse(set(verbs["copula_claim"]) & set(verbs["copula_only"]))
+        self.assertFalse((set(verbs["copula_claim"]) | set(verbs["copula_only"]))
+                         & set(verbs["finite_only"]))
+        fillers = grammar["fillers"]
+        seen_fillers: set[str] = set()
+        for name, tokens in fillers.items():
+            self.assertEqual(len(tokens), len(set(tokens)), name)
+            self.assertFalse(seen_fillers & set(tokens), name)
+            seen_fillers |= set(tokens)
+        history = [entry["text"] for entry in grammar["history"]]
+        history_fillers = [entry["text"] for entry in grammar["history"] if entry.get("filler")]
+        self.assertEqual(len(history), len(set(history)))
+        self.assertTrue(history_fillers)
+        self.assertFalse(set(history_fillers) - set(history))
+
+        # Policy history terms are added from grammar, never listed twice.
+        exemption_lower = {item.lower() for item in colour["exemptions"]}
+        self.assertFalse(exemption_lower & {item.lower() for item in history})
+        resolved = check_doc_facts.load_policy(ROOT)
+        self.assertEqual(resolved["colour"]["exemptions"],
+                         colour["exemptions"] + [item.lower() for item in history])
+        negated = "|".join(verbs["negated_copula_patterns"])
+        colour_verbs = "|".join(verbs["copula_claim"])
+        self.assertEqual(len(resolved["colour"]["patterns"]), len(colour["patterns"]))
+        self.assertEqual(
+            resolved["colour"]["patterns"],
+            [pattern.replace("{NEGATED_COPULAS}", negated)
+             .replace("{COLOUR_VERBS}", colour_verbs) for pattern in colour["patterns"]],
+        )
+        placeholders = ("{NEGATED_COPULAS}", "{COLOUR_VERBS}", "{SUBJECT_FILLERS}",
+                        "{NEGATION_FILLERS}")
+        for pattern in resolved["colour"]["patterns"]:
+            for token in placeholders:
+                self.assertNotIn(token, pattern)
+        for word in resolved["colour"]["negation_words"]:
+            self.assertFalse(any(token in word for token in placeholders), word)
+        self.assertTrue(set(resolved["colour"]["negation_words"])
+                        >= set(verbs["negated_copula_patterns"]))
+        for token in verbs["negated_copula_patterns"]:
+            self.assertIn(token, resolved["colour"]["negation_words"])
+
+        # Derived module tables come from the same grammar source.
+        self.assertEqual(set(check_doc_facts.FINITE_VERBS.split("|")),
+                         set(verbs["copula_claim"]) | set(verbs["copula_only"])
+                         | set(verbs["finite_only"]))
+        self.assertEqual(set(check_doc_facts.COPULA_VERBS),
+                         set(verbs["copula_claim"]) | set(verbs["copula_only"]))
+        self.assertEqual(set(check_doc_facts.NEGATION_FILLER_PREPOSITIONS.split("|")),
+                         set(fillers["prepositions"]))
+        self.assertEqual(set(check_doc_facts.TRAILING_NEGATION_QUALIFIERS.split("|")),
+                         set(fillers["qualifiers"]))
+        self.assertEqual(
+            set(check_doc_facts.SUBJECT_FILLERS.split("|")),
+            set(fillers["prepositions"]) | set(fillers["qualifiers"]) | set(fillers["common"])
+            | set(fillers["subject_negation"]) | set(fillers["subject_direct"])
+            | set(fillers["subject_only"]),
+        )
+        self.assertEqual(
+            set(check_doc_facts.NEGATION_FILLERS.split("|")),
+            set(fillers["prepositions"]) | set(fillers["qualifiers"]) | set(fillers["common"])
+            | set(fillers["subject_negation"]) | set(fillers["negation_direct"])
+            | set(fillers["negation_only"]),
+        )
+        raw_direct = check_doc_facts.DIRECT_FILLERS
+        prefix, suffix = "(?:(?:", r")\s+){0,6}"
+        self.assertTrue(raw_direct.startswith(prefix) and raw_direct.endswith(suffix))
+        direct_tokens = set(raw_direct[len(prefix):-len(suffix)].split("|"))
+        self.assertEqual(
+            direct_tokens,
+            set(fillers["prepositions"]) | set(fillers["qualifiers"]) | set(fillers["common"])
+            | set(fillers["subject_direct"]) | set(fillers["negation_direct"])
+            | set(fillers["direct_only"]) | set(history_fillers),
+        )
+
+    def _write_policy_root(self, directory: str, raw: dict) -> Path:
+        root = Path(directory)
+        (root / "Config").mkdir(parents=True, exist_ok=True)
+        (root / check_doc_facts.POLICY_PATH).write_text(
+            json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+        return root
+
+    def test_scan_uses_grammar_from_requested_root(self):
+        raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
+        raw["colour"]["grammar"]["history"].append({"text": "gestern"})
+        raw["documents"]["colour_files"] = ["Doc.md"]
+        raw["documents"]["colour_roots"] = []
+        raw["documents"]["colour_exclude"] = []
+        raw["documents"]["number_exclude"] = []
+        raw["numbers"]["rules"] = []
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._write_policy_root(directory, raw)
+            (root / "Doc.md").write_text(
+                "# Farbe\n\nDer Rahmen war gelb gestern.\n", encoding="utf-8")
+            self.assertEqual(check_doc_facts.scan(root), [])
+        self.assertNotIn("gestern", check_doc_facts.HISTORY_WORDS)
+        default = check_doc_facts.scan(
+            ROOT, overrides={"Docs/Sehhilfe-Modus-20261211.md":
+                             "# Farbe\n\nDer Rahmen war gelb gestern.\n"})
+        self.assertTrue(any("colour claim" in item for item in default), default)
+
+    def test_malformed_policy_reports_doc_facts_error(self):
+        raw = json.loads((ROOT / check_doc_facts.POLICY_PATH).read_text(encoding="utf-8"))
+        cases: dict[str, dict] = {}
+        missing = copy.deepcopy(raw)
+        del missing["colour"]["grammar"]["fillers"]["negation_only"]
+        cases["missing filler group"] = missing
+        bad_regex = copy.deepcopy(raw)
+        bad_regex["colour"]["patterns"][0] = "("
+        cases["bad regex"] = bad_regex
+        unknown = copy.deepcopy(raw)
+        unknown["colour"]["patterns"][3] += "{UNKNOWN}"
+        cases["unknown placeholder"] = unknown
+        for label, policy in cases.items():
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
+                root = self._write_policy_root(directory, policy)
+                with self.assertRaises(check_doc_facts.DocFactsError):
+                    check_doc_facts.scan(root)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    code = check_doc_facts.main(["--root", str(root)])
+                self.assertEqual(code, 1)
+                self.assertIn("DOC_FACTS_FAILED", out.getvalue())
 
 
 class DocFactsInjectionTests(unittest.TestCase):
