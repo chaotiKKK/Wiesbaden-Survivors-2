@@ -53,6 +53,33 @@ class RunnerLabelTests(unittest.TestCase):
             self.assertIn(needed, labels)
         self.assertNotIn("unreal-5.8", labels)
 
+    def test_shipped_workflow_skips_windows_job_when_runner_is_offline(self):
+        import yaml
+        workflow = yaml.safe_load(preflight.WORKFLOW_PATH.read_text(encoding="utf-8"))
+        jobs = workflow["jobs"]
+        self.assertIn("preflight", jobs)
+        self.assertEqual(jobs["preflight"]["runs-on"], "windows-latest")
+        self.assertIn("preflight", jobs["build"].get("needs", []))
+        self.assertIn("needs.preflight.outputs.runner_available == 'true'",
+                      jobs["build"].get("if", ""))
+        self.assertEqual(
+            jobs["preflight"]["outputs"]["runner_available"],
+            "${{ steps.runner.outputs.runner_available }}",
+        )
+        commands = "\n".join(str(step.get("run", "")) for step in jobs["preflight"]["steps"])
+        for needle in ("Tools.test_marker_palette", "Tools/bump_release.py --check",
+                       "Tools/package_windows_release.py --check-docs",
+                       "Tools/check_release_workflow.py", "/actions/runners",
+                       "runner_available=false", "GITHUB_STEP_SUMMARY"):
+            self.assertIn(needle, commands)
+
+    def test_python_tests_workflow_also_runs_for_tags(self):
+        import yaml
+        path = ROOT / ".github" / "workflows" / "python-tests.yml"
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        push = workflow.get("on", workflow.get(True))["push"]
+        self.assertIn("v*", push.get("tags", []))
+
 
 if __name__ == "__main__":
     unittest.main()

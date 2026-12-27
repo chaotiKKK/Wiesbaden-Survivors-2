@@ -288,6 +288,15 @@ class DeterministicPackagingTests(unittest.TestCase):
                 rows.append("%s  %d  %s" % (
                     hashlib.sha256(artifact.read_bytes()).hexdigest().upper(),
                     artifact.stat().st_size, name))
+            # The documented outer .sha256 is derived from the three archive
+            # digests; mirror that on the fake Dist fixture.
+            outer_lines = []
+            for row, name in zip(rows[:3], names[:3]):
+                outer_lines.append("%s *%s" % (row.split()[0], name))
+            outer_raw = ("\n".join(outer_lines) + "\n").encode("ascii")
+            (dist / names[-1]).write_bytes(outer_raw)
+            rows[-1] = "%s  %d  %s" % (
+                hashlib.sha256(outer_raw).hexdigest().upper(), len(outer_raw), names[-1])
             body = ("<!-- DIST_ARTIFACTS:BEGIN -->\n```text\n" + "\n".join(rows)
                     + "\n```\n<!-- DIST_ARTIFACTS:END -->\n")
             document = Path(tmp) / "README.md"
@@ -343,6 +352,39 @@ class DeterministicPackagingTests(unittest.TestCase):
             document.write_text(wrong_size, encoding="utf-8")
             problems = packaging.check_documented_artifacts(documents=[document], dist=dist)
             self.assertTrue(any("byte size mismatch" in item for item in problems), problems)
+
+            # Release asset metadata can replace the local Dist files for the
+            # hosted tag gate.  The outer .sha256 is reconstructed from the
+            # three archive digests, just like the published files.
+            document.write_text(body, encoding="utf-8")
+            version = packaging.VERSION
+            release_assets = [
+                {"name": "WiesbadenSurvivors2-%s-Windows-x64.zip" % version,
+                 "size": int(next(r for r in rows if r.endswith("WiesbadenSurvivors2-%s.zip" % version)).split()[1]),
+                 "digest": "sha256:" + next(r for r in rows if r.endswith("WiesbadenSurvivors2-%s.zip" % version)).split()[0].lower()},
+                {"name": "WiesbadenSurvivors2-%s-debug-symbols.zip" % version,
+                 "size": int(next(r for r in rows if r.endswith("-debug-symbols.zip")).split()[1]),
+                 "digest": "sha256:" + next(r for r in rows if r.endswith("-debug-symbols.zip")).split()[0].lower()},
+                {"name": "WiesbadenSurvivors2-%s-engine-extras.zip" % version,
+                 "size": int(next(r for r in rows if r.endswith("-engine-extras.zip")).split()[1]),
+                 "digest": "sha256:" + next(r for r in rows if r.endswith("-engine-extras.zip")).split()[0].lower()},
+            ]
+            manifest = Path(tmp) / "release-assets.json"
+            manifest.write_text(json.dumps({"assets": release_assets}), encoding="utf-8-sig")
+            self.assertEqual(
+                packaging.check_documented_artifacts(documents=[document], dist=dist,
+                                                     asset_manifest=manifest), [])
+            tampered = json.loads(manifest.read_text(encoding="utf-8-sig"))
+            tampered["assets"][1]["size"] += 1
+            manifest.write_text(json.dumps(tampered), encoding="utf-8-sig")
+            problems = packaging.check_documented_artifacts(documents=[document], dist=dist,
+                                                            asset_manifest=manifest)
+            self.assertTrue(any("byte size mismatch" in item for item in problems), problems)
+            missing_manifest = Path(tmp) / "missing.json"
+            missing_manifest.write_text(json.dumps({"assets": release_assets[:1]}), encoding="utf-8-sig")
+            problems = packaging.check_documented_artifacts(documents=[document], dist=dist,
+                                                            asset_manifest=missing_manifest)
+            self.assertTrue(any("missing in release manifest" in item for item in problems), problems)
 
     def test_manifest_and_outer_checksum_are_stable(self):
         with tempfile.TemporaryDirectory() as tmp:

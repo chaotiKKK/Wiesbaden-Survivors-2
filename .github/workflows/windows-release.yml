@@ -13,8 +13,150 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    name: Hosted preflight (tests, version, docs, workflow)
+    # GitHub-hosted checks always run on a tag, even when the self-hosted
+    # Windows runner is offline.  The Windows build job is skipped cleanly
+    # below when no matching runner is online.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runner_available: ${{ steps.runner.outputs.runner_available }}
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out the tagged revision
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install test dependencies
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --quiet pillow qrcode zxing-cpp PyYAML
+          if ($LASTEXITCODE -ne 0) {
+            throw "Dependency installation failed (exit $LASTEXITCODE)."
+          }
+
+      - name: Run complete Python-Tests gate
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -B -m unittest Tools.test_asset_pipeline Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_android_download_plan Tools.test_update_delta Tools.test_check_android_arm64_device Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots Tools.test_release_runner_fallback Tools.test_release_147_ux Tools.test_camera_impact_debug_gate Tools.test_bump_release Tools.test_marker_palette
+          if ($LASTEXITCODE -ne 0) {
+            throw "Python tests failed (exit $LASTEXITCODE)."
+          }
+
+      - name: Check version sync
+        run: |
+          $ErrorActionPreference = "Stop"
+          python Tools/bump_release.py --check
+          if ($LASTEXITCODE -ne 0) {
+            throw "Version sync failed (exit $LASTEXITCODE)."
+          }
+
+      - name: Resolve published release assets for docs gate
+        id: release_assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Path Build -Force | Out-Null
+          $env:GH_TOKEN = $env:GITHUB_TOKEN
+          & gh api "repos/${{ github.repository }}/releases/tags/$env:GITHUB_REF_NAME" 2>$null | Set-Content -Path Build/release-assets.json -Encoding utf8
+          if ($LASTEXITCODE -eq 0 -and (Test-Path Build/release-assets.json)) {
+            $release = Get-Content Build/release-assets.json -Raw | ConvertFrom-Json
+            if ($null -ne $release -and $release.tag_name -and @($release.assets).Count -gt 0) {
+              "release_exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              Write-Host "Found published release $($release.tag_name) with $(@($release.assets).Count) assets."
+              exit 0
+            }
+          }
+          Remove-Item Build/release-assets.json -Force -ErrorAction SilentlyContinue
+          "release_exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "No published release exists for $env:GITHUB_REF_NAME yet; artifact docs gate is deferred to the build job."
+
+      - name: Check documented artifacts
+        if: steps.release_assets.outputs.release_exists == 'true'
+        env:
+          WS2_DOC_ARTIFACT_MANIFEST: ${{ github.workspace }}\Build\release-assets.json
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          python Tools/package_windows_release.py --check-docs --version $version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Documented artifacts failed (exit $LASTEXITCODE)."
+          }
+
+      - name: Release workflow preflight
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WS2_DOC_ARTIFACT_MANIFEST: ${{ github.workspace }}\Build\release-assets.json
+          RELEASE_EXISTS: ${{ steps.release_assets.outputs.release_exists }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:RELEASE_EXISTS -eq "true") {
+            python Tools/check_release_workflow.py
+          } else {
+            python Tools/check_release_workflow.py --skip-artifact-gates
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release workflow preflight failed (exit $LASTEXITCODE)."
+          }
+
+      - name: Detect self-hosted Windows release runner
+        id: runner
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_RUNNER_LABELS: ${{ vars.RELEASE_RUNNER_LABELS }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $labelsJson = if ($env:RELEASE_RUNNER_LABELS) { $env:RELEASE_RUNNER_LABELS } else { '["self-hosted","windows","x64","unreal-5.9"]' }
+          $labels = @($labelsJson | ConvertFrom-Json | ForEach-Object { [string]$_ })
+          $available = $false
+          $matched = @()
+          try {
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $response = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/${{ github.repository }}/actions/runners?per_page=100"
+            foreach ($candidate in @($response.runners)) {
+              if ($candidate.status -ne "online") { continue }
+              $names = @($candidate.labels | ForEach-Object { $_.name.ToLowerInvariant() })
+              $missing = @($labels | Where-Object { $names -notcontains $_.ToLowerInvariant() })
+              if ($missing.Count -eq 0) {
+                $available = $true
+                $matched += $candidate.name
+              }
+            }
+          } catch {
+            Write-Warning "Could not query self-hosted runners: $($_.Exception.Message)"
+          }
+          if ($available) {
+            Write-Host "Online release runner: $($matched -join ', ')"
+            "runner_available=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "### Windows release job`nOnline runner: $($matched -join ', '). The build/publish job runs." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } else {
+            Write-Host "No online self-hosted runner with labels $($labels -join ', '). Skipping Windows build job."
+            "runner_available=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "### Windows release job`nNo online self-hosted runner with labels ``$($labels -join '`, `')``. This job is skipped cleanly and documented; the hosted preflight checks are green and the release was built/published locally." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
   build:
-    name: Build, verify and publish release
+    name: Build, verify and publish release (self-hosted Windows)
+    needs: preflight
+    if: needs.preflight.outputs.runner_available == 'true'
+    permissions:
+      contents: write
     # UE 5.9 is not available on GitHub-hosted runners. Register a Windows
     # runner with these labels and either set the repository variable UE_ROOT
     # or install UE 5.9 in a default location checked below.

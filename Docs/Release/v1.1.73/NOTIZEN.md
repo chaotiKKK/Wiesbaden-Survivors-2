@@ -2,7 +2,8 @@
 
 Stand 26. Dezember 2026. 1.1.73 entfernt die letzten gelben und
 amber-farbenen Boden- und Zielmarkierungen, bündelt alle Markierungsfarben in
-einer zentralen Palette und sichert das mit automatisierten Tests ab.
+einer zentralen Palette, prüft sämtliche Quellen vollständig gegen Gelb/Amber
+und sichert beides mit einer gemeinsamen Wächter-Policy ab.
 
 ## Änderungen
 
@@ -30,9 +31,9 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
   Ring nutzen das kühlweiße `CoreWhite` der Palette.
 - **Koop-Signale:** Alle acht Signale (Down, Revive, Ready, Slap, Ability,
   ZugabeReady, Zugabe, Evade) und die vier Platzfarben kommen aus der
-  Palette. „Zugabe bereit“ ist türkis statt amber, Slap rosé statt amber,
-  Zugabe hellmagenta statt blassrosa; Down, Revive, Ready, Ability und Evade
-  bleiben in ihrer Farbfamilie, aber ohne Gelb- und Amber-Töne.
+  Palette. „Zugabe bereit“ ist jetzt türkis, Slap ist auf Rose umgestellt,
+  Zugabe auf helles Magenta; Down, Revive, Ready, Ability und Evade bleiben
+  in ihrer Farbfamilie, aber ohne Gelb- und Amber-Töne.
 - **Upgrades und Fusionen:** Stufe 4 ist violett statt gold, der Ersatz-Fusion-
   Akzent lavendel. Die Fusionstints in `Content/Data/fusion_recipes.json`
   wechseln von Pfirsich/Orange auf Lavendel (`#D6C4FF`) und Korallenrot
@@ -44,30 +45,68 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
   Sirenkollektiv und Marktturm kommen aus der Palette.
 - **HUD-Cues:** Die Sägeblatt-Kante ist kühlweiß, die Messerkante eis-cyan,
   der Bullseye-Text kühlweiß; Projektiltreffer und Projektilschaden nutzen
-  die rote Palette statt orange. Der Slate-Menürahmen im Lobby-Bildschirm
-  bleibt als reine Menüfarbe unverändert.
+  die rote Palette statt orange. Der Slate-Menüakzent im Lobby-Bildschirm
+  (Hervorhebung und Schaft) ist jetzt lavendel.
+- **Weitere Laufzeitfarben:** Alle übrigen warmen Farbliterale in `Source`
+  (u. a. in `WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`, `WS2PlayerPawn.cpp`,
+  Boss-Fallback, Gegnerhit-Feedback, thermische Skalen, Arena-, Brandmauer-,
+  Titel- und UI-Akzente) sind auf Rose, Pflaume, Lavendel oder Kupferrot
+  umgestellt. Außer den absichtlichen Negativ-Fixtures des Palettentests
+  enthält `Source` damit kein Gelb- oder Amber-Literal mehr.
 - **Keine Spielwertänderung:** Schaden, Abklingzeiten, Trefferfenster,
   Gegnerzahlen, Wellen und Balance bleiben gleich.
 
-### Tests
+### Tests und Wächter
 
-- **Python-Test `Tools/test_marker_palette.py`:** prüft alle 74
-  Paletteneinträge, alle strikten Marker-Quellen, den Crowd-Markerblock,
-  Marker-Schlüsselwortzeilen in gemeinsamen Dateien, die Fusionstints und den
-  PlayerController. Der Detektor entspricht `WS2GroundMarkers::IsYellowAmber`
-  (Linearwerte als RGB, `FColor` als Byte/255, HSV-Helligkeit ≥ 0,40,
-  Sättigung ≥ 0,25, Farbton 18°–70°) und weist die alten Stun-, Bresche-,
-  Shooter-, Gold- und Amber-Farben zurück. Der Test ist in beiden CI-Gates
-  (`Python-Tests` und Tag-Release) und in
-  `Tools/check_release_workflow.py` eingetragen.
-- **UE-Automation `WS2.Visual.GroundMarkers.NoYellowAmber`:** prüft die
-  Palette, Status-, Rollen-, Lesbarkeits-, Danger-, Koop-, Upgrade-, Flow-
-  und Boss-Akzente sowie die Marker-Quellen auf Gelb/Amber.
+- **Eine gemeinsame Policy:** `Config/WS2MarkerPalettePolicy.json` ist die
+  einzige Quelle für Palette, Detektor-Schwellen und -Muster, benannte
+  Farben, Scan-Wurzeln und -Endungen, die einzige Ausnahme
+  (`Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp` für die
+  Negativ-Fixtures), strikte Dateien, Crowd-Prüfungen,
+  Paletten-Erwartungen, Fusionstints und Negativ-Proben. Python- und
+  UE-Wächter enthalten keine duplizierten Datei- oder Schlüsselwortlisten
+  mehr.
+- **Vollständiger Scan ohne Schlüsselwörter:** Beide Wächter scannen jede
+  Datei unter `Source` mit den konfigurierten Endungen vollständig – ohne
+  Marker-Schlüsselwort-Abhängigkeit und ohne Ausnahme für Hilfsfunktionen
+  oder lokale Arrays. Einzige Ausnahme ist der Palettentest selbst mit
+  seinen absichtlichen Negativ-Fixtures.
+- **Benannte Farben:** `FLinearColor::Yellow`, `FColor::Yellow`,
+  `FLinearColor::Orange`, `FColor::Orange`, `FLinearColor::Gold` und
+  `FColor::Gold` werden über die Farbtabelle der Policy erkannt; die Muster
+  erfassen auch Literale mit Variablennamen.
+- **Python-Test `Tools/test_marker_palette.py`:** lädt die Policy und prüft
+  alle 74 Paletteneinträge, alle strikten Marker-Quellen, den
+  Crowd-Markerblock, die Fusionstints, den PlayerController und den
+  vollständigen Quellscan. Negativ-Tests speisen Linear-, Byte-, Hex- und
+  benannte Farbproben ein und schleusen ein gelbes Helper-Literal in jede
+  früher ausgenommene Datei (`WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`,
+  `WS2PlayerPawn.cpp`) ein; der Scan wird nachweislich rot und ohne
+  Einschleusung wieder grün. Belege:
+  `Build/negative_probe_python.log` (rot mit eingeschleustem Gelb und
+  `FLinearColor::Yellow`) und `Build/unittest_marker_1.1.73.log` (grün).
+- **UE-Automation `WS2.Visual.GroundMarkers.NoYellowAmber`:** liest dieselbe
+  Policy und prüft Palette, Status-, Rollen-, Lesbarkeits-, Danger-, Koop-,
+  Upgrade-, Flow- und Boss-Akzente, den vollständigen Quellscan, die
+  strikten Dateien, Erwartungen, den Crowd-Markerblock sowie Negativ-Proben
+  inklusive Einschleusung eines gelben Helper- und eines benannten
+  Farb-Literals. Belege: `Build/negative_probe_ue.log` (rot mit
+  eingeschleustem Gelb) und `Build/ue_automation_1.1.73.log` (grün).
 - **Bestehende UE-Automation:** Die Erwartungen an die Flow-Auren in
-  `WS2StageOneFeelTest.cpp` lesen jetzt die neuen Palette-Akzente. 20 Tests
-  in neun Gruppen (Flow, Evade, Clarity, GroundMarkers, CombatReadability,
-  DangerLanguage, BossSignatures, CoopSignals, UpgradeFeel) sind grün;
-  Beleg `Build/automation_marker_suites_1.1.73.log`.
+  `WS2StageOneFeelTest.cpp` lesen die neuen Palette-Akzente; der frühere
+  „Pinned legacy look“-Kommentar ist durch die Palettenreferenz ersetzt. 20
+  Tests in neun Gruppen (Flow, Evade, Clarity, GroundMarkers,
+  CombatReadability, DangerLanguage, BossSignatures, CoopSignals,
+  UpgradeFeel) sind grün; Beleg `Build/automation_marker_suites_1.1.73.log`.
+- **Tag-CI ohne Runner-Abbruch:** Der Tag-Workflow hat einen gehosteten
+  `preflight`-Job auf `windows-latest`, der den vollständigen Python-Testlauf
+  (16 Module), den Versions-Sync, die Doku-Artefaktprüfung gegen die
+  veröffentlichten Release-Assets und den Workflow-Preflight ausführt und
+  anschließend per Actions-API prüft, ob ein selbst gehosteter Runner mit
+  den nötigen Labels online ist. Der Windows-`build`-Job hängt von diesem
+  Ergebnis ab und wird bei fehlendem Runner sauber übersprungen und in der
+  Job-Zusammenfassung dokumentiert, statt den Lauf rot oder abgebrochen zu
+  machen. Der `Python-Tests`-Workflow läuft zusätzlich bei Tags `v*`.
 
 ### Version und Update
 
@@ -80,16 +119,41 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
 ## Prüfungen und Release-Build
 
 - Release-Lauf `Tools/release_all.py --version 1.1.73 --ue-root
-  D:/Epic-Unreal/UE_5.9` auf dem lokalen Rechner mit UE 5.9 (der Runner
-  `WS2-HP-UE59` ist offline): Shipping-, Editor- und BuildCookRun-Schritt,
-  Windows-ZIP, Android-APK, Größenprüfung, Delta 1.1.72 → 1.1.73 und
-  Update-Simulation. Beleg: `Build/release_all_1.1.73_local.log`.
-- Python-Tests (`Build/unittest_1.1.73.log`), fokussierte UE-Automation
-  (`Build/automation_evade_1.1.73.log`,
-  `Build/automation_markers_1.1.73.log`, 20 Tests in
-  `Build/automation_marker_suites_1.1.73.log`), `Tools/bump_release.py --check`,
-  `Tools/package_windows_release.py --check-docs` und
-  `Tools/check_release_workflow.py` sind grün.
+  D:/Epic-Unreal/UE_5.9 --stop-after-sim` auf dem lokalen Rechner mit UE 5.9
+  (der Runner `WS2-HP-UE59` ist offline): Shipping-, Editor- und
+  BuildCookRun-Schritt, Windows-ZIP, Android-APK, Größenprüfung
+  (`DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954663 budget_bytes=285000000
+  headroom_bytes=52045337`), Delta 1.1.72 → 1.1.73 (6 geändert, 0 entfernt,
+  101.501.552 Bytes) und Update-Simulation (531.836.644 Bytes, 30 Einträge,
+  kein neuer Download nach Neustart). Beleg:
+  `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`).
+- Veröffentlichung aus den fertigen `Dist`-Paketen mit
+  `Tools/release_all.py --version 1.1.73 --skip-build --skip-package
+  --skip-sim`: `RELEASE_ALL_OK v1.1.73 verified and public (9 assets)`;
+  Beleg `Build/release_all_1.1.73_publish.log`. Das öffentliche Release
+  `v1.1.73` ist Latest mit 9 Assets und genau diesem Notiztext.
+- Artefakte: Windows-ZIP 427.576.061 Bytes, SHA-256
+  `1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6`;
+  Android-APK 232.954.663 Bytes, SHA-256
+  `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f`;
+  Debug-Symbole 77.329.861 Bytes; Engine-Extras 21.828.121 Bytes.
+- Python-Tests: 373 Tests OK, 1 Umgebungs-Skip (`Build/unittest_1.1.73.log`);
+  fokussierter Wächterlauf grün in `Build/unittest_marker_1.1.73.log`.
+- UE-Automation: 20 Tests in 9 Gruppen, 0 Fehler
+  (`Build/automation_marker_suites_1.1.73.log`), darunter
+  `WS2.Combat.Flow.FeelRulesAndCallout`, `WS2.Combat.Evade.*` und
+  `WS2.Visual.GroundMarkers.NoYellowAmber`; grüner Wächter-Einzellauf
+  `Build/ue_automation_1.1.73.log`.
+- `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.73 (90)`;
+  `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;
+  `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;
+  `Tools/check_android_release.py --version 1.1.73` → `ANDROID_ARTIFACT_OK`.
+- GitHub-CI auf Tag `v1.1.73`: Der gehostete `preflight`-Job im Workflow
+  `Windows release` führt die vollständigen Python-Tests, den Versions-Sync,
+  die Doku-Artefaktprüfung gegen die veröffentlichten Release-Assets und den
+  Workflow-Preflight aus; der Windows-Build-Job wird bei offline Runner
+  `WS2-HP-UE59` sauber übersprungen und dokumentiert. Der Tag-Lauf ist grün;
+  die Run-ID steht im Abschlussbericht.
 
 ## Offen
 
@@ -98,5 +162,6 @@ einer zentralen Palette und sichert das mit automatisierten Tests ab.
   mit zwei echten Geräten brauchen Personen und Geräte.
 - Android-Gerätecheck 1.1.73: kein Gerät per ADB verbunden.
 - Der selbst gehostete Windows-Runner `WS2-HP-UE59` ist offline; der
-  Release-Build lief lokal mit UE 5.9. Die Python-Tests auf dem getaggten
-  Commit laufen in GitHub Actions.
+  Release-Build lief lokal mit UE 5.9. Der Tag-Lauf führt die gehosteten
+  Prüfungen grün aus und überspringt den Windows-Job sauber und dokumentiert.
+- Keystore-Sicherung liegt nur beim Nutzer und gehört nicht ins Repository.

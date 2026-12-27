@@ -187,9 +187,9 @@ FLinearColor WS2BrandmauerFactions::EnemyTint(const FString& EnemyId)
 {
 	if (const FDef* Def = ForEnemy(EnemyId))
 	{
-		return Hex(Def->Tint, FLinearColor(0.72f, 0.58f, 0.34f));
+		return Hex(Def->Tint, FLinearColor(0.72f, 0.40f, 0.56f));
 	}
-	return FLinearColor(0.72f, 0.58f, 0.34f);
+	return FLinearColor(0.72f, 0.40f, 0.56f);
 }
 
 FLinearColor WS2BrandmauerFactions::PlateOf(const FString& Id)

@@ -1399,7 +1399,7 @@ private:
 	/** 0 track, 1 shield fill, 2 pulse/break ring, 3 shield sparks; existing cube/sphere layers. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BossShieldLayers;
-	/** Elite aura: dark outer rim and rotating amber-gold segments. */
+	/** Elite aura: dark outer rim and rotating lavender-violet segments. */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> EliteAuraOutlineLayer;
 	UPROPERTY()

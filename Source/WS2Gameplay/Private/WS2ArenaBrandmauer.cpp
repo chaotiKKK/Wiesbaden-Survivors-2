@@ -25,12 +25,12 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2BrandmauerArena, Log, All);
 
 namespace
 {
-	const FLinearColor Gold(1.0f, 0.74f, 0.34f);
+	const FLinearColor Gold(1.0f, 0.42f, 0.64f);
 	const FLinearColor DeepTeal(0.055f, 0.20f, 0.21f);
 	const FLinearColor BannerFabric(0.30f, 0.10f, 0.11f);
 	const FLinearColor Parchment(0.93f, 0.87f, 0.70f);
 	const FLinearColor Walnut(0.115f, 0.072f, 0.046f);
-	const FLinearColor Brass(0.62f, 0.44f, 0.18f);
+	const FLinearColor Brass(0.62f, 0.28f, 0.42f);
 
 	/**
 	 * Mod-owned Meshy mesh. Interchange keeps the glTF scene one folder deep, so
@@ -121,7 +121,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 		const double X = Inset + Span * (Index + 0.5) / Panels;
 		UStaticMeshComponent* Panel = AddBrandmauerProp(TEXT("light_wall"), PanelFallback,
 			FVector2D(X, 168.0), PanelMesh ? 0.55f : 0.16f, 0.f, 0.f,
-			Index % 2 == 0 ? Gold : FLinearColor(1.0f, 0.86f, 0.52f));
+			Index % 2 == 0 ? Gold : FLinearColor(1.0f, 0.46f, 0.74f));
 		if (Panel)
 		{
 			Panel->SetRelativeScale3D(PanelMesh ? FVector(0.55f) : FVector(0.12f, 0.55f, 0.95f));
@@ -219,7 +219,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 	{
 		const double X = Inset + Span * (Index + 0.5) / 4.0;
 		AddBrandmauerProp(TEXT("env_chandelier"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"),
-			FVector2D(X, Center.Y * 0.6), 0.35f, 0.f, 520.f, FLinearColor(1.0f, 0.82f, 0.48f));
+			FVector2D(X, Center.Y * 0.6), 0.35f, 0.f, 520.f, FLinearColor(1.0f, 0.44f, 0.72f));
 	}
 
 	// 9. Press tribune as a rim landmark in the south-east corner.

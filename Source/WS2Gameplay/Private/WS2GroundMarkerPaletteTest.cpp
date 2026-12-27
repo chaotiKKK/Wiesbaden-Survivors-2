@@ -5,6 +5,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Internationalization/Regex.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #include "WS2BossSignatures.h"
 #include "WS2CombatFeel.h"
@@ -18,7 +21,227 @@
 
 namespace
 {
-	bool HasYellowLiteral(const FString& Text, FString* OutLiteral = nullptr)
+	const TCHAR* PolicyRelativePath = TEXT("Config/WS2MarkerPalettePolicy.json");
+
+	struct FMarkerPolicy
+	{
+		int32 EntryCount = 0;
+		double MinValue = 0.0;
+		double MinSaturation = 0.0;
+		double HueMin = 0.0;
+		double HueMax = 0.0;
+		FString LinearPattern;
+		FString BytePattern;
+		FString HexPattern;
+		FString NamedPattern;
+		TMap<FString, FLinearColor> NamedColors;
+		TArray<FString> Roots;
+		TArray<FString> Extensions;
+		TArray<FString> ExcludedFiles;
+		TArray<FString> StrictFiles;
+		TArray<FString> PaletteExpectationFiles;
+		TMap<FString, TArray<FString>> PaletteExpectations;
+		TArray<FString> CrowdRequiredNeedles;
+		TArray<FString> CrowdRemovedTokens;
+		FString CrowdMarkerFunction;
+		FString FusionRecipes;
+		TArray<FString> NamedProbes;
+		TArray<FString> FormerlyExemptFiles;
+		FString LinearProbe;
+		FString ByteProbe;
+		FString HexProbe;
+		FString HelperProbe;
+	};
+
+	bool LoadProjectFile(const FString& Relative, FString& OutText)
+	{
+		return FFileHelper::LoadFileToString(OutText,
+			*FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / Relative));
+	}
+
+	bool ReadStringArray(const TSharedPtr<FJsonObject>& Obj, const FString& Field,
+		TArray<FString>& OutValues)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (!Obj.IsValid() || !Obj->TryGetArrayField(Field, Values) || !Values)
+		{
+			return false;
+		}
+		for (const TSharedPtr<FJsonValue>& Value : *Values)
+		{
+			if (!Value.IsValid())
+			{
+				return false;
+			}
+			OutValues.Add(Value->AsString());
+		}
+		return true;
+	}
+
+	bool ReadStringMap(const TSharedPtr<FJsonObject>& Obj, const FString& Field,
+		TMap<FString, TArray<FString>>& OutMap)
+	{
+		const TSharedPtr<FJsonObject>* MapObj = nullptr;
+		if (!Obj.IsValid() || !Obj->TryGetObjectField(Field, MapObj) || !MapObj || !MapObj->IsValid())
+		{
+			return false;
+		}
+		for (const auto& Pair : (*MapObj)->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			if (!(*MapObj)->TryGetArrayField(Pair.Key, Values) || !Values)
+			{
+				return false;
+			}
+			TArray<FString> Items;
+			for (const TSharedPtr<FJsonValue>& Value : *Values)
+			{
+				if (!Value.IsValid())
+				{
+					return false;
+				}
+				Items.Add(Value->AsString());
+			}
+			OutMap.Add(FString(*Pair.Key), MoveTemp(Items));
+		}
+		return true;
+	}
+
+	bool LoadPolicy(FMarkerPolicy& Out, TArray<FString>& OutErrors)
+	{
+		FString Json;
+		if (!LoadProjectFile(PolicyRelativePath, Json))
+		{
+			OutErrors.Add(FString::Printf(TEXT("cannot read shared marker policy %s"), PolicyRelativePath));
+			return false;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<TCHAR>> Reader = TJsonReaderFactory<TCHAR>::Create(Json);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			OutErrors.Add(TEXT("shared marker policy is not valid JSON"));
+			return false;
+		}
+
+		const TSharedPtr<FJsonObject>* PaletteObj = nullptr;
+		const TSharedPtr<FJsonObject>* DetectorObj = nullptr;
+		const TSharedPtr<FJsonObject>* ScanObj = nullptr;
+		const TSharedPtr<FJsonObject>* ProbesObj = nullptr;
+		if (!Root->TryGetObjectField(TEXT("palette"), PaletteObj) || !PaletteObj
+			|| !Root->TryGetObjectField(TEXT("detector"), DetectorObj) || !DetectorObj
+			|| !Root->TryGetObjectField(TEXT("scan"), ScanObj) || !ScanObj
+			|| !Root->TryGetObjectField(TEXT("negative_probes"), ProbesObj) || !ProbesObj)
+		{
+			OutErrors.Add(TEXT("shared marker policy is missing a required section"));
+			return false;
+		}
+		double EntryCount = 0.0;
+		if (!(*PaletteObj)->TryGetNumberField(TEXT("entry_count"), EntryCount))
+		{
+			OutErrors.Add(TEXT("shared marker policy has no palette.entry_count"));
+			return false;
+		}
+		Out.EntryCount = static_cast<int32>(EntryCount);
+		if (!(*DetectorObj)->TryGetNumberField(TEXT("min_value"), Out.MinValue)
+			|| !(*DetectorObj)->TryGetNumberField(TEXT("min_saturation"), Out.MinSaturation)
+			|| !(*DetectorObj)->TryGetNumberField(TEXT("hue_min_degrees"), Out.HueMin)
+			|| !(*DetectorObj)->TryGetNumberField(TEXT("hue_max_degrees"), Out.HueMax)
+			|| !(*DetectorObj)->TryGetStringField(TEXT("linear_pattern"), Out.LinearPattern)
+			|| !(*DetectorObj)->TryGetStringField(TEXT("byte_pattern"), Out.BytePattern)
+			|| !(*DetectorObj)->TryGetStringField(TEXT("hex_pattern"), Out.HexPattern)
+			|| !(*DetectorObj)->TryGetStringField(TEXT("named_pattern"), Out.NamedPattern))
+		{
+			OutErrors.Add(TEXT("shared marker policy detector thresholds or patterns are missing"));
+			return false;
+		}
+		const TSharedPtr<FJsonObject>* NamedObj = nullptr;
+		if (!(*DetectorObj)->TryGetObjectField(TEXT("named_colors"), NamedObj) || !NamedObj || !NamedObj->IsValid())
+		{
+			OutErrors.Add(TEXT("shared marker policy has no detector.named_colors"));
+			return false;
+		}
+		for (const auto& Pair : (*NamedObj)->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			if (!(*NamedObj)->TryGetArrayField(Pair.Key, Values) || !Values || Values->Num() < 3)
+			{
+				OutErrors.Add(FString::Printf(TEXT("shared marker policy named_colors.%s is invalid"), *Pair.Key));
+				return false;
+			}
+			Out.NamedColors.Add(FString(*Pair.Key), FLinearColor(
+				static_cast<float>((*Values)[0]->AsNumber()),
+				static_cast<float>((*Values)[1]->AsNumber()),
+				static_cast<float>((*Values)[2]->AsNumber()), 1.f));
+		}
+
+		if (!ReadStringArray(*ScanObj, TEXT("roots"), Out.Roots)
+			|| !ReadStringArray(*ScanObj, TEXT("extensions"), Out.Extensions)
+			|| !ReadStringArray(*ScanObj, TEXT("excluded_files"), Out.ExcludedFiles)
+			|| !ReadStringArray(*ScanObj, TEXT("strict_files"), Out.StrictFiles)
+			|| !ReadStringArray(*ScanObj, TEXT("crowd_required_needles"), Out.CrowdRequiredNeedles)
+			|| !ReadStringArray(*ScanObj, TEXT("crowd_removed_tokens"), Out.CrowdRemovedTokens)
+			|| !(*ScanObj)->TryGetStringField(TEXT("crowd_marker_function"), Out.CrowdMarkerFunction)
+			|| !(*ScanObj)->TryGetStringField(TEXT("fusion_recipes"), Out.FusionRecipes)
+			|| !ReadStringMap(*ScanObj, TEXT("palette_expectations"), Out.PaletteExpectations))
+		{
+			OutErrors.Add(TEXT("shared marker policy scan lists or rules are incomplete"));
+			return false;
+		}
+		for (const auto& Pair : Out.PaletteExpectations)
+		{
+			Out.PaletteExpectationFiles.Add(Pair.Key);
+		}
+		Out.PaletteExpectationFiles.Sort();
+
+		if (!ReadStringArray(*ProbesObj, TEXT("named"), Out.NamedProbes)
+			|| !ReadStringArray(*ProbesObj, TEXT("formerly_exempt_files"), Out.FormerlyExemptFiles)
+			|| !(*ProbesObj)->TryGetStringField(TEXT("linear"), Out.LinearProbe)
+			|| !(*ProbesObj)->TryGetStringField(TEXT("byte"), Out.ByteProbe)
+			|| !(*ProbesObj)->TryGetStringField(TEXT("hex"), Out.HexProbe)
+			|| !(*ProbesObj)->TryGetStringField(TEXT("helper"), Out.HelperProbe))
+		{
+			OutErrors.Add(TEXT("shared marker policy negative probes are incomplete"));
+			return false;
+		}
+		return true;
+	}
+
+	bool PolicyIsYellowAmber(double Red, double Green, double Blue, const FMarkerPolicy& Policy)
+	{
+		const double High = FMath::Max3(Red, Green, Blue);
+		const double Low = FMath::Min3(Red, Green, Blue);
+		const double Delta = High - Low;
+		if (Delta <= 1e-6)
+		{
+			return false;
+		}
+		const double Saturation = High > 0.0 ? Delta / High : 0.0;
+		double Hue;
+		if (High == Red)
+		{
+			Hue = 60.0 * FMath::Fmod((Green - Blue) / Delta, 6.0);
+			if (Hue < 0.0)
+			{
+				Hue += 360.0;
+			}
+		}
+		else if (High == Green)
+		{
+			Hue = 60.0 * (((Blue - Red) / Delta) + 2.0);
+		}
+		else
+		{
+			Hue = 60.0 * (((Red - Green) / Delta) + 4.0);
+		}
+		if (Hue < 0.0)
+		{
+			Hue += 360.0;
+		}
+		return High >= Policy.MinValue && Saturation >= Policy.MinSaturation
+			&& Hue >= Policy.HueMin && Hue <= Policy.HueMax;
+	}
+
+	bool HasYellowLiteral(const FString& Text, const FMarkerPolicy& Policy, FString* OutLiteral = nullptr)
 	{
 		auto Remember = [OutLiteral](const FString& Literal)
 		{
@@ -28,17 +251,13 @@ namespace
 			}
 		};
 		{
-			FRegexMatcher Matcher(FRegexPattern(TEXT(
-				"FLinearColor\\s*\\(\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?\\s*,\\s*"
-				"([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?\\s*,\\s*"
-				"([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?")), Text);
+			FRegexMatcher Matcher(FRegexPattern(Policy.LinearPattern), Text);
 			while (Matcher.FindNext())
 			{
-				const FLinearColor Value(
-					FCString::Atof(*Matcher.GetCaptureGroup(1)),
-					FCString::Atof(*Matcher.GetCaptureGroup(2)),
-					FCString::Atof(*Matcher.GetCaptureGroup(3)));
-				if (WS2GroundMarkers::IsYellowAmber(Value))
+				const double Red = FCString::Atof(*Matcher.GetCaptureGroup(1));
+				const double Green = FCString::Atof(*Matcher.GetCaptureGroup(2));
+				const double Blue = FCString::Atof(*Matcher.GetCaptureGroup(3));
+				if (PolicyIsYellowAmber(Red, Green, Blue, Policy))
 				{
 					Remember(Matcher.GetCaptureGroup(0));
 					return true;
@@ -46,15 +265,13 @@ namespace
 			}
 		}
 		{
-			FRegexMatcher Matcher(FRegexPattern(TEXT(
-				"\\bFColor\\s*\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)")), Text);
+			FRegexMatcher Matcher(FRegexPattern(Policy.BytePattern), Text);
 			while (Matcher.FindNext())
 			{
-				const FLinearColor Value(
-					FCString::Atoi(*Matcher.GetCaptureGroup(1)) / 255.f,
-					FCString::Atoi(*Matcher.GetCaptureGroup(2)) / 255.f,
-					FCString::Atoi(*Matcher.GetCaptureGroup(3)) / 255.f);
-				if (WS2GroundMarkers::IsYellowAmber(Value))
+				const double Red = FCString::Atoi(*Matcher.GetCaptureGroup(1)) / 255.0;
+				const double Green = FCString::Atoi(*Matcher.GetCaptureGroup(2)) / 255.0;
+				const double Blue = FCString::Atoi(*Matcher.GetCaptureGroup(3)) / 255.0;
+				if (PolicyIsYellowAmber(Red, Green, Blue, Policy))
 				{
 					Remember(Matcher.GetCaptureGroup(0));
 					return true;
@@ -62,15 +279,25 @@ namespace
 			}
 		}
 		{
-			FRegexMatcher Matcher(FRegexPattern(TEXT("\\b(?:FLinearColor|FColor)::(?:Yellow|Orange|Gold)\\b")), Text);
-			if (Matcher.FindNext())
+			FRegexMatcher Matcher(FRegexPattern(Policy.NamedPattern), Text);
+			while (Matcher.FindNext())
 			{
-				Remember(Matcher.GetCaptureGroup(0));
-				return true;
+				const FString Name = Matcher.GetCaptureGroup(1);
+				const FLinearColor* Named = Policy.NamedColors.Find(Name);
+				if (!Named)
+				{
+					Remember(Matcher.GetCaptureGroup(0));
+					return true;
+				}
+				if (PolicyIsYellowAmber(Named->R, Named->G, Named->B, Policy))
+				{
+					Remember(Matcher.GetCaptureGroup(0));
+					return true;
+				}
 			}
 		}
 		{
-			FRegexMatcher Matcher(FRegexPattern(TEXT("#([0-9A-Fa-f]{6})\\b")), Text);
+			FRegexMatcher Matcher(FRegexPattern(Policy.HexPattern), Text);
 			while (Matcher.FindNext())
 			{
 				const FString Hex = Matcher.GetCaptureGroup(1);
@@ -89,7 +316,7 @@ namespace
 				const int32 Red = Nibble(Hex[0]) * 16 + Nibble(Hex[1]);
 				const int32 Green = Nibble(Hex[2]) * 16 + Nibble(Hex[3]);
 				const int32 Blue = Nibble(Hex[4]) * 16 + Nibble(Hex[5]);
-				if (WS2GroundMarkers::IsYellowAmber(FLinearColor(Red / 255.f, Green / 255.f, Blue / 255.f)))
+				if (PolicyIsYellowAmber(Red / 255.0, Green / 255.0, Blue / 255.0, Policy))
 				{
 					Remember(Matcher.GetCaptureGroup(0));
 					return true;
@@ -99,10 +326,60 @@ namespace
 		return false;
 	}
 
-	bool LoadProjectFile(const FString& Relative, FString& OutText)
+	void ScanProjectFiles(const FMarkerPolicy& Policy,
+		const TMap<FString, FString>& Overrides, TArray<FString>& OutErrors)
 	{
-		return FFileHelper::LoadFileToString(OutText,
-			*FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / Relative));
+		TSet<FString> Excluded;
+		for (const FString& Relative : Policy.ExcludedFiles)
+		{
+			Excluded.Add(Relative);
+		}
+		TSet<FString> Seen;
+		auto ScanRelative = [&](const FString& Relative)
+		{
+			if (Excluded.Contains(Relative) || Seen.Contains(Relative))
+			{
+				return;
+			}
+			Seen.Add(Relative);
+			FString Text;
+			if (const FString* Injected = Overrides.Find(Relative))
+			{
+				Text = *Injected;
+			}
+			else if (!LoadProjectFile(Relative, Text))
+			{
+				OutErrors.Add(FString::Printf(TEXT("cannot read %s"), *Relative));
+				return;
+			}
+			FString Literal;
+			if (HasYellowLiteral(Text, Policy, &Literal))
+			{
+				OutErrors.Add(FString::Printf(TEXT("%s contains a yellow/amber literal (%s)"),
+					*Relative, *Literal));
+			}
+		};
+		for (const FString& RootRelative : Policy.Roots)
+		{
+			const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / RootRelative);
+			for (const FString& Extension : Policy.Extensions)
+			{
+				TArray<FString> Files;
+				IFileManager::Get().FindFilesRecursive(Files, *Root,
+					*FString::Printf(TEXT("*%s"), *Extension), true, false);
+				for (const FString& File : Files)
+				{
+					FString Relative = File;
+					FPaths::MakePathRelativeTo(Relative, *FPaths::ProjectDir());
+					Relative.ReplaceInline(TEXT("\\"), TEXT("/"));
+					ScanRelative(Relative);
+				}
+			}
+		}
+		for (const FString& Relative : Policy.StrictFiles)
+		{
+			ScanRelative(Relative);
+		}
 	}
 
 	bool FindFunctionBlock(const FString& Text, const FString& Signature, FString& OutBlock)
@@ -147,19 +424,38 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 	using namespace WS2GroundMarkers;
 	using WS2GroundMarkers::EColor;
 
-	TestTrue(TEXT("detector rejects the old stun amber"),
-		IsYellowAmber(FLinearColor(1.00f, 0.74f, 0.06f)));
-	TestTrue(TEXT("detector rejects the old Bresche amber"),
-		IsYellowAmber(FLinearColor(1.00f, 0.70f, 0.22f)));
-	TestTrue(TEXT("detector rejects the old gold tier"),
-		IsYellowAmber(FLinearColor(1.00f, 0.74f, 0.26f)));
-	TestFalse(TEXT("detector accepts the orange-red burn ring"),
-		IsYellowAmber(FLinearColor(1.00f, 0.24f, 0.03f)));
-	TestFalse(TEXT("detector accepts the ice-cyan stun ring"),
-		IsYellowAmber(FLinearColor(0.35f, 0.90f, 1.00f)));
+	FMarkerPolicy Policy;
+	TArray<FString> PolicyErrors;
+	if (!LoadPolicy(Policy, PolicyErrors))
+	{
+		for (const FString& Error : PolicyErrors)
+		{
+			AddError(Error);
+		}
+		return false;
+	}
+	TestEqual(TEXT("policy excludes only the palette test negative fixtures"),
+		Policy.ExcludedFiles.Num(), 1);
+	if (Policy.ExcludedFiles.Num() == 1)
+	{
+		TestEqual(TEXT("only the palette test is excluded"),
+			Policy.ExcludedFiles[0],
+			FString(TEXT("Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp")));
+	}
+
+	TestTrue(TEXT("runtime detector matches policy on old stun amber"),
+		IsYellowAmber(FLinearColor(1.00f, 0.74f, 0.06f)) == PolicyIsYellowAmber(1.00, 0.74, 0.06, Policy));
+	TestTrue(TEXT("policy detector rejects the old Bresche amber"),
+		PolicyIsYellowAmber(1.00, 0.70, 0.22, Policy));
+	TestTrue(TEXT("policy detector rejects the old gold tier"),
+		PolicyIsYellowAmber(1.00, 0.74, 0.26, Policy));
+	TestFalse(TEXT("policy detector accepts the orange-red burn ring"),
+		PolicyIsYellowAmber(1.00, 0.24, 0.03, Policy));
+	TestFalse(TEXT("policy detector accepts the ice-cyan stun ring"),
+		PolicyIsYellowAmber(0.35, 0.90, 1.00, Policy));
 
 	const int32 EntryCount = static_cast<int32>(EColor::Count);
-	TestEqual(TEXT("palette keeps all 74 entries"), EntryCount, 74);
+	TestEqual(TEXT("palette keeps the configured entry count"), EntryCount, Policy.EntryCount);
 	for (int32 Index = 0; Index < EntryCount; ++Index)
 	{
 		const FLinearColor& Entry = Color(static_cast<EColor>(Index));
@@ -256,84 +552,103 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 			IsYellowAmber(WS2BossSignatures::At(SignatureIndex).Accent));
 	}
 
-	// Every marker-owned source file must stay free of yellow/amber literals.
-	const TArray<FString> StrictFiles = {
-		TEXT("Source/WS2Core/Private/WS2GroundMarkers.cpp"),
-		TEXT("Source/WS2Core/Private/WS2CombatFeel.cpp"),
-		TEXT("Source/WS2Core/Private/WS2DangerLanguage.cpp"),
-		TEXT("Source/WS2Core/Private/WS2CoopSignals.cpp"),
-		TEXT("Source/WS2Core/Private/WS2UpgradeFeel.cpp"),
-		TEXT("Source/WS2Core/Private/WS2BossSignatures.cpp"),
-		TEXT("Source/WS2Core/Private/WS2FlowFeel.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2HeroAbility.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2PlayerEvade.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2DangerRender.cpp"),
-		TEXT("Source/WS2Gameplay/Private/WS2EnemyMeleeRender.cpp"),
-		TEXT("Content/Data/fusion_recipes.json"),
-	};
-	for (const FString& Relative : StrictFiles)
+	// Strict marker sources and every scanned source file come from the policy.
+	for (const FString& Relative : Policy.StrictFiles)
 	{
 		FString Text;
-		if (!TestTrue(*FString::Printf(TEXT("read %s"), *Relative), LoadProjectFile(Relative, Text)))
+		if (!TestTrue(*FString::Printf(TEXT("read strict %s"), *Relative), LoadProjectFile(Relative, Text)))
 		{
 			continue;
 		}
 		FString Literal;
-		const bool bYellow = HasYellowLiteral(Text, &Literal);
 		TestFalse(*FString::Printf(TEXT("%s contains a yellow/amber literal (%s)"), *Relative, *Literal),
-			bYellow);
+			HasYellowLiteral(Text, Policy, &Literal));
+	}
+	{
+		TArray<FString> ScanErrors;
+		ScanProjectFiles(Policy, TMap<FString, FString>(), ScanErrors);
+		TestEqual(TEXT("complete project scan has no yellow/amber literals"), ScanErrors.Num(), 0);
+		for (const FString& Error : ScanErrors)
+		{
+			AddError(Error);
+		}
 	}
 
-	// No other source file outside the documented non-marker allowlist may
-	// contain a yellow/amber literal.
+	// Negative probes: each literal form and named colour must be flagged.
+	for (const FString& Probe : Policy.NamedProbes)
 	{
-		const TSet<FString> AllowList = {
-			TEXT("Source/WS2Core/Private/WS2ArenaAtmosphere.cpp"),
-			TEXT("Source/WS2Core/Private/WS2Data.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2Arena.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2ArenaBrandmauer.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2BossDefeatRender.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2BrandmauerFactions.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2BrandmauerScreen.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2Crowd.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2FriendlyProjectileRender.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2PlayerController.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2PlayerPawn.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2TitleInvasionAlpha.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2TitleMenu.cpp"),
-			TEXT("Source/WS2Gameplay/Private/WS2WeaponVisualProfile.cpp"),
-			TEXT("Source/WS2UI/Private/SWS2FocusButton.cpp"),
-			TEXT("Source/WS2UI/Private/WS2Hud.cpp"),
-			TEXT("Source/WS2UI/Private/WS2InterfaceStyle.cpp"),
-		};
-		TArray<FString> Files;
-		const FString SourceRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Source"));
-		IFileManager::Get().FindFilesRecursive(Files, *SourceRoot, TEXT("*.cpp"), true, false);
-		IFileManager::Get().FindFilesRecursive(Files, *SourceRoot, TEXT("*.h"), true, false);
-		for (const FString& File : Files)
+		FString Literal;
+		TestTrue(*FString::Printf(TEXT("named probe %s is rejected"), *Probe),
+			HasYellowLiteral(Probe, Policy, &Literal));
+	}
+	TestTrue(TEXT("linear probe is rejected"), HasYellowLiteral(Policy.LinearProbe, Policy));
+	TestTrue(TEXT("byte probe is rejected"), HasYellowLiteral(Policy.ByteProbe, Policy));
+	TestTrue(TEXT("hex probe is rejected"), HasYellowLiteral(Policy.HexProbe, Policy));
+
+	// Injecting the helper yellow literal into each formerly exempt file must make the scan red.
+	for (const FString& Relative : Policy.FormerlyExemptFiles)
+	{
+		FString Original;
+		if (!TestTrue(*FString::Printf(TEXT("read formerly exempt %s"), *Relative),
+			LoadProjectFile(Relative, Original)))
 		{
-			FString Relative = File;
-			FPaths::MakePathRelativeTo(Relative, *FPaths::ProjectDir());
-			Relative.ReplaceInline(TEXT("\\"), TEXT("/"));
-			if (Relative == TEXT("Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp"))
+			continue;
+		}
+		TestFalse(*FString::Printf(TEXT("%s is clean without injection"), *Relative),
+			HasYellowLiteral(Original, Policy));
+		TMap<FString, FString> Overrides;
+		Overrides.Add(Relative, Original + TEXT("\n") + Policy.HelperProbe + TEXT("\n"));
+		TArray<FString> InjectedErrors;
+		ScanProjectFiles(Policy, Overrides, InjectedErrors);
+		bool bFoundRelative = false;
+		for (const FString& Error : InjectedErrors)
+		{
+			if (Error.Contains(Relative))
 			{
-				continue; // intentional negative fixtures that prove the detector rejects amber
+				bFoundRelative = true;
+				break;
 			}
-			if (AllowList.Contains(Relative))
+		}
+		TestTrue(*FString::Printf(TEXT("injected helper yellow literal turns scan red for %s"), *Relative),
+			bFoundRelative);
+	}
+	if (Policy.FormerlyExemptFiles.Num() > 0 && Policy.NamedProbes.Num() > 0)
+	{
+		const FString& Target = Policy.FormerlyExemptFiles[0];
+		FString Original;
+		if (TestTrue(TEXT("read named probe target"), LoadProjectFile(Target, Original)))
+		{
+			TMap<FString, FString> Overrides;
+			Overrides.Add(Target, Original + TEXT("\nstatic const auto WS2NamedProbe = ")
+				+ Policy.NamedProbes[0] + TEXT(";\n"));
+			TArray<FString> InjectedErrors;
+			ScanProjectFiles(Policy, Overrides, InjectedErrors);
+			bool bFoundTarget = false;
+			for (const FString& Error : InjectedErrors)
 			{
-				continue;
+				if (Error.Contains(Target))
+				{
+					bFoundTarget = true;
+					break;
+				}
 			}
-			FString Text;
-			if (!FFileHelper::LoadFileToString(Text, *File))
-			{
-				continue;
-			}
-			FString Literal;
-			const bool bYellow = HasYellowLiteral(Text, &Literal);
-			TestFalse(*FString::Printf(TEXT("%s contains a yellow/amber literal (%s)"), *Relative, *Literal),
-				bYellow);
+			TestTrue(TEXT("injected named colour turns scan red"), bFoundTarget);
+		}
+	}
+
+	// Palette usage expectations from the policy.
+	for (const FString& Relative : Policy.PaletteExpectationFiles)
+	{
+		FString Text;
+		if (!TestTrue(*FString::Printf(TEXT("read expectation file %s"), *Relative),
+			LoadProjectFile(Relative, Text)))
+		{
+			continue;
+		}
+		for (const FString& Needle : Policy.PaletteExpectations[Relative])
+		{
+			TestTrue(*FString::Printf(TEXT("%s reads %s"), *Relative, *Needle),
+				Text.Contains(Needle));
 		}
 	}
 
@@ -344,94 +659,21 @@ bool FWS2GroundMarkerPaletteTest::RunTest(const FString& Parameters)
 		{
 			FString MarkerBlock;
 			if (TestTrue(TEXT("find EnsureEnemyStatusMeshes"),
-				FindFunctionBlock(CrowdText, TEXT("void AWS2Crowd::EnsureEnemyStatusMeshes()"), MarkerBlock)))
+				FindFunctionBlock(CrowdText, Policy.CrowdMarkerFunction, MarkerBlock)))
 			{
 				FString Literal;
-				const bool bYellow = HasYellowLiteral(MarkerBlock, &Literal);
 				TestFalse(*FString::Printf(TEXT("Crowd marker block has a yellow/amber literal (%s)"), *Literal),
-					bYellow);
-				for (const TCHAR* Needle : {
-					TEXT("WS2GroundMarkers::StatusRing(Type)"),
-					TEXT("WS2GroundMarkers::StatusSpark(Type)"),
-					TEXT("WS2GroundMarkers::StatusGlyph(Type)"),
-					TEXT("WS2GroundMarkers::EColor::BrescheFill"),
-					TEXT("WS2GroundMarkers::EColor::BossShieldDark") })
+					HasYellowLiteral(MarkerBlock, Policy, &Literal));
+				for (const FString& Needle : Policy.CrowdRequiredNeedles)
 				{
-					TestTrue(*FString::Printf(TEXT("Crowd marker block reads %s"), Needle),
+					TestTrue(*FString::Printf(TEXT("Crowd marker block reads %s"), *Needle),
 						MarkerBlock.Contains(Needle));
 				}
 			}
-			TestFalse(TEXT("legacy Crowd marker palette arrays stay removed"),
-				CrowdText.Contains(TEXT("RingColors")) || CrowdText.Contains(TEXT("SparkColors"))
-				|| CrowdText.Contains(TEXT("GlyphColors")));
-		}
-	}
-
-	// Remaining non-marker colours in shared gameplay files must not sit on a
-	// marker, line, ring or cue line.
-	auto CheckKeywordLines = [this](const FString& Relative, const FString& KeywordPattern)
-	{
-		FString Text;
-		if (!TestTrue(*FString::Printf(TEXT("read %s"), *Relative), LoadProjectFile(Relative, Text)))
-		{
-			return;
-		}
-		TArray<FString> Lines;
-		Text.ParseIntoArrayLines(Lines, false);
-		const FRegexPattern KeywordRegex(KeywordPattern);
-		for (int32 LineIndex = 0; LineIndex < Lines.Num(); ++LineIndex)
-		{
-			const FString& Line = Lines[LineIndex];
-			FString Literal;
-			if (!HasYellowLiteral(Line, &Literal))
+			for (const FString& Removed : Policy.CrowdRemovedTokens)
 			{
-				continue;
-			}
-			FRegexMatcher KeywordMatcher(KeywordRegex, Line);
-			if (KeywordMatcher.FindNext())
-			{
-				AddError(FString::Printf(TEXT("%s:%d yellow/amber marker keyword colour %s"),
-					*Relative, LineIndex + 1, *Literal));
-			}
-		}
-	};
-	const FString MarkerKeyword = TEXT(
-		"(?i)(marker|ring|bresche|status|glyph|spark|shield|danger|telegraph|"
-		"warning|target|aura|cue|signal|emblem|zone|arrow|upgrade|flow|role|corewhite|shotcore)");
-	CheckKeywordLines(TEXT("Source/WS2Gameplay/Private/WS2Crowd.cpp"), MarkerKeyword);
-	CheckKeywordLines(TEXT("Source/WS2Gameplay/Private/WS2PlayerPawn.cpp"), MarkerKeyword);
-	CheckKeywordLines(TEXT("Source/WS2Gameplay/Private/WS2BossDefeatRender.cpp"),
-		TEXT("(?i)(ring|marker|bresche|status|glyph|shield|target|aura)"));
-
-	// PlayerController is scanned strictly except for the Slate menu highlight.
-	{
-		FString Text;
-		if (TestTrue(TEXT("read WS2PlayerController.cpp"),
-			LoadProjectFile(TEXT("Source/WS2Gameplay/Private/WS2PlayerController.cpp"), Text)))
-		{
-			TArray<FString> Lines;
-			Text.ParseIntoArrayLines(Lines, false);
-			for (int32 LineIndex = 0; LineIndex < Lines.Num(); ++LineIndex)
-			{
-				FString Literal;
-				if (!HasYellowLiteral(Lines[LineIndex], &Literal))
-				{
-					continue;
-				}
-				bool bMenuHighlight = false;
-				if (Lines[LineIndex].Contains(TEXT("FLinearColor::Transparent")))
-				{
-					for (int32 ContextIndex = FMath::Max(0, LineIndex - 3); ContextIndex <= LineIndex; ++ContextIndex)
-					{
-						if (Lines[ContextIndex].Contains(TEXT("BorderBackgroundColor_Lambda")))
-						{
-							bMenuHighlight = true;
-							break;
-						}
-					}
-				}
-				TestTrue(*FString::Printf(TEXT("PlayerController line %d has no yellow marker/cue literal (%s)"),
-					LineIndex + 1, *Literal), bMenuHighlight);
+				TestFalse(*FString::Printf(TEXT("legacy Crowd marker palette token %s stays removed"), *Removed),
+					CrowdText.Contains(Removed));
 			}
 		}
 	}

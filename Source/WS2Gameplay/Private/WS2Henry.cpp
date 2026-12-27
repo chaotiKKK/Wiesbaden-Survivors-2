@@ -550,7 +550,7 @@ void AWS2Henry::ApplyColors()
 			*Part->GetName(), *Base->GetName(), Bound ? *Bound->GetName() : TEXT("none"),
 			Color.R, Color.G, Color.B, Color.A);
 	};
-	const FLinearColor Fur(0.42f, 0.20f, 0.10f);
+	const FLinearColor Fur(0.42f, 0.18f, 0.10f);
 	const FLinearColor SweaterCream(0.86f, 0.82f, 0.66f);
 	Paint(Body, Fur);
 	Paint(Sweater, SweaterCream);

@@ -2108,7 +2108,7 @@ namespace
 				.BorderBackgroundColor_Lambda([Lobby, Index]() -> FSlateColor
 				{
 					return Lobby->HeroIndex == Index
-						? FLinearColor(0.93f, 0.80f, 0.56f, 1.f) : FLinearColor::Transparent;
+						? FLinearColor(0.86f, 0.82f, 1.0f, 1.f) : FLinearColor::Transparent;
 				})
 				.Padding(3.f)
 				[
@@ -5468,7 +5468,7 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			const double Travel = FMath::Clamp(Phase, 0.0, 1.0);
 			const double Spread = FMath::Sin(Travel * UE_DOUBLE_PI * 0.5) * 55.0 * Unit;
 			const FLinearColor Fletching(0.96f, 0.12f, 0.20f, 1.f);
-			const FLinearColor Shaft(1.f, 0.75f, 0.36f, 1.f);
+			const FLinearColor Shaft(1.f, 0.44f, 0.72f, 1.f);
 			const auto DartStroke = [&](TConstArrayView<FVector2D> Pixels, const FLinearColor& Color, bool bAccent)
 			{
 				FWS2AbilityScreenPath& Stroke = Paths.AddDefaulted_GetRef();

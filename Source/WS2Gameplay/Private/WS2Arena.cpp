@@ -1050,8 +1050,8 @@ void AWS2Arena::BuildKurparkLayout()
 	for (int32 i = 0; i < Lanterns; ++i)
 	{
 		const float X = (W / (Lanterns + 1.f)) * (i + 1);
-		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 46.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.55f, 0.5f, 0.35f));
-		AddKit(Spec.Lamp, FVector2D(X, H - WallThickness - 46.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.55f, 0.5f, 0.35f));
+		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 46.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.58f, 0.50f, 0.74f));
+		AddKit(Spec.Lamp, FVector2D(X, H - WallThickness - 46.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.58f, 0.50f, 0.74f));
 	}
 }
 
@@ -1117,8 +1117,8 @@ void AWS2Arena::BuildStreetLayout()
 	for (int32 i = 0; i < 8; ++i)
 	{
 		const float X = (W / 9.f) * (i + 1);
-		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 40.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.55f, 0.5f, 0.35f));
-		AddKit(Spec.Lamp, FVector2D(X, H - WallThickness - 40.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.55f, 0.5f, 0.35f));
+		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 40.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.58f, 0.50f, 0.74f));
+		AddKit(Spec.Lamp, FVector2D(X, H - WallThickness - 40.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.58f, 0.50f, 0.74f));
 	}
 }
 
@@ -1174,9 +1174,9 @@ void AWS2Arena::BuildPromenadeLayout()
 		if (!bWayfinderSlot || !AddKit(TEXT("Wayfinder"), FVector2D(X, WallThickness + 40.f),
 			FVector2D::ZeroVector, 1.f, 0.f, FLinearColor::White))
 		{
-			AddKit(Lantern, FVector2D(X, WallThickness + 36.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.55f, 0.5f, 0.35f));
+			AddKit(Lantern, FVector2D(X, WallThickness + 36.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.58f, 0.50f, 0.74f));
 		}
-		AddKit(Lantern, FVector2D(X, H - WallThickness - 36.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.55f, 0.5f, 0.35f));
+		AddKit(Lantern, FVector2D(X, H - WallThickness - 36.f), FVector2D::ZeroVector, 1.f, 180.f, FLinearColor(0.58f, 0.50f, 0.74f));
 	}
 }
 
@@ -1242,7 +1242,7 @@ void AWS2Arena::BuildRoomLayout()
 	for (int32 i = 0; i < 8; ++i)
 	{
 		const float X = (W / 9.f) * (i + 1);
-		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 40.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.55f, 0.5f, 0.35f));
+		AddKit(Spec.Lamp, FVector2D(X, WallThickness + 40.f), FVector2D::ZeroVector, 1.f, 0.f, FLinearColor(0.58f, 0.50f, 0.74f));
 	}
 }
 
@@ -1725,7 +1725,7 @@ FLinearColor AWS2Arena::PieceTint(const FString& Piece) const
 	{
 		if (Piece == TEXT("Facade")) return FLinearColor(0.100f, 0.089f, 0.077f);
 		if (Piece == TEXT("Arcade")) return FLinearColor(0.106f, 0.124f, 0.143f);
-		if (Piece == TEXT("Lamp")) return FLinearColor(0.40f, 0.264f, 0.108f);
+		if (Piece == TEXT("Lamp")) return FLinearColor(0.40f, 0.20f, 0.24f);
 		if (Piece == TEXT("Gate") || Piece == TEXT("Column")) return FLinearColor(0.245f, 0.204f, 0.153f);
 		if (Piece == TEXT("Planter")) return FLinearColor(0.085f, 0.135f, 0.097f);
 	}
@@ -1740,7 +1740,7 @@ FLinearColor AWS2Arena::PieceTint(const FString& Piece) const
 	}
 	const FLinearColor FloorTint = HexToColor(Def.Ground, FLinearColor(0.1f, 0.15f, 0.12f));
 	const FLinearColor Grid = HexToColor(Def.Grid, FLinearColor(0.18f, 0.2f, 0.24f));
-	const FLinearColor Accent = HexToColor(Def.Accent, FLinearColor(0.8f, 0.8f, 0.4f));
+	const FLinearColor Accent = HexToColor(Def.Accent, FLinearColor(0.78f, 0.62f, 0.94f));
 	if (Piece.Contains(TEXT("Lamp"))) return Accent;
 	if (Piece.Contains(TEXT("Pine")) || Piece.Contains(TEXT("Hedge")) || Piece.Contains(TEXT("Palm")) ||
 		Piece.Contains(TEXT("Planter"))) return FloorTint * 0.45f + FLinearColor(0.f, 0.03f, 0.008f);

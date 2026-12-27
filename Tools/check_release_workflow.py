@@ -154,6 +154,82 @@ def find_step(steps: list[dict[str, Any]], needle: str, label: str) -> dict[str,
     return matches[0]
 
 
+def check_tag_preflight(workflow: dict[str, Any], python_tests_modules: list[str]) -> None:
+    """The tag workflow must stay green when the Windows runner is offline.
+
+    The hosted preflight job runs the complete Python tests, version sync,
+    docs artifacts and this preflight.  The Windows build job depends on the
+    hosted job's runner detection output and is skipped when no matching
+    self-hosted runner is online.
+    """
+    jobs = workflow.get("jobs")
+    require(isinstance(jobs, dict) and "preflight" in jobs,
+            "tag workflow has no hosted preflight job")
+    preflight = jobs["preflight"]
+    build = jobs["build"]
+    require(isinstance(preflight, dict), "preflight job is not a mapping")
+    runs_on = preflight.get("runs-on")
+    require(isinstance(runs_on, str) and runs_on in ("windows-latest", "ubuntu-latest"),
+            "preflight job must run on a GitHub-hosted runner, got %r" % (runs_on,))
+    permissions = preflight.get("permissions")
+    require(isinstance(permissions, dict) and permissions.get("contents") == "read"
+            and permissions.get("actions") == "read",
+            "preflight job must have contents: read and actions: read permissions")
+    steps = preflight.get("steps")
+    require(isinstance(steps, list) and steps, "preflight job has no steps")
+
+    test_gate = find_step(steps, "Tools.test_release_flow", "hosted preflight Python test gate")
+    test_command = normalized(test_gate["run"])
+    preflight_modules = unittest_modules(test_command)
+    missing = [name for name in python_tests_modules if name not in preflight_modules]
+    require(not missing,
+            "hosted preflight Python test gate is missing modules: %s" % ", ".join(missing))
+    require_text(test_command, "$LASTEXITCODE", "hosted preflight Python test gate")
+    require_text(test_command, "throw", "hosted preflight Python test gate")
+
+    version = find_step(steps, "bump_release.py --check", "hosted version sync check")
+    require_text(normalized(version["run"]), "Tools/bump_release.py --check", "version sync check")
+
+    docs = find_step(steps, "package_windows_release.py --check-docs", "hosted docs artifact check")
+    docs_command = normalized(docs["run"])
+    require_text(docs_command, "--check-docs", "hosted docs artifact check")
+    docs_env = docs.get("env") or {}
+    require("WS2_DOC_ARTIFACT_MANIFEST" in docs_env,
+            "hosted docs artifact check must use the release asset manifest")
+    require("release_exists" in str(docs.get("if", "")),
+            "hosted docs artifact check must be conditional on the published release")
+
+    preflight_step = find_step(steps, "Tools/check_release_workflow.py", "hosted workflow preflight")
+    require_text(normalized(preflight_step["run"]), "--skip-artifact-gates",
+                 "hosted workflow preflight fallback")
+    preflight_token_env = preflight_step.get("env") or {}
+    require("GITHUB_TOKEN" in preflight_token_env
+            or "GITHUB_TOKEN" in normalized(preflight_step["run"]),
+            "hosted workflow preflight token handling is missing GITHUB_TOKEN")
+
+    runner = None
+    for step in steps:
+        if isinstance(step, dict) and "/actions/runners" in str(step.get("run", "")):
+            runner = step
+            break
+    require(runner is not None, "hosted preflight has no self-hosted runner detection step")
+    require(runner.get("id") == "runner", "runner detection step must have id 'runner'")
+    runner_command = normalized(runner.get("run", ""))
+    for needle in ("runner_available=true", "runner_available=false", "GITHUB_STEP_SUMMARY",
+                   "online"):
+        require_text(runner_command, needle, "hosted runner detection")
+
+    outputs = preflight.get("outputs") or {}
+    require(outputs.get("runner_available") == "${{ steps.runner.outputs.runner_available }}",
+            "preflight job must export steps.runner.outputs.runner_available")
+    needs = build.get("needs")
+    needs_list = [needs] if isinstance(needs, str) else list(needs or [])
+    require("preflight" in needs_list, "build job must need the hosted preflight job")
+    condition = normalized(str(build.get("if", "")))
+    require("needs.preflight.outputs.runner_available == 'true'" in condition,
+            "build job must be skipped unless the self-hosted runner is online")
+
+
 def find_actionlint() -> str | None:
     candidates = []
     if os.environ.get("ACTIONLINT"):
@@ -900,7 +976,8 @@ def check_packaging(workflow: dict[str, Any],
 def check_documented_artifacts() -> None:
     """The docs' DIST_ARTIFACTS table must match the real packaged Dist files."""
     completed = subprocess.run(
-        [sys.executable, str(ROOT / "Tools" / "package_windows_release.py"), "--check-docs"],
+        [sys.executable, str(ROOT / "Tools" / "package_windows_release.py"), "--check-docs",
+         "--version", current_project_version()],
         cwd=str(ROOT), capture_output=True, text=True, timeout=180,
     )
     output = ((completed.stdout or "") + (completed.stderr or "")).strip()
@@ -951,7 +1028,13 @@ def check_android_artifact() -> None:
     print("PASS android: APK, receipt, sidecar and release notes match")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse  # noqa: PLC0415
+    parser = argparse.ArgumentParser(description="Preflight for the tag-driven Windows release workflow")
+    parser.add_argument("--skip-artifact-gates", action="store_true",
+                        help="skip the Dist-backed docs/Android gates for an unreleased tag; "
+                             "the hosted preflight still checks the workflow and tool contracts")
+    args = parser.parse_args(argv)
     require(WORKFLOW_PATH.is_file(), "workflow file is missing: %s" % WORKFLOW_PATH)
     workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
     require(isinstance(workflow, dict), "workflow YAML does not contain a mapping")
@@ -980,14 +1063,21 @@ def main() -> int:
         "release tool test gate")["run"])
     mirrored = check_python_tests_workflow(gate_command)
     print("PASS python-tests: %d release tool test modules mirrored" % len(mirrored))
+    check_tag_preflight(workflow, mirrored)
+    print("PASS tag-preflight: hosted Python tests, version sync, docs artifacts, workflow "
+          "preflight and offline-runner skip guard are wired")
 
     result = check_packaging(workflow, publish_step)
     for item in result["assets"]:
         print("PASS asset: %s" % item)
     for label, lines in result["checks"].items():
         print("PASS checksum: %s (%d lines)" % (label, lines))
-    check_documented_artifacts()
-    check_android_artifact()
+    if args.skip_artifact_gates:
+        print("SKIP artifact gates: release for this tag is not published yet; "
+              "the build job runs the packaged checks")
+    else:
+        check_documented_artifacts()
+        check_android_artifact()
     print("RELEASE_WORKFLOW_PREFLIGHT_OK")
     return 0
 

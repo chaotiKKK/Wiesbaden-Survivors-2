@@ -130,8 +130,8 @@ namespace
 const WS2WeaponVisual::FStyle& WS2WeaponVisual::Profile(EWS2WeaponStyle Style)
 {
 	static const FStyle Profiles[] = {
-		{TEXT("brass"), TEXT("pistol"), FLinearColor(1.0f, 0.70f, 0.26f), {21, 4.5}, 25.f, ECue::WeaponPistol},
-		{TEXT("scatter"), TEXT("shotgun"), FLinearColor(1.0f, 0.84f, 0.53f), {9, 6}, 8.f, ECue::WeaponShotgun},
+		{TEXT("brass"), TEXT("pistol"), FLinearColor(1.0f, 0.38f, 0.20f), {21, 4.5}, 25.f, ECue::WeaponPistol},
+		{TEXT("scatter"), TEXT("shotgun"), FLinearColor(0.86f, 0.84f, 1.0f), {9, 6}, 8.f, ECue::WeaponShotgun},
 		{TEXT("slug"), TEXT("sniper"), FLinearColor(1.0f, 0.93f, 0.76f), {31, 6}, 48.f, ECue::WeaponSniper},
 		{TEXT("water"), TEXT("loeschwasser"), FLinearColor(0.10f, 0.82f, 0.93f), {19, 7.8}, 21.f, ECue::WeaponWater},
 		{TEXT("sonic"), TEXT("sonic"), FLinearColor(0.72f, 0.47f, 1.f), {8, 20}, 8.f, ECue::WeaponSonic},
@@ -141,7 +141,7 @@ const WS2WeaponVisual::FStyle& WS2WeaponVisual::Profile(EWS2WeaponStyle Style)
 		{TEXT("storm"), TEXT("tesla"), FLinearColor(0.31f, 0.77f, 1.f), {16, 10}, 21.f, ECue::WeaponTesla},
 		{TEXT("rail"), TEXT("railgun"), FLinearColor(0.28f, 0.98f, 0.75f), {25, 4.5}, 32.f, ECue::WeaponRail},
 		{TEXT("plasma"), TEXT("railgun"), FLinearColor(0.48f, 0.94f, 0.77f), {15, 11}, 19.f, ECue::WeaponRail},
-		{TEXT("ember"), TEXT("loeschwasser"), FLinearColor(1.f, 0.47f, 0.14f), {15, 11}, 22.f, ECue::WeaponWater},
+		{TEXT("ember"), TEXT("loeschwasser"), FLinearColor(1.f, 0.28f, 0.11f), {15, 11}, 22.f, ECue::WeaponWater},
 		{TEXT("frost"), TEXT("tesla"), FLinearColor(0.61f, 0.87f, 1.f), {16, 10}, 19.f, ECue::WeaponTesla},
 		{TEXT("toxin"), TEXT("tesla"), FLinearColor(0.72f, 0.94f, 0.37f), {13, 10}, 15.f, ECue::WeaponSonic},
 		{TEXT("gravity"), TEXT("sonic"), FLinearColor(0.64f, 0.43f, 0.97f), {12, 12}, 15.f, ECue::WeaponSonic},

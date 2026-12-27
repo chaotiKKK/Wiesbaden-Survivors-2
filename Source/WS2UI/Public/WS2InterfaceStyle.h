@@ -23,12 +23,12 @@ namespace WS2InterfaceStyle
 	WS2UI_API bool HudProfileShowsTips();
 	WS2UI_API bool HudProfileShowsBuildBar();
 	WS2UI_API bool HudProfileShowsWavePreviewDuringWave();
-	/** Restrained warm brass accent for headings, focus and highlights. */
-	inline const FLinearColor Accent(0.93f, 0.80f, 0.56f);
+	/** Restrained lavender accent for headings, focus and highlights. */
+	inline const FLinearColor Accent(0.86f, 0.82f, 1.0f);
 	inline const FLinearColor Ink(0.012f, 0.018f, 0.028f);
 	inline const FLinearColor Text(0.96f, 0.95f, 0.91f);
 	inline const FLinearColor Muted(0.67f, 0.74f, 0.81f);
-	inline const FLinearColor Adrenaline(0.96f, 0.80f, 0.46f);
+	inline const FLinearColor Adrenaline(0.96f, 0.45f, 0.70f);
 
 	/** White fill for HUD progress bars so each declared fill color stays visible. */
 	WS2UI_API const FSlateBrush* ProgressFill();

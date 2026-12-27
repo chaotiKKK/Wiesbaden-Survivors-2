@@ -42,7 +42,7 @@ namespace
 	const FLinearColor BrandPanelDeep(0.007f, 0.015f, 0.030f, 0.97f);
 	const FLinearColor BrandText(0.945f, 0.938f, 0.885f, 1.f);
 	const FLinearColor BrandMuted(0.64f, 0.70f, 0.71f, 1.f);
-	const FLinearColor BrandGold(0.98f, 0.72f, 0.32f, 1.f);
+	const FLinearColor BrandGold(0.98f, 0.44f, 0.72f, 1.f);
 	const FLinearColor BrandTeal(0.42f, 0.86f, 0.82f, 1.f);
 	const FLinearColor BrandRed(0.78f, 0.28f, 0.24f, 1.f);
 	const FLinearColor BrandWhite(0.98f, 0.97f, 0.92f, 1.f);
@@ -170,7 +170,7 @@ namespace
 				{
 					const double X = 90.0 + Panel * 212.0;
 					Rect(X, 90.0, 96.0, 470.0, FLinearColor(0.11f, 0.105f, 0.098f, 0.72f), 2);
-					Rect(X + 62.0, 90.0, 8.0, 470.0, FLinearColor(0.72f, 0.54f, 0.26f, 0.16f), 3);
+					Rect(X + 62.0, 90.0, 8.0, 470.0, FLinearColor(0.72f, 0.36f, 0.52f, 0.16f), 3);
 				}
 				DrawUrn(*this, Elements, Geometry, Layer + 5, 470.0, 560.0, 1.18, Phase, Scale, OffsetX, OffsetY);
 				DrawUrn(*this, Elements, Geometry, Layer + 5, 980.0, 590.0, 0.92, Phase, Scale, OffsetX, OffsetY);
@@ -181,7 +181,7 @@ namespace
 					const double Y = 170.0 + (Card / 5) * 96.0 + FMath::Cos(Phase * 2.0 * PI + Card) * 10.0;
 					Rect(X, Y, 78.0, 50.0, FLinearColor(0.93f, 0.87f, 0.70f, 0.92f), 6);
 					Line({ {X + 16.0, Y + 27.0}, {X + 30.0, Y + 38.0}, {X + 60.0, Y + 12.0} },
-						FLinearColor(0.40f, 0.22f, 0.10f, 0.55f), 2.2f, 7);
+						FLinearColor(0.40f, 0.18f, 0.24f, 0.55f), 2.2f, 7);
 				}
 				return Layer + 10;
 			}
@@ -209,7 +209,7 @@ namespace
 			{
 				const double X = 230.0 + Arch * 300.0;
 				Line({ {X, 190.0}, {X + 150.0, 100.0}, {X + 300.0, 190.0} },
-					FLinearColor(0.40f, 0.30f, 0.20f, 0.30f), 3.0f, 2);
+					FLinearColor(0.40f, 0.24f, 0.30f, 0.30f), 3.0f, 2);
 			}
 
 			// The symbolic light wall: five panels slowly give way around a warm seam.
@@ -229,12 +229,12 @@ namespace
 				Rect(PanelX + 6.0, WallY + 8.0, PanelW - 12.0, WallH - 16.0,
 					FLinearColor(0.125f, 0.126f, 0.117f, 0.94f), 5);
 				Rect(PanelX + 12.0, WallY + 18.0, 3.0, WallH - 36.0,
-					FLinearColor(0.52f, 0.43f, 0.27f, 0.28f), 6);
+					FLinearColor(0.52f, 0.30f, 0.42f, 0.28f), 6);
 			}
 			Rect(WallX + WallW * 0.5 - 8.0, WallY + 10.0, 16.0, WallH - 20.0,
-				FLinearColor(1.0f, 0.66f * static_cast<float>(Warm), 0.28f, 0.56f + 0.18f * static_cast<float>(Breath)), 5);
+				FLinearColor(1.0f, 0.32f * static_cast<float>(Warm), 0.44f, 0.56f + 0.18f * static_cast<float>(Breath)), 5);
 			Rect(WallX + WallW * 0.5 - 26.0, WallY + 22.0, 52.0, WallH - 44.0,
-				FLinearColor(1.0f, 0.56f, 0.20f, 0.13f + 0.05f * static_cast<float>(Breath)), 5);
+				FLinearColor(1.0f, 0.30f, 0.36f, 0.13f + 0.05f * static_cast<float>(Breath)), 5);
 			for (int32 Step = 0; Step < 5; ++Step)
 			{
 				Rect(690.0 - Step * 36.0, 548.0 + Step * 28.0, 220.0 + Step * 72.0, 10.0,
@@ -244,15 +244,15 @@ namespace
 			const double CrackReach = FMath::Clamp(Phase * 1.35, 0.0, 1.0);
 			Line({ {800.0, 136.0}, {792.0, 190.0}, {803.0, 232.0}, {786.0, 290.0},
 				{798.0, 340.0}, {779.0, 400.0}, {789.0, 462.0} },
-				FLinearColor(1.0f, 0.79f, 0.42f, 0.28f * static_cast<float>(CrackReach)), 2.0f, 6);
+				FLinearColor(1.0f, 0.48f, 0.72f, 0.28f * static_cast<float>(CrackReach)), 2.0f, 6);
 
 			// Warm chandeliers and their soft reflections.
 			for (int32 Light = 0; Light < 4; ++Light)
 			{
 				const double X = 330.0 + Light * 310.0;
-				Rect(X - 3.0, 55.0, 6.0, 54.0, FLinearColor(0.44f, 0.34f, 0.20f, 0.56f), 3);
-				Rect(X - 42.0, 104.0, 84.0, 8.0, FLinearColor(0.63f, 0.46f, 0.23f, 0.80f), 4);
-				Rect(X - 24.0, 108.0, 48.0, 18.0, FLinearColor(0.92f, 0.65f, 0.30f, 0.12f + 0.06f * static_cast<float>(Breath)), 4);
+				Rect(X - 3.0, 55.0, 6.0, 54.0, FLinearColor(0.44f, 0.26f, 0.32f, 0.56f), 3);
+				Rect(X - 42.0, 104.0, 84.0, 8.0, FLinearColor(0.63f, 0.30f, 0.46f, 0.80f), 4);
+				Rect(X - 24.0, 108.0, 48.0, 18.0, FLinearColor(0.92f, 0.42f, 0.62f, 0.12f + 0.06f * static_cast<float>(Breath)), 4);
 			}
 
 			// Animated cloth banners hanging from the chamber wall.
@@ -260,14 +260,14 @@ namespace
 			{
 				const double X = 288.0 + Banner * 344.0;
 				const double Sway = FMath::Sin(Phase * 2.0 * PI + Banner * 1.4) * 7.0;
-				Rect(X, 92.0, 58.0, 10.0, FLinearColor(0.56f, 0.42f, 0.20f, 0.90f), 5);
+				Rect(X, 92.0, 58.0, 10.0, FLinearColor(0.56f, 0.28f, 0.40f, 0.90f), 5);
 				const FLinearColor Cloth = Banner % 2 == 0
 					? FLinearColor(0.075f, 0.26f, 0.25f, 0.94f)
 					: FLinearColor(0.28f, 0.10f, 0.10f, 0.94f);
 				Rect(X + Sway * 0.2, 102.0, 52.0, 118.0, Cloth, 5);
 				Rect(X + Sway * 0.55, 218.0, 46.0 + Sway * 0.5, 26.0, Cloth, 5);
-				Line({ {X + 8.0, 140.0}, {X + 44.0, 140.0} }, FLinearColor(0.93f, 0.72f, 0.34f, 0.55f), 2.0f, 6);
-				Line({ {X + 8.0, 158.0}, {X + 36.0, 158.0} }, FLinearColor(0.93f, 0.72f, 0.34f, 0.40f), 2.0f, 6);
+				Line({ {X + 8.0, 140.0}, {X + 44.0, 140.0} }, FLinearColor(0.93f, 0.46f, 0.70f, 0.55f), 2.0f, 6);
+				Line({ {X + 8.0, 158.0}, {X + 36.0, 158.0} }, FLinearColor(0.93f, 0.46f, 0.70f, 0.40f), 2.0f, 6);
 			}
 
 			// Benches in shallow perspective, left and right of the central aisle.
@@ -296,7 +296,7 @@ namespace
 				const double Drift = FMath::Sin(Phase * 2.0 * PI + Card * 0.92);
 				const double X = 352.0 + (Card % 3) * 118.0 + Drift * 5.0;
 				const double Y = 512.0 + (Card / 3) * 26.0 + FMath::Cos(Phase * 2.0 * PI + Card) * 3.0;
-				Rect(X, Y, 78.0, 22.0, FLinearColor(0.86f, 0.80f, 0.63f, 0.92f), 6);
+				Rect(X, Y, 78.0, 22.0, FLinearColor(0.86f, 0.76f, 0.88f, 0.92f), 6);
 				Rect(X + 6.0, Y + 5.0, 64.0, 12.0, FLinearColor(0.18f, 0.16f, 0.12f, 0.16f), 7);
 				Line({ {X + 12.0, Y + 13.0}, {X + 22.0, Y + 18.0}, {X + 48.0, Y + 6.0} },
 					FLinearColor(0.36f, 0.20f, 0.10f, 0.62f), 2.0f, 8);
@@ -308,14 +308,14 @@ namespace
 
 			// The front rail and a quiet vignette keep the UI legible.
 			Rect(0.0, 838.0, 1600.0, 62.0, FLinearColor(0.003f, 0.007f, 0.014f, 0.82f), 9);
-			Line({ {0.0, 838.0}, {1600.0, 838.0} }, FLinearColor(0.78f, 0.52f, 0.22f, 0.45f), 2.0f, 10);
+			Line({ {0.0, 838.0}, {1600.0, 838.0} }, FLinearColor(0.78f, 0.36f, 0.52f, 0.45f), 2.0f, 10);
 			// The symbolic light wall reads in the gap between the two panels: a warm
 			// seam that opens over ten seconds, never a strobe.
 			Rect(998.0, 120.0, 30.0, 380.0, FLinearColor(0.16f, 0.13f, 0.10f, 0.86f), 9);
 			Rect(1002.0, 128.0, 22.0, 364.0,
-				FLinearColor(1.0f, 0.66f * static_cast<float>(Warm), 0.28f, 0.44f + 0.22f * static_cast<float>(Breath)), 10);
+				FLinearColor(1.0f, 0.32f * static_cast<float>(Warm), 0.44f, 0.44f + 0.22f * static_cast<float>(Breath)), 10);
 			Rect(1009.0, 136.0, 8.0, 348.0,
-				FLinearColor(1.0f, 0.86f, 0.56f, 0.55f + 0.25f * static_cast<float>(Breath)), 11);
+				FLinearColor(1.0f, 0.60f, 0.82f, 0.55f + 0.25f * static_cast<float>(Breath)), 11);
 
 			// Strong scrim on the copy side, so the chamber stays readable behind it.
 			FSlateDrawElement::MakeGradient(Elements, Layer + 13, Geometry.ToPaintGeometry(),
@@ -348,12 +348,12 @@ namespace
 					WhiteBrush(), ESlateDrawEffect::NoPixelSnapping, Tint);
 			};
 			const double Glow = 0.10 + 0.05 * FMath::Sin(Phase * 2.0 * PI);
-			Box(-16.0, 44.0, 132.0, 58.0, FLinearColor(0.76f, 0.54f, 0.22f, static_cast<float>(Glow)), 0);
-			Box(0.0, 0.0, 100.0, 74.0, FLinearColor(0.98f, 0.80f, 0.42f, 0.96f), 1);
+			Box(-16.0, 44.0, 132.0, 58.0, FLinearColor(0.76f, 0.34f, 0.50f, static_cast<float>(Glow)), 0);
+			Box(0.0, 0.0, 100.0, 74.0, FLinearColor(0.98f, 0.46f, 0.72f, 0.96f), 1);
 			Box(6.0, 6.0, 88.0, 62.0, FLinearColor(0.10f, 0.19f, 0.20f, 0.94f), 2);
 			Box(12.0, 12.0, 76.0, 30.0, FLinearColor(0.86f, 0.88f, 0.80f, 0.30f), 3);
 			Box(24.0, 5.0, 52.0, 7.0, FLinearColor(0.06f, 0.08f, 0.08f, 0.96f), 4);
-			Box(5.0, 74.0, 90.0, 10.0, FLinearColor(0.66f, 0.46f, 0.20f, 0.96f), 3);
+			Box(5.0, 74.0, 90.0, 10.0, FLinearColor(0.66f, 0.30f, 0.44f, 0.96f), 3);
 		}
 
 		EActiveTimerReturnType Animate(double, float DeltaTime)
@@ -421,9 +421,9 @@ namespace
 			};
 
 			// Brass pole and two cords.
-			Rect(12.0, 6.0, 186.0, 4.0, FLinearColor(0.72f, 0.54f, 0.24f, 0.95f));
-			Line({ { 30.0, 10.0 }, { 44.0 + Sway, 22.0 } }, FLinearColor(0.62f, 0.50f, 0.30f, 0.8f), 1.4f);
-			Line({ { 178.0, 10.0 }, { 166.0 - Sway, 22.0 } }, FLinearColor(0.62f, 0.50f, 0.30f, 0.8f), 1.4f);
+			Rect(12.0, 6.0, 186.0, 4.0, FLinearColor(0.72f, 0.34f, 0.50f, 0.95f));
+			Line({ { 30.0, 10.0 }, { 44.0 + Sway, 22.0 } }, FLinearColor(0.62f, 0.34f, 0.48f, 0.8f), 1.4f);
+			Line({ { 178.0, 10.0 }, { 166.0 - Sway, 22.0 } }, FLinearColor(0.62f, 0.34f, 0.48f, 0.8f), 1.4f);
 			// Hanging cloth, deep teal with a red hem.
 			Rect(44.0 + Sway, 18.0, 122.0, 68.0, FLinearColor(0.055f, 0.20f, 0.20f, 0.97f));
 			Rect(44.0 + Sway, 78.0, 122.0, 8.0, FLinearColor(0.30f, 0.10f, 0.11f, 0.97f));
@@ -432,12 +432,12 @@ namespace
 			{
 				const double Gap = Panel == 2 ? 10.0 : 0.0;
 				Rect(54.0 + Sway + Panel * 22.0 + Gap, 26.0, 14.0, 44.0,
-					FLinearColor(0.92f, 0.74f, 0.38f, 0.30f + 0.06f * static_cast<float>(Phase)));
+					FLinearColor(0.92f, 0.46f, 0.72f, 0.30f + 0.06f * static_cast<float>(Phase)));
 			}
 			Line({ { 52.0 + Sway, 50.0 }, { 92.0 + Sway, 44.0 }, { 158.0 + Sway, 58.0 } },
-				FLinearColor(1.0f, 0.80f, 0.44f, 0.85f), 1.8f);
+				FLinearColor(1.0f, 0.48f, 0.74f, 0.85f), 1.8f);
 			// A small gold shield: own fictional emblem, never a party logo.
-			Rect(150.0 + Sway * 0.6, 30.0, 12.0, 12.0, FLinearColor(0.98f, 0.78f, 0.40f, 0.9f));
+			Rect(150.0 + Sway * 0.6, 30.0, 12.0, 12.0, FLinearColor(0.98f, 0.46f, 0.74f, 0.9f));
 			return Layer + 3;
 		}
 

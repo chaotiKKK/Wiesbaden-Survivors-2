@@ -3,6 +3,7 @@ name: Python-Tests
 on:
   push:
     branches: [master, 'ws2/**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 

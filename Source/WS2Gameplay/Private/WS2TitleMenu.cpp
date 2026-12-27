@@ -94,10 +94,10 @@ namespace
 	FLinearColor HolidayBulbColor(int32 Index)
 	{
 		static const FLinearColor Palette[] = {
-			FLinearColor(1.00f, 0.80f, 0.42f),
+			FLinearColor(1.00f, 0.44f, 0.72f),
 			FLinearColor(1.00f, 0.93f, 0.76f),
 			FLinearColor(0.93f, 0.20f, 0.20f),
-			FLinearColor(1.00f, 0.76f, 0.36f),
+			FLinearColor(1.00f, 0.42f, 0.62f),
 			FLinearColor(0.22f, 0.74f, 0.58f),
 		};
 		const int32 Count = static_cast<int32>(UE_ARRAY_COUNT(Palette));
@@ -675,7 +675,7 @@ namespace
 			const double Scale = FMath::Clamp(FMath::Min(Size.X / 1280.0, Size.Y / 720.0), 0.62, 1.55);
 			const double Time = 0.65;
 
-			// Small line-art pine sprig with berries and a warm star in the corner.
+			// Small line-art pine sprig with berries and a lavender star in the corner.
 			const FVector2D Corner(Size.X - 12.0 * Scale, 6.0 * Scale);
 			HolidayPineSpray(Elements, Layer + 5, Geometry, White, Corner, Scale * 0.9, Time);
 
@@ -746,7 +746,7 @@ namespace
 						const double CenterX = (X0 + X1) * 0.5;
 						const double CenterY = YBase + Sag;
 						const FLinearColor BaubleColor = Segment % 2 == 0
-							? FLinearColor(0.82f, 0.12f, 0.15f) : FLinearColor(0.90f, 0.72f, 0.34f);
+							? FLinearColor(0.82f, 0.12f, 0.15f) : FLinearColor(0.92f, 0.42f, 0.68f);
 						const double Drop = (bCompact ? 10.0 : 15.0) * Scale;
 						HolidayLine(Elements, Layer + 2, Geometry, { FVector2D(CenterX, CenterY), FVector2D(CenterX, CenterY + Drop) },
 							FMath::Max(0.8f, static_cast<float>(1.0 * Scale)), WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.68f));
@@ -765,7 +765,7 @@ namespace
 	};
 
 	// Schmale Lichterkette auf der Oberkante des Menue-Docks. Sie nutzt die
-	// vorhandene goldene Akzentlinie und beruehrt keine Beschriftungen.
+	// vorhandene lavendelfarbene Akzentlinie und beruehrt keine Beschriftungen.
 	class SWS2HolidayDockRibbon : public SLeafWidget
 	{
 	public:

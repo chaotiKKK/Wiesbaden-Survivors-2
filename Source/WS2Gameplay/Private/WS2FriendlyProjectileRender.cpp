@@ -165,12 +165,12 @@ namespace
 			Result.Add({TEXT("pulse"), {{{-19, 0}, {15, 4.5}, 0, 0.63f, true, nullptr, true},
 				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
 			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true, nullptr, true},
-				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
+				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.30f, 0.12f)});
 			// A narrow, bright flight line makes the dart readable against light and dark
 			// floors without making the projectile itself into a large flare.
 			Result.Add({TEXT("fletched_dart"), {{{-18.0, 0.0}, {26.0, 4.2}, 0, 0.90f, true, nullptr, true},
 				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}},
-				FLinearColor(1.f, 0.90f, 0.66f)});
+				FLinearColor(0.90f, 0.90f, 1.f)});
 			Result.Add({TEXT("beverage_crate"), {{{0, 0}, {34.0, 25.0}}}, {}, TEXT("getraenkekisten")});
 			// Three doves share the whole arena, so each one reads as a slim bird, not a cloud.
 			Result.Add({TEXT("dove"), {{{-7.0, -5.6}, {13.0, 4.0}, -24, 0.62f, true},
@@ -180,13 +180,13 @@ namespace
 			// wake and tint, so fire, ice and thermal-shock shots never read as plain pink darts.
 			Result.Add({TEXT("ember_dart"), {{{-22.0, 0.0}, {34.0, 6.5}, 0, 0.60f, true, nullptr, true},
 				{{-4.0, 0.0}, {20.0, 12.0}, 0, 0.82f, true},
-				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.46f, 0.14f)});
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.28f, 0.12f)});
 			Result.Add({TEXT("frost_dart"), {{{-22.0, 0.0}, {32.0, 5.5}, 0, 0.58f, true, nullptr, true},
 				{{-7.0, 0.0}, {18.0, 9.0}, 22, 0.84f, false},
 				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(0.56f, 0.86f, 1.f)});
 			Result.Add({TEXT("thermoschock_dart"), {{{-22.0, 0.0}, {32.0, 6.5}, 0, 0.62f, true, nullptr, true},
 				{{-4.0, 0.0}, {19.0, 11.0}, -10, 0.88f, true},
-				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.80f, 0.64f)});
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.55f, 0.68f)});
 			Result.Add({TEXT("frost_pellet"), {{{-18.0, 0.0}, {22.0, 4.5}, 0, 0.50f, true, nullptr, true},
 				{{0, 0}, {10.0, 8.0}, 32, 1.25f, false},
 				{{1.0, 0.0}, {7.0, 4.5}, -24, 1.25f, false}}, FLinearColor(0.56f, 0.84f, 1.f)});

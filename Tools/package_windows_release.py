@@ -481,7 +481,76 @@ def documented_inline_claims(path):
     return entries
 
 
-def check_documented_artifacts(documents=None, dist=None):
+def load_release_asset_manifest(path):
+    """Read GitHub release asset metadata into name -> (sha256, size).
+
+    Accepts the raw GitHub release JSON (``assets`` list with ``digest`` and
+    ``size``) or a simple mapping with ``sha256``/``digest`` and ``size``.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as error:
+        raise ValueError("cannot read release asset manifest %s: %s" % (path, error))
+    entries = {}
+    if isinstance(data, dict) and isinstance(data.get("assets"), list):
+        for item in data["assets"]:
+            if not isinstance(item, dict):
+                raise ValueError("release asset manifest has a non-object asset")
+            name = item.get("name")
+            digest = str(item.get("digest") or "")
+            size = item.get("size")
+            if digest.lower().startswith("sha256:"):
+                digest = digest.split(":", 1)[1]
+            if not isinstance(name, str) or not re.fullmatch(r"[0-9A-Fa-f]{64}", digest):
+                raise ValueError("release asset manifest has an invalid asset %r" % (name,))
+            if not isinstance(size, int) or size < 0:
+                raise ValueError("release asset manifest has an invalid size for %r" % (name,))
+            entries[name] = (digest.lower(), size)
+        return entries
+    if isinstance(data, dict):
+        for name, item in data.items():
+            if not isinstance(item, dict):
+                raise ValueError("release asset manifest has an invalid entry %r" % (name,))
+            digest = str(item.get("sha256") or item.get("digest") or "")
+            if digest.lower().startswith("sha256:"):
+                digest = digest.split(":", 1)[1]
+            size = item.get("size")
+            if not re.fullmatch(r"[0-9A-Fa-f]{64}", digest) or not isinstance(size, int) or size < 0:
+                raise ValueError("release asset manifest has an invalid entry %r" % (name,))
+            entries[name] = (digest.lower(), size)
+        return entries
+    raise ValueError("release asset manifest has an unsupported shape")
+
+
+def manifest_artifact_entries(manifest):
+    """Map documented Dist names onto release asset metadata; returns (actual, problems)."""
+    required = [item.name for item in dist_artifact_files()]
+    actual = {}
+    problems = []
+    for name in required:
+        if name in manifest:
+            actual[name] = manifest[name]
+            continue
+        windows = manifest.get("WiesbadenSurvivors2-%s-Windows-x64.zip" % VERSION)
+        if name == "WiesbadenSurvivors2-%s.zip" % VERSION and windows:
+            actual[name] = windows
+            continue
+        debug = manifest.get("WiesbadenSurvivors2-%s-debug-symbols.zip" % VERSION)
+        engine = manifest.get("WiesbadenSurvivors2-%s-engine-extras.zip" % VERSION)
+        if name == "WiesbadenSurvivors2-%s.sha256" % VERSION and windows and debug and engine:
+            lines = [
+                "%s *WiesbadenSurvivors2-%s.zip" % (windows[0].upper(), VERSION),
+                "%s *WiesbadenSurvivors2-%s-debug-symbols.zip" % (debug[0].upper(), VERSION),
+                "%s *WiesbadenSurvivors2-%s-engine-extras.zip" % (engine[0].upper(), VERSION),
+            ]
+            raw = ("\n".join(lines) + "\n").encode("ascii")
+            actual[name] = (hashlib.sha256(raw).hexdigest(), len(raw))
+            continue
+        problems.append("artifact missing in release manifest: %s" % name)
+    return actual, problems
+
+
+def check_documented_artifacts(documents=None, dist=None, asset_manifest=None):
     """Every documented hash/size must match the real artifact; returns problems."""
     dist = Path(dist) if dist else DEFAULT_DIST
     if documents:
@@ -489,16 +558,28 @@ def check_documented_artifacts(documents=None, dist=None):
     else:
         documents = [ROOT / name for name in DOCUMENTED_FILES]
         documents += list(release_notes_for(VERSION))
-    artifacts = dist_artifact_files(dist)
-    actual = {}
+    if asset_manifest is None:
+        asset_manifest = os.environ.get("WS2_DOC_ARTIFACT_MANIFEST")
     problems = []
-    for artifact in artifacts:
-        if not artifact.is_file():
-            problems.append("artifact missing in Dist: %s (package it first)" % artifact)
-            continue
-        actual[artifact.name] = (sha256_file(artifact), artifact.stat().st_size)
-    if problems:
-        return problems
+    if asset_manifest:
+        try:
+            manifest = load_release_asset_manifest(asset_manifest)
+        except ValueError as error:
+            return [str(error)]
+        actual, manifest_problems = manifest_artifact_entries(manifest)
+        problems.extend(manifest_problems)
+        if problems:
+            return problems
+    else:
+        artifacts = dist_artifact_files(dist)
+        actual = {}
+        for artifact in artifacts:
+            if not artifact.is_file():
+                problems.append("artifact missing in Dist: %s (package it first)" % artifact)
+                continue
+            actual[artifact.name] = (sha256_file(artifact), artifact.stat().st_size)
+        if problems:
+            return problems
     for document in documents:
         try:
             entries = documented_artifacts(document)
@@ -650,6 +731,9 @@ def main():
                         help="compare the documented DIST_ARTIFACTS hashes/sizes and inline "
                              "Dist hash claims in README.md, AGENTS.md and "
                              "Docs/LAN_VALIDATION_RUNBOOK.md with Dist")
+    parser.add_argument("--asset-manifest", default=os.environ.get("WS2_DOC_ARTIFACT_MANIFEST"),
+                        help="GitHub release asset metadata JSON to verify the docs against "
+                             "instead of local Dist files (default: WS2_DOC_ARTIFACT_MANIFEST)")
     parser.add_argument("--check-reproducible", action="store_true",
                         help="repack a copy of the staged release at another path with changed "
                              "mtimes and require the same archive hashes as Dist")
@@ -672,14 +756,15 @@ def main():
     if args.check_docs:
         documents = [ROOT / name for name in DOCUMENTED_FILES]
         documents += list(release_notes_for(VERSION))
-        problems = check_documented_artifacts(documents=documents)
+        problems = check_documented_artifacts(documents=documents, asset_manifest=args.asset_manifest)
         if problems:
             for problem in problems:
                 print("DOC_ARTIFACTS_FAILED: %s" % problem, file=sys.stderr)
             return 1
         claims = sum(len(documented_inline_claims(document)) for document in documents)
-        print("PASS  docs  %d Dist artifacts match %s; %d inline claims match"
-              % (len(dist_artifact_files()), ", ".join(str(document.relative_to(ROOT))
+        source = ("release asset manifest" if args.asset_manifest else "Dist")
+        print("PASS  docs  %d %s artifacts match %s; %d inline claims match"
+              % (len(dist_artifact_files()), source, ", ".join(str(document.relative_to(ROOT))
                                                         for document in documents), claims))
         print("DOC_ARTIFACTS_OK")
         return 0

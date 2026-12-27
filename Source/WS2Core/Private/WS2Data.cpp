@@ -357,7 +357,7 @@ namespace WS2
 				Boss.Id = Str(Obj, TEXT("id"));
 				Boss.Name = Str(Obj, TEXT("name"));
 				Boss.Arena = Str(Obj, TEXT("arena"));
-				Boss.Color = Str(Obj, TEXT("col"), TEXT("#f4c25a"));
+				Boss.Color = Str(Obj, TEXT("col"), TEXT("#b79cff"));
 				Boss.Hp = Num(Obj, TEXT("hp"), 3400.f);
 				Boss.Radius = Num(Obj, TEXT("r"), 46.f);
 				Boss.Speed = Num(Obj, TEXT("spd"), 52.f);

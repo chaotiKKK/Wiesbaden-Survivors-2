@@ -247,7 +247,7 @@ namespace
 					White, ESlateDrawEffect::None, FLinearColor(0.03f, 0.04f, 0.06f, 0.92f));
 				FSlateDrawElement::MakeBox(DrawElements, ++Painted,
 					Geometry.ToPaintGeometry(FVector2f(2.f, BarHeight), FSlateLayoutTransform(FVector2f(X - 1.f, -1.f))),
-					White, ESlateDrawEffect::None, FLinearColor(1.f, 0.93f, 0.62f, 1.f));
+					White, ESlateDrawEffect::None, FLinearColor(1.f, 0.84f, 0.94f, 1.f));
 			}
 			return Painted;
 		}
@@ -645,7 +645,7 @@ namespace
 				const FVector2D BarTopLeft(HeadAnchor.X - BarW * 0.5f, HeadAnchor.Y - 30.f * Unit);
 				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 				FLinearColor Fill(0.22f, 0.78f, 0.24f, 1.f);
-				if (Pct < 0.55f) Fill = FLinearColor(0.92f, 0.76f, 0.16f, 1.f);
+				if (Pct < 0.55f) Fill = FLinearColor(1.f, 0.38f, 0.48f, 1.f);
 				if (Pct < 0.25f)
 				{
 					const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 9.f);
@@ -742,7 +742,7 @@ namespace
 				const FLinearColor Border(0.02f, 0.02f, 0.03f, 0.96f);
 				// GROXS curses carry his RAM shirt colours; Jasmin's phrases stay cream.
 				const FLinearColor Fill = bCurse
-					? FLinearColor(1.f, 0.8235f, 0.1216f, 0.99f)
+					? FLinearColor(1.f, 0.36f, 0.58f, 0.99f)
 					: FLinearColor(1.f, 0.97f, 0.87f, 0.98f);
 				const int32 BubbleLayer = Layer + 2;
 				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer, Geometry.ToPaintGeometry(), Tail,
@@ -938,7 +938,7 @@ FLinearColor WS2HudStyle::ShopRankColor(int32 Rank)
 	case 1: return FLinearColor(0.52f, 0.75f, 0.82f);
 	case 2: return FLinearColor(0.30f, 0.88f, 0.78f);
 	case 3: return FLinearColor(0.61f, 0.69f, 1.f);
-	case 4: return FLinearColor(1.f, 0.72f, 0.34f);
+	case 4: return FLinearColor(1.f, 0.46f, 0.78f);
 	case 5: return FLinearColor(0.93f, 0.56f, 1.f);
 	default: return LabelColor;
 	}
@@ -1983,7 +1983,7 @@ int32 SWS2Hud::PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, cons
 		FVector2D TopLeft(Anchor.X - TextSize.X * 0.5, Anchor.Y - Lift - TextSize.Y);
 		TopLeft.X = FMath::Clamp(TopLeft.X, 4.0 * Unit, FMath::Max(4.0 * Unit, Size.X - TextSize.X - 4.0 * Unit));
 		TopLeft.Y = FMath::Clamp(TopLeft.Y, 4.0 * Unit, FMath::Max(4.0 * Unit, Size.Y - TextSize.Y - 4.0 * Unit));
-		const FLinearColor Color = Number.bCrit ? FLinearColor(1.f, 0.86f, 0.16f, Alpha) : FLinearColor(1.f, 1.f, 1.f, Alpha);
+		const FLinearColor Color = Number.bCrit ? FLinearColor(1.f, 0.38f, 0.60f, Alpha) : FLinearColor(1.f, 1.f, 1.f, Alpha);
 		FSlateDrawElement::MakeText(OutDrawElements, ++Layer,
 			Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft)), Text, Font,
 			ESlateDrawEffect::NoPixelSnapping, Color);
@@ -2100,7 +2100,7 @@ int32 SWS2Hud::PaintPerfectEvade(FSlateWindowElementList& OutDrawElements, const
 		White, ESlateDrawEffect::None, FLinearColor(0.012f, 0.02f, 0.032f, 0.92f * Alpha));
 	FSlateDrawElement::MakeText(OutDrawElements, ++Layer,
 		Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(X + PadX, Y + PadY))),
-		Text, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.90f, 0.64f, Alpha));
+		Text, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.86f, 0.90f, 1.f, Alpha));
 	return Layer;
 }
 
@@ -2555,7 +2555,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 12.f, true); })
 							.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->bFlowZugabeReady
-								? FLinearColor(1.f, 0.86f, 0.32f, 1.f) : LabelColor; })
+								? FLinearColor(1.f, 0.46f, 0.72f, 1.f) : LabelColor; })
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 						[
@@ -2565,7 +2565,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.FillImage(WS2InterfaceStyle::ProgressFill())
 								.Percent_Lambda([this] { return FlowCharge(); })
 								.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->bFlowZugabeReady
-									? FLinearColor(1.f, 0.82f, 0.30f, 1.f) : FLinearColor(0.42f, 0.78f, 1.f, 1.f); })
+									? FLinearColor(1.f, 0.44f, 0.72f, 1.f) : FLinearColor(0.42f, 0.78f, 1.f, 1.f); })
 							]
 						]
 					]
@@ -2644,7 +2644,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Text_Lambda([this] { return BuildBuffsText(); })
 							.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f, false); })
-							.ColorAndOpacity(FLinearColor(1.f, 0.78f, 0.46f, 1.f))
+							.ColorAndOpacity(FLinearColor(1.f, 0.50f, 0.72f, 1.f))
 						]
 					]
 					// The touch HUD keeps the top-left card compact so the large on-screen
@@ -2739,7 +2739,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SNew(STextBlock)
 								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 11.f); })
 								.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
-									? FLinearColor(1.f, 0.70f, 0.37f) : FLinearColor(1.f, 0.82f, 0.74f); })
+									? FLinearColor(1.f, 0.48f, 0.62f) : FLinearColor(0.72f, 0.90f, 0.84f); })
 								.Text_Lambda([this] {
 									if (!State.IsValid()) { return FText::GetEmpty(); }
 									return State->DartReloadLeft > 0.f ? FText::FromString(TEXT("Darts · Nachladen"))
@@ -2753,7 +2753,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									SNew(SProgressBar)
 									.FillImage(WS2InterfaceStyle::ProgressFill())
 									.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
-										? FLinearColor(1.f, 0.57f, 0.19f) : FLinearColor(0.82f, 0.16f, 0.25f); })
+										? FLinearColor(1.f, 0.30f, 0.38f) : FLinearColor(0.82f, 0.16f, 0.25f); })
 									.Percent_Lambda([this] {
 										if (!State.IsValid()) { return 0.f; }
 																				return State->DartReloadLeft > 0.f
@@ -2782,7 +2782,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										SNew(STextBlock)
 										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 11.f); })
 										.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->bSecondaryWeaponReady
-											? FLinearColor(0.54f, 0.93f, 0.68f) : FLinearColor(1.f, 0.70f, 0.37f); })
+											? FLinearColor(0.54f, 0.93f, 0.68f) : FLinearColor(1.f, 0.48f, 0.62f); })
 										.AutoWrapText(bMobileLayout)
 										.Text_Lambda([this] {
 											if (!State.IsValid()) { return FText::GetEmpty(); }
@@ -2798,7 +2798,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										SNew(SProgressBar)
 										.FillImage(WS2InterfaceStyle::ProgressFill())
 										.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->bSecondaryWeaponReady
-											? FLinearColor(0.35f, 0.86f, 0.58f) : FLinearColor(1.f, 0.57f, 0.19f); })
+											? FLinearColor(0.35f, 0.86f, 0.58f) : FLinearColor(1.f, 0.30f, 0.38f); })
 										.Percent_Lambda([this] {
 											if (!State.IsValid()) { return 0.f; }
 											return WS2HudStyle::SecondaryWeaponCharge(
@@ -3186,7 +3186,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										.Justification(ETextJustify::Center)
 										.Text_Lambda([this] { return SpawnWarningText(); })
 										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 13.f, true); })
-										.ColorAndOpacity(FLinearColor(1.f, 0.84f, 0.42f, 1.f))
+										.ColorAndOpacity(FLinearColor(1.f, 0.48f, 0.74f, 1.f))
 									]
 								]
 							]
@@ -3257,7 +3257,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									.AutoWrapText(bMobileLayout)
 									.Text_Lambda([this] { return WavePreviewHeadlineText(); })
 									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f, true); })
-									.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.42f, 1.f)))
+									.ColorAndOpacity(FLinearColor(1.f, 0.50f, 0.78f, 1.f)))
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
@@ -3465,7 +3465,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							})
 							.Text_Lambda([this] { return BossPhaseMarkText(); })
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 12.f); })
-							.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.55f, 1.f))
+							.ColorAndOpacity(FLinearColor(1.f, 0.58f, 0.82f, 1.f))
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
 						[
@@ -3517,7 +3517,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							SNew(STextBlock)
 							.Text_Lambda([this] { return FText::FromString(State.IsValid() ? State->BossWarningText : FString()); })
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 25.f : 18.f); })
-							.ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.24f, 1.f))
+							.ColorAndOpacity(FLinearColor(1.f, 0.42f, 0.64f, 1.f))
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
 						[
@@ -3736,7 +3736,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									.Justification(ETextJustify::Center)
 									.AutoWrapText(true)
 									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 16.f, true); })
-									.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.42f, 1.f))
+									.ColorAndOpacity(FLinearColor(1.f, 0.50f, 0.78f, 1.f))
 								]
 								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 1.f, 0.f, 0.f)
 								[
@@ -4157,7 +4157,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				SNew(STextBlock)
 				.Text_Lambda([this] { return StatusText(); })
 				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 29.f : 20.f); })
-				.ColorAndOpacity(FLinearColor(1.f, 0.88f, 0.44f, 0.95f))
+				.ColorAndOpacity(FLinearColor(1.f, 0.52f, 0.82f, 0.95f))
 			]
 		]
 
@@ -4588,7 +4588,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 											.WrapTextAt(656.f)
 											.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(
 												bMobileLayout ? (WS2InterfaceStyle::LowVisionEnabled() ? 17.5f : 19.f) : 14.f, false); })
-											.ColorAndOpacity(FLinearColor(1.f, 0.90f, 0.72f, 1.f))
+											.ColorAndOpacity(FLinearColor(1.f, 0.80f, 0.90f, 1.f))
 										]
 									]
 								]
@@ -7413,7 +7413,7 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 						if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FSlateColor(ValueColor);
 						const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
 						if (Recipe.bReady || Recipe.bActive) return FSlateColor(RewardColor);
-						if (Recipe.bNearlyReady) return FSlateColor(FLinearColor(1.f, 0.78f, 0.35f, 1.f));
+						if (Recipe.bNearlyReady) return FSlateColor(FLinearColor(1.f, 0.44f, 0.70f, 1.f));
 						return FSlateColor(ValueColor);
 					})
 				]
@@ -7473,7 +7473,7 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 					.ColorAndOpacity_Lambda([this, Index]
 					{
 						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index) && State->FusionRecipes[Index].bNearlyReady
-							? FSlateColor(FLinearColor(1.f, 0.78f, 0.35f, 1.f)) : FSlateColor(ShortageColor);
+							? FSlateColor(FLinearColor(1.f, 0.44f, 0.70f, 1.f)) : FSlateColor(ShortageColor);
 					})
 				]
 			]
@@ -7641,7 +7641,7 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRowMobile()
 						{
 							const FWS2FusionRecipeView* Recipe = RecipeAt();
 							if (Recipe && (Recipe->bReady || Recipe->bActive)) return RewardColor;
-							if (Recipe && Recipe->bNearlyReady) return FLinearColor(1.f, 0.78f, 0.35f, 1.f);
+							if (Recipe && Recipe->bNearlyReady) return FLinearColor(1.f, 0.44f, 0.70f, 1.f);
 							return ValueColor;
 						})
 					]
@@ -8618,7 +8618,7 @@ void SWS2Hud::RebuildWeaponRows()
 			.Text(FText::FromString(Gains))
 			.AutoWrapText(true)
 			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 12.f, true); })
-			.ColorAndOpacity(FLinearColor(0.98f, 0.80f, 0.30f, 1.f))
+			.ColorAndOpacity(FLinearColor(0.96f, 0.46f, 0.78f, 1.f))
 		];
 	}
 }

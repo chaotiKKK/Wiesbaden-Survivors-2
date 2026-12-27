@@ -368,7 +368,7 @@ namespace
 		// Shader and mesh sections already ship with the project. Reuse one skin
 		// per surface across the existing sections without adding another pass.
 		const FColor Palette[] = {
-			FColor(89, 116, 130), FColor(41, 54, 64), FColor(176, 111, 69), FColor(237, 170, 85)
+			FColor(89, 116, 130), FColor(41, 54, 64), FColor(176, 98, 112), FColor(226, 150, 190)
 		};
 		static_assert(UE_ARRAY_COUNT(Palette) == static_cast<int32>(EThermalSurface::Unknown));
 		UMaterialInstanceDynamic* Materials[UE_ARRAY_COUNT(Palette)] = {};
@@ -857,7 +857,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	// silhouettes. Only the mesh and its flat colour change; hitboxes, speed,
 	// AI and waves keep using the shipping enemy definition untouched.
 	bool bModSkin = false;
-	FLinearColor ModSkinTint(0.72f, 0.58f, 0.34f);
+	FLinearColor ModSkinTint(0.72f, 0.40f, 0.56f);
 	if (bBrandmauerSkins)
 	{
 		const TCHAR* SkinSlug = bTank ? nullptr
@@ -1045,13 +1045,13 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		const FLinearColor BodyTint = CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f));
 		// Value contrast is what survives at the arena camera distance, where the
 		// hull is only about thirty pixels wide. In the Brandmauer line the hull
-		// turns brass so the machine still belongs to the mod's cast. The lens
-		// stays amber on purpose: the kill markers are HDR red and the player ring
+		// turns rose-copper so the machine still belongs to the mod's cast. The lens
+		// stays violet on purpose: the kill markers are HDR red and the player ring
 		// is white, so a white lens would compete with both.
 		const FLinearColor SentinelColors[] = {
 			bBrandmauer ? WS2BrandmauerFactions::EnemyTint(Def.Id) : FLinearColor(0.52f, 0.075f, 0.045f),
 			FLinearColor(0.035f, 0.030f, 0.035f),
-			FLinearColor(1.0f, 0.66f, 0.22f),
+			FLinearColor(0.72f, 0.55f, 1.0f),
 		};
 		const int32 PaletteSize = UE_ARRAY_COUNT(SentinelColors);
 		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
@@ -1181,7 +1181,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 		{
 			if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Surface, Mesh))
 			{
-				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
+				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(0.95f, 0.42f, 0.62f));
 				Tint.A = 1.f;
 				Mid->SetTextureParameterValue(TEXT("BaseTex"), BaseTex);
 				if (GlowTex)
@@ -1204,7 +1204,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 			if (AppliedMaterial)
 			{
 				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(AppliedMaterial, Mesh);
-				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
+				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(0.95f, 0.42f, 0.62f));
 				Tint.A = 1.f;
 				Mid->SetVectorParameterValue(TEXT("Color"), Tint);
 				const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
@@ -1561,7 +1561,7 @@ void AWS2Crowd::InitHitFeedbackMeshes()
 	const FLinearColor Colors[HitFeedbackKindCount] = {
 		FLinearColor(0.30f, 0.88f, 1.f),
 		FLinearColor(1.f, 0.96f, 0.83f),
-		FLinearColor(1.f, 0.55f, 0.10f)
+		FLinearColor(1.f, 0.26f, 0.34f)
 	};
 	for (const FLinearColor& Color : Colors)
 	{

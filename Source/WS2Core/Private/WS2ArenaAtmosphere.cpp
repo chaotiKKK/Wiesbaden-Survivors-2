@@ -19,8 +19,8 @@ namespace WS2ArenaAtmosphere
 			{
 				TEXT("innenstadt"), TEXT("Fassadenlicht"), TEXT("Warmes Licht zwischen Gründerzeitfassaden"),
 				TEXT("arena_mood_innenstadt"), 1,
-				FLinearColor(1.000f, 0.886f, 0.478f, 1.f),
-				FLinearColor(0.46f, 0.36f, 0.24f, 1.f), FLinearColor(0.065f, 0.045f, 0.045f, 1.f),
+				FLinearColor(1.000f, 0.620f, 0.780f, 1.f),
+				FLinearColor(0.46f, 0.30f, 0.38f, 1.f), FLinearColor(0.065f, 0.045f, 0.045f, 1.f),
 				0.44f, 4.6f
 			},
 			// Schlachthof: steam and red halls.
@@ -51,8 +51,8 @@ namespace WS2ArenaAtmosphere
 			{
 				TEXT("warmerdamm"), TEXT("Abendgold"), TEXT("Goldenes Licht über der Promenade"),
 				TEXT("arena_mood_warmerdamm"), 5,
-				FLinearColor(1.000f, 0.824f, 0.243f, 1.f),
-				FLinearColor(0.52f, 0.38f, 0.32f, 1.f), FLinearColor(0.060f, 0.045f, 0.075f, 1.f),
+				FLinearColor(1.000f, 0.500f, 0.780f, 1.f),
+				FLinearColor(0.52f, 0.32f, 0.42f, 1.f), FLinearColor(0.060f, 0.045f, 0.075f, 1.f),
 				0.48f, 4.6f
 			},
 			// Neroberg: rose light over the misty height.

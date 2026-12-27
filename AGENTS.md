@@ -56,23 +56,29 @@ Current build: **1.1.73** (`StoreVersion=90`, Android version code 90), built
 locally on 26 December 2026 and published as public latest (tag `v1.1.73`).
 1.1.73 moves every ground and target marker colour into the shared
 `WS2GroundMarkers` palette (74 entries, no yellow/gold/amber), recolours the
-stun ring, Bresche ring, shooter marker and the remaining warm cues, and adds
-`Tools.test_marker_palette` plus `WS2.Visual.GroundMarkers.NoYellowAmber` to
-both CI gates and the preflight. Local release run
-(`Tools/release_all.py --version 1.1.73 --ue-root D:/Epic-Unreal/UE_5.9`) is
-recorded in `Build/release_all_1.1.73_local.log` (`RELEASE_ALL_OK v1.1.73
-verified and public`, 9 assets, `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954271
-budget_bytes=285000000 headroom_bytes=52045729`, delta 1.1.72 -> 1.1.73 with
-6 changed entries). Local `Dist` holds the final 1.1.73 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.73. See `Docs/Release/v1.1.73/NOTIZEN.md`
-and `Docs/Release-1.1.73.md` for changes, sizes and SHA-256 values. The manual
-human test round (phone test round and the two-device LAN test, see
-`Docs/Plan-Naechstes-Release.md`) is the user's remaining step. Runner
-`WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to use a replacement
-runner. Python-Tests on tagged commit `baf8506` passed (run 51984476710); the
-queued tag `Windows release` run 51984740444 was cancelled because the runner
-is offline. The tag points at the test-fix commit; the release binaries are
-unchanged.
+stun ring, Bresche ring, shooter marker and all remaining warm literals in
+`Source`, and adds `Tools.test_marker_palette` plus
+`WS2.Visual.GroundMarkers.NoYellowAmber` to both CI gates and the preflight.
+Both guards read the single shared policy `Config/WS2MarkerPalettePolicy.json`
+and scan every configured `Source` file fully (only the palette test negative
+fixtures are excluded), including named colours and negative probes. Local
+release rebuild (`Tools/release_all.py --version 1.1.73 --ue-root
+D:/Epic-Unreal/UE_5.9 --stop-after-sim`) is recorded in
+`Build/release_all_1.1.73_local.log` (`RELEASE_ALL_LOCAL_OK`, `DOWNLOAD_SIZE_OK
+1.1.73 apk_bytes=232954663 budget_bytes=285000000 headroom_bytes=52045337`,
+delta 1.1.72 -> 1.1.73 with 6 changed entries); publication from the prepared
+`Dist` packages is recorded in `Build/release_all_1.1.73_publish.log`
+(`RELEASE_ALL_OK v1.1.73 verified and public`, 9 assets). Local `Dist` holds
+the final 1.1.73 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.73. See
+`Docs/Release/v1.1.73/NOTIZEN.md` and `Docs/Release-1.1.73.md` for changes,
+sizes and SHA-256 values. The manual human test round (phone test round and
+the two-device LAN test, see `Docs/Plan-Naechstes-Release.md`) is the user's
+remaining step. Runner `WS2-HP-UE59` is offline; set `RELEASE_RUNNER_LABELS` to
+use a replacement runner. The tag workflow has a GitHub-hosted `preflight` job
+that runs the complete Python tests, version sync, docs artifact gate and
+workflow preflight, then skips the Windows `build` job cleanly and documents it
+when no matching self-hosted runner is online; the `Python-Tests` workflow also
+runs on tags `v*`.
 
 Previous release: **1.1.72** (`StoreVersion=89`, Android version code 89, tag
 `v1.1.72`, published as public latest): removed the last gold ground circles
@@ -530,10 +536,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-5bc182fafdab3dfae0a3ef205c95c8302057948c7d02dd06ff8477aada1715ec   427578220  WiesbadenSurvivors2-1.1.73.zip
-2d2db040ac0c047bbf8fd4530584e3cc14f0c4cd7b589deaecbaa8b6ca1775b0    76716474  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
+1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6   427576061  WiesbadenSurvivors2-1.1.73.zip
+c198785ce08453434e49d7706edab0919c929e0901ab0e6987eb87cfe55473d2    77329861  WiesbadenSurvivors2-1.1.73-debug-symbols.zip
 629b6a4203e81717d42d6dd728e3200f0fb3be89c3bc3338143c1eb64a006e2a    21828121  WiesbadenSurvivors2-1.1.73-engine-extras.zip
-62f2dd91c076ed0f517833c047f1a31f35a5f5222e5c11cb60396a26fd89518d         319  WiesbadenSurvivors2-1.1.73.sha256
+a193f2e87426cd100fb1447a23868717cb338c7a6426bc298bd6048ab39de0ad         319  WiesbadenSurvivors2-1.1.73.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
@@ -547,7 +553,9 @@ Generating an asset:
   is missing. `v1.1.50`, `v1.1.51`, `v1.1.52`, `v1.1.53` and `v1.1.54` were built, verified and published
   locally because the runner is still offline; their queued tag runs were
   cancelled. Later releases through `v1.1.73` were also built, verified and
-  published locally; the queued tag `Windows release` run for `v1.1.73`
-  (`51984740444`) was cancelled, while the tag `Python-Tests` run
-  (`51984476710`) passed. A real two-device LAN session has not been exercised
+  published locally. Starting with `v1.1.73`, the tag workflow runs the
+  complete Python tests, version sync, docs artifact gate and workflow
+  preflight on a GitHub-hosted runner; the Windows build job depends on runner
+  detection and is skipped and documented cleanly when no matching self-hosted
+  runner is online. A real two-device LAN session has not been exercised
   in this checkout. Do not claim the device session as verified.

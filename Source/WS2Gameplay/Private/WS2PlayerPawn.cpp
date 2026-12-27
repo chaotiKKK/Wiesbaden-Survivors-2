@@ -715,7 +715,7 @@ void AWS2PlayerPawn::BuildVisual()
 			BodyMid->SetTextureParameterValue(TEXT("VAT"), Atlas);
 		}
 
-		const FLinearColor Color = PlayerHex(Hero ? Hero->Color : TEXT("#ffcf4a"), FLinearColor(1.f, 0.81f, 0.29f));
+		const FLinearColor Color = PlayerHex(Hero ? Hero->Color : TEXT("#ff6fa8"), FLinearColor(1.f, 0.44f, 0.66f));
 		FLinearColor Tint = Color * 0.55f;
 		Tint.A = 1.f;
 		BodyMid->SetVectorParameterValue(TEXT("Color"), Tint);

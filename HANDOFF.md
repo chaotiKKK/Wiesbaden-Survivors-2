@@ -2,34 +2,44 @@
 
 1.1.73 entfernt die letzten gelben und amber-farbenen Boden- und
 Zielmarkierungen, bündelt alle Markierungsfarben in der zentralen Palette
-`WS2GroundMarkers` und sichert das mit automatisierten Tests ab. Version
-`1.1.73`, Android-Versionscode `90`; Details in `Docs/Release-1.1.73.md` und
-`Docs/Release/v1.1.73/NOTIZEN.md`.
+`WS2GroundMarkers` und sichert das mit einer gemeinsamen Wächter-Policy und
+vollständigem Quellscan ab. Version `1.1.73`, Android-Versionscode `90`;
+Details in `Docs/Release-1.1.73.md` und `Docs/Release/v1.1.73/NOTIZEN.md`.
 
 - **Änderungen:** Neue zentrale Palette `WS2GroundMarkers` mit 74 Farben ohne
   Gelb, Gold oder Amber; Stun-Ring eis-cyan, Bresche-Füllung kühlweiß,
   Shooter-Marker himmelblau; Rollen-, Lesbarkeits-, Koop-, Upgrade-, Flow-,
   Boss- und HUD-Cues aus der Palette; Fusionstints Lavendel/Korallenrot;
   EnemyAttack klar grün, Core-Weiß für Schuss-, Danger-, Mortar- und
-  Boss-Defeat-Kerne. Spielwerte und Balance bleiben gleich.
-- **Tests:** `Tools.test_marker_palette` (10 Tests; Palette, strikte
-  Marker-Quellen, Crowd-Markerblock, Kontextzeilen, PlayerController,
-  Fusionstints und globale Quellprüfung) sowie
-  `WS2.Visual.GroundMarkers.NoYellowAmber`; `Tools.test_marker_palette` läuft
-  in `Python-Tests` und im Tag-Test-Gate.
+  Boss-Defeat-Kerne; alle übrigen warmen Farbliterale in `Source` (u. a.
+  `WS2Crowd.cpp`, `WS2BossDefeatRender.cpp`, `WS2PlayerPawn.cpp`,
+  `WS2PlayerController.cpp`, Arena-, Brandmauer-, Titel- und UI-Akzente) sind
+  auf Rose, Pflaume, Lavendel oder Kupferrot umgestellt. Spielwerte und
+  Balance bleiben gleich.
+- **Wächter:** `Config/WS2MarkerPalettePolicy.json` ist die einzige Quelle für
+  `Tools.test_marker_palette` und `WS2.Visual.GroundMarkers.NoYellowAmber`
+  (Palette, Detektor, benannte Farben, Scan-Wurzeln/-Endungen, einzige
+  Ausnahme `WS2GroundMarkerPaletteTest.cpp`, strikte Dateien, Erwartungen,
+  Crowd-Block, Negativ-Proben). Beide Wächter scannen alle `Source`-Dateien
+  vollständig ohne Schlüsselwort- oder Helper-Ausnahmen; Negativ-Tests mit
+  eingeschleustem Gelb in früher ausgenommenen Dateien werden nachweislich rot
+  (`Build/negative_probe_python.log`, `Build/negative_probe_ue.log`).
 - **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.73
-  --ue-root D:/Epic-Unreal/UE_5.9` → Exit 0, `RELEASE_ALL_OK v1.1.73 verified
-  and public (9 assets)`; Beleg `Build/release_all_1.1.73_local.log`. Der
+  --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → Exit 0,
+  `RELEASE_ALL_LOCAL_OK`; Beleg `Build/release_all_1.1.73_local.log`. Der
   Runner `WS2-HP-UE59` ist offline; der Lauf lief lokal mit UE 5.9.
-  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954271 budget_bytes=285000000
-  headroom_bytes=52045729`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
-  0 entfernt, 101.503.711 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
-  (531.239.308 Bytes, 30 Einträge, kein neuer Download nach Neustart).
-- **Windows-ZIP 1.1.73:** 427.578.220 Bytes, SHA-256
-  `5bc182fafdab3dfae0a3ef205c95c8302057948c7d02dd06ff8477aada1715ec`;
-  Debug-Symbole 76.716.474 Bytes, Engine-Extras 21.828.121 Bytes.
-- **Android-APK 1.1.73:** 232.954.271 Bytes, SHA-256
-  `0804fe5beb55b60c143292148583426023edfe19aafa58a15f4664de67000d53`, Paket
+  `DOWNLOAD_SIZE_OK 1.1.73 apk_bytes=232954663 budget_bytes=285000000
+  headroom_bytes=52045337`; Delta 1.1.72 → 1.1.73 `PASS` (6 geändert,
+  0 entfernt, 101.501.552 Bytes); Update-Simulation 1.1.72 → 1.1.73 `PASS`
+  (531.836.644 Bytes, 30 Einträge, kein neuer Download nach Neustart).
+  Veröffentlichung aus den fertigen `Dist`-Paketen mit
+  `--skip-build --skip-package --skip-sim` → `RELEASE_ALL_OK v1.1.73 verified
+  and public (9 assets)` in `Build/release_all_1.1.73_publish.log`.
+- **Windows-ZIP 1.1.73:** 427.576.061 Bytes, SHA-256
+  `1b54b3fbb99f0f14baaa5d6aba2727235e8f891e3a5108dda2a739c0051587b6`;
+  Debug-Symbole 77.329.861 Bytes, Engine-Extras 21.828.121 Bytes.
+- **Android-APK 1.1.73:** 232.954.663 Bytes, SHA-256
+  `f20c2a05f7863750c10fb03a17fbeb0c1e77c3267b792e84148021a80254a48f`, Paket
   `de.wiesbadensurvivors.ws2`, Versionscode 90, native `arm64-v8a`, v2-Signatur;
   Quelle `D:/WS2-Android-1.1.73/`, Spiegel `Dist/Android-1.1.73/` und
   `Dist/WiesbadenSurvivors2-1.1.73-Android-arm64.apk`.
@@ -37,12 +47,13 @@ Zielmarkierungen, bündelt alle Markierungsfarben in der zentralen Palette
   (`Build/release_all_1.1.73_local.log`); UE-Automation 20 Tests in 9 Gruppen
   (Flow, Evade, Clarity, GroundMarkers, CombatReadability, DangerLanguage,
   BossSignatures, CoopSignals, UpgradeFeel), 0 Fehler
-  (`Build/automation_marker_suites_1.1.73.log`); Python-Tests 369 Tests OK,
-  1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); GitHub-Python-Tests auf Tag
-  `v1.1.73` (Commit `baf8506`): Lauf `51984476710` `success`;
-  Windows-Release-Lauf `51984740444` wegen offline Runner `WS2-HP-UE59`
-  abgebrochen; der Tag zeigt auf den Testfix-Commit `baf8506`, die
-  Release-Binärdateien sind unverändert;
+  (`Build/automation_marker_suites_1.1.73.log`; Einzellauf-Wächter grün in
+  `Build/ue_automation_1.1.73.log`); Python-Tests 373 Tests OK,
+  1 Umgebungs-Skip (`Build/unittest_1.1.73.log`); die GitHub-CI auf Tag
+  `v1.1.73` führt die nicht-Runner-abhängigen Prüfungen (Python-Tests,
+  Versions-Sync, Doku-Artefakte gegen die Release-Assets,
+  Workflow-Preflight) im gehosteten `preflight`-Job aus und überspringt den
+  Windows-Build-Job bei offline Runner `WS2-HP-UE59` sauber und dokumentiert;
   `Tools/bump_release.py --check` → `VERSION_SYNC_OK 1.1.73 (90)`;
   `Tools/check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`;
   `Tools/package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;

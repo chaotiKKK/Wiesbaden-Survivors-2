@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "palette": {
+    "header": "Source/WS2Core/Public/WS2GroundMarkers.h",
+    "source": "Source/WS2Core/Private/WS2GroundMarkers.cpp",
+    "entry_count": 74
+  },
+  "detector": {
+    "min_value": 0.4,
+    "min_saturation": 0.25,
+    "hue_min_degrees": 18.0,
+    "hue_max_degrees": 70.0,
+    "linear_pattern": "FLinearColor(?:\\s+[A-Za-z_][A-Za-z0-9_]*)?\\s*\\(\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?\\s*,\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?\\s*,\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+))f?",
+    "byte_pattern": "\\bFColor(?:\\s+[A-Za-z_][A-Za-z0-9_]*)?\\s*\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)",
+    "hex_pattern": "#([0-9A-Fa-f]{6})\\b",
+    "named_pattern": "\\b(?:FLinearColor|FColor)::(Yellow|Orange|Gold)\\b",
+    "named_colors": {
+      "Yellow": [1.0, 1.0, 0.0],
+      "Orange": [1.0, 0.6470588235294118, 0.0],
+      "Gold": [1.0, 0.8431372549019608, 0.0]
+    }
+  },
+  "scan": {
+    "roots": ["Source"],
+    "extensions": [".cpp", ".h", ".hpp", ".inl"],
+    "excluded_files": [
+      "Source/WS2Gameplay/Private/WS2GroundMarkerPaletteTest.cpp"
+    ],
+    "strict_files": [
+      "Source/WS2Core/Private/WS2GroundMarkers.cpp",
+      "Source/WS2Core/Private/WS2CombatFeel.cpp",
+      "Source/WS2Core/Private/WS2DangerLanguage.cpp",
+      "Source/WS2Core/Private/WS2CoopSignals.cpp",
+      "Source/WS2Core/Private/WS2UpgradeFeel.cpp",
+      "Source/WS2Core/Private/WS2BossSignatures.cpp",
+      "Source/WS2Core/Private/WS2FlowFeel.cpp",
+      "Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp",
+      "Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp",
+      "Source/WS2Gameplay/Private/WS2HeroAbility.cpp",
+      "Source/WS2Gameplay/Private/WS2PlayerEvade.cpp",
+      "Source/WS2Gameplay/Private/WS2DangerRender.cpp",
+      "Source/WS2Gameplay/Private/WS2EnemyMeleeRender.cpp",
+      "Content/Data/fusion_recipes.json"
+    ],
+    "fusion_recipes": "Content/Data/fusion_recipes.json",
+    "crowd_marker_function": "void AWS2Crowd::EnsureEnemyStatusMeshes()",
+    "crowd_required_needles": [
+      "WS2GroundMarkers::StatusRing(Type)",
+      "WS2GroundMarkers::StatusSpark(Type)",
+      "WS2GroundMarkers::StatusGlyph(Type)",
+      "WS2GroundMarkers::EColor::BrescheTrack",
+      "WS2GroundMarkers::EColor::BrescheFill",
+      "WS2GroundMarkers::EColor::BreschePulse",
+      "WS2GroundMarkers::EColor::BossShieldDark",
+      "WS2GroundMarkers::EColor::BossShieldSpark"
+    ],
+    "crowd_removed_tokens": ["RingColors", "SparkColors", "GlyphColors"],
+    "palette_expectations": {
+      "Source/WS2Gameplay/Private/WS2Crowd.cpp": [
+        "WS2GroundMarkers.h",
+        "WS2GroundMarkers::StatusRing",
+        "WS2GroundMarkers::StatusSpark",
+        "WS2GroundMarkers::StatusGlyph",
+        "WS2GroundMarkers::EColor::BrescheFill",
+        "WS2GroundMarkers::EColor::CoreWhite"
+      ],
+      "Source/WS2Gameplay/Private/WS2EnemyRoleMarker.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::RoleShooter",
+        "EColor::RoleSpitter",
+        "EColor::RoleMortar",
+        "EColor::RoleHealer",
+        "EColor::RoleSummoner"
+      ],
+      "Source/WS2Gameplay/Private/WS2StageOneFeelTest.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::FlowStage1",
+        "EColor::FlowStage2",
+        "EColor::FlowStage3"
+      ],
+      "Source/WS2Core/Private/WS2CombatFeel.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::EliteAura",
+        "EColor::EnemyAttack",
+        "EColor::BossAttack",
+        "EColor::StatusStunRing",
+        "EColor::BrescheFill",
+        "EColor::RefHazardPoison"
+      ],
+      "Source/WS2Core/Private/WS2DangerLanguage.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::EnemyAttack",
+        "EColor::BossAttack"
+      ],
+      "Source/WS2Gameplay/Private/WS2DangerRender.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::CoreWhite"
+      ],
+      "Source/WS2Gameplay/Private/WS2EnemyMeleeRender.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::CoreWhite"
+      ],
+      "Source/WS2Gameplay/Private/WS2BossDefeatRender.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::CoreWhite"
+      ],
+      "Source/WS2Core/Private/WS2CoopSignals.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::CoopDown",
+        "EColor::CoopRevive",
+        "EColor::CoopReady",
+        "EColor::CoopSlap",
+        "EColor::CoopAbility",
+        "EColor::CoopZugabeReady",
+        "EColor::CoopZugabe",
+        "EColor::CoopEvade",
+        "EColor::CoopSlot1",
+        "EColor::CoopSlot4"
+      ],
+      "Source/WS2Core/Private/WS2UpgradeFeel.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::UpgradeTier1",
+        "EColor::UpgradeTier4",
+        "EColor::UpgradeTier5",
+        "EColor::UpgradeFusionFallback"
+      ],
+      "Source/WS2Core/Private/WS2BossSignatures.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::BossSigKurhaus",
+        "EColor::BossSigNerobahn",
+        "EColor::BossSigKochbrunnen",
+        "EColor::BossSigRogueki",
+        "EColor::BossSigBergbahn",
+        "EColor::BossSigSirenkollektiv",
+        "EColor::BossSigThermalquelle",
+        "EColor::BossSigMarktturm"
+      ],
+      "Source/WS2Core/Private/WS2FlowFeel.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::FlowStage1",
+        "EColor::FlowStage2",
+        "EColor::FlowStage3"
+      ],
+      "Source/WS2Gameplay/Private/WS2PlayerController.cpp": [
+        "WS2GroundMarkers.h",
+        "EColor::RefProjectile",
+        "EColor::StatusPoisonSpark",
+        "EColor::CoreWhite",
+        "EColor::CoopEvade"
+      ]
+    }
+  },
+  "negative_probes": {
+    "linear": "FLinearColor(1.00f, 0.80f, 0.20f, 1.f)",
+    "byte": "FColor(224, 160, 48)",
+    "hex": "#E0A030",
+    "named": [
+      "FLinearColor::Yellow",
+      "FColor::Yellow",
+      "FLinearColor::Orange",
+      "FColor::Orange",
+      "FLinearColor::Gold"
+    ],
+    "formerly_exempt_files": [
+      "Source/WS2Gameplay/Private/WS2Crowd.cpp",
+      "Source/WS2Gameplay/Private/WS2BossDefeatRender.cpp",
+      "Source/WS2Gameplay/Private/WS2PlayerPawn.cpp"
+    ],
+    "helper": "FLinearColor WS2MarkerPolicyProbe() { return FLinearColor(1.00f, 0.85f, 0.25f, 1.f); }"
+  }
+}

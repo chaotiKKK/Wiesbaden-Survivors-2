@@ -154,9 +154,9 @@ int32 AWS2Crowd::DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress)
 	if (!BossDefeatFragments)
 	{
 		BossDefeatFragments = CreateDefeatColorLayer(*this, Root, *WeaponRenderCube, *WeaponRenderColor,
-			FLinearColor(0.45f, 0.31f, 0.19f));
+			FLinearColor(0.45f, 0.26f, 0.30f));
 		BossDefeatSparks = CreateDefeatColorLayer(*this, Root, *WeaponRenderCube, *WeaponRenderColor,
-			FLinearColor(2.26f, 0.99f, 0.27f));
+			FLinearColor(2.26f, 0.62f, 0.86f));
 		BossDefeatRing = CreateDefeatColorLayer(*this, Root, *WeaponRenderCube, *WeaponRenderColor,
 			WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite));
 		if (WeaponRenderPlane)
@@ -173,8 +173,8 @@ int32 AWS2Crowd::DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress)
 	}
 
 	const bool bMetallic = IsMetallicBossDefeat(Cue.BossIndex);
-	const FLinearColor FragmentTint = bMetallic ? FLinearColor(0.27f, 0.30f, 0.34f) : FLinearColor(0.45f, 0.31f, 0.19f);
-	const FLinearColor SparkTint = bMetallic ? FLinearColor(3.15f, 1.16f, 0.31f) : FLinearColor(1.92f, 1.32f, 0.63f);
+	const FLinearColor FragmentTint = bMetallic ? FLinearColor(0.27f, 0.30f, 0.34f) : FLinearColor(0.45f, 0.26f, 0.30f);
+	const FLinearColor SparkTint = bMetallic ? FLinearColor(3.15f, 1.16f, 0.31f) : FLinearColor(1.92f, 1.02f, 1.28f);
 	const FLinearColor RingTint = WS2GroundMarkers::Color(WS2GroundMarkers::EColor::CoreWhite);
 	const float RingLight = 1.f - 0.72f * FMath::SmoothStep(0.06f, 0.84f, Progress);
 	CastChecked<UMaterialInstanceDynamic>(BossDefeatFragments->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), FragmentTint);
@@ -230,7 +230,7 @@ int32 AWS2Crowd::DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress)
 		UMaterialInstanceDynamic* Dust = CastChecked<UMaterialInstanceDynamic>(BossDefeatDust->GetMaterial(0));
 		Dust->SetScalarParameterValue(TEXT("Opacity"), Opacity);
 		Dust->SetVectorParameterValue(TEXT("Tint"),
-			bMetallic ? FLinearColor(0.25f, 0.34f, 0.45f) : FLinearColor(0.52f, 0.36f, 0.23f));
+			bMetallic ? FLinearColor(0.25f, 0.34f, 0.45f) : FLinearColor(0.52f, 0.32f, 0.38f));
 		const double Spread = 1.0 - FMath::Square(1.0 - Progress);
 		FRandomStream DustRandom(static_cast<int32>(Cue.Serial ^ 0x4eedu));
 		for (int32 Index = 0; Index < DustPuffs && Opacity > 0.008f; ++Index)

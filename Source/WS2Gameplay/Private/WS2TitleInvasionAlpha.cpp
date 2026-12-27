@@ -211,7 +211,7 @@ bool SWS2TitleInvasionAlpha::CreateStage(const FVector2D& ViewSize)
 		Wind->SetCastShadow(false);
 		Wind->SetVisibleInSceneCaptureOnly(true);
 		Wind->SetStaticMesh(Sphere);
-		Tint(*Wind, ColorMaterial, TEXT("Color"), FLinearColor(.85f, .5f, .25f));
+		Tint(*Wind, ColorMaterial, TEXT("Color"), FLinearColor(.85f, .35f, .50f));
 		Wind->RegisterComponent();
 		for (int32 Index = 0; Index < WS2TitleInvasionMotion::WindSparkCount; ++Index) { Wind->AddInstance(FTransform::Identity); }
 		WindSparks = Wind;

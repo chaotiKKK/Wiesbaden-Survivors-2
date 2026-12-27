@@ -266,7 +266,7 @@ namespace
 			const FLinearColor PrimaryFill(.18f, .27f, .36f), PrimaryEdge(.52f, .62f, .72f);
 			const FLinearColor SecondaryFill(.10f, .16f, .22f), SecondaryEdge(.33f, .44f, .55f);
 			const FLinearColor DisabledFill(.08f, .11f, .15f), DisabledEdge(.20f, .25f, .31f);
-			const FLinearColor HoverEdge(.84f, .73f, .53f);
+			const FLinearColor HoverEdge(.78f, .72f, .96f);
 			Primary = FButtonStyle()
 				.SetNormal(PrimaryNormal.Get() ? *PrimaryNormal.Get() : Surface(PrimaryFill, PrimaryEdge))
 				.SetHovered(PrimaryHovered.Get() ? *PrimaryHovered.Get() : Surface(PrimaryFill * 1.20f, HoverEdge))
@@ -317,29 +317,29 @@ const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 	};
 	static const FButtonStyle Primary = FButtonStyle()
 		.SetNormal(Surface(FLinearColor(.24f, .34f, .44f), FLinearColor(.72f, .82f, .91f), 2.4f))
-		.SetHovered(Surface(FLinearColor(.34f, .46f, .57f), FLinearColor(.97f, .88f, .68f), 2.6f))
+		.SetHovered(Surface(FLinearColor(.34f, .46f, .57f), FLinearColor(.88f, .86f, 1.0f), 2.6f))
 		.SetPressed(Surface(FLinearColor(.16f, .24f, .32f), FLinearColor(.62f, .72f, .82f)))
 		.SetDisabled(Surface(FLinearColor(.08f, .115f, .15f), FLinearColor(.22f, .29f, .36f)))
 		.SetNormalForeground(Ink).SetHoveredForeground(Ink).SetPressedForeground(Ink)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	static const FButtonStyle Secondary = FButtonStyle()
 		.SetNormal(Surface(FLinearColor(.11f, .17f, .23f), FLinearColor(.42f, .54f, .65f), 2.2f))
-		.SetHovered(Surface(FLinearColor(.19f, .27f, .35f), FLinearColor(.97f, .88f, .68f), 2.4f))
+		.SetHovered(Surface(FLinearColor(.19f, .27f, .35f), FLinearColor(.88f, .86f, 1.0f), 2.4f))
 		.SetPressed(Surface(FLinearColor(.07f, .11f, .16f), FLinearColor(.45f, .56f, .66f)))
 		.SetDisabled(Surface(FLinearColor(.07f, .10f, .14f), FLinearColor(.20f, .25f, .31f)))
 		.SetNormalForeground(Text).SetHoveredForeground(Text).SetPressedForeground(Text)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	static const FButtonStyle HighContrastPrimary = FButtonStyle()
 		.SetNormal(Surface(FLinearColor(.82f, .90f, .79f), FLinearColor(1.f, 1.f, 1.f)))
-		.SetHovered(Surface(FLinearColor(.96f, 1.f, .91f), FLinearColor(1.f, .85f, .20f)))
-		.SetPressed(Surface(FLinearColor(.65f, .80f, .72f), FLinearColor(1.f, .85f, .20f)))
+		.SetHovered(Surface(FLinearColor(.96f, 1.f, .91f), FLinearColor(1.f, .40f, .62f)))
+		.SetPressed(Surface(FLinearColor(.65f, .80f, .72f), FLinearColor(1.f, .40f, .62f)))
 		.SetDisabled(Surface(FLinearColor(.06f, .115f, .15f), FLinearColor(.20f, .34f, .36f)))
 		.SetNormalForeground(Ink).SetHoveredForeground(Ink).SetPressedForeground(Ink)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	static const FButtonStyle HighContrast = FButtonStyle()
 		.SetNormal(Surface(FLinearColor(.005f, .035f, .050f), FLinearColor(.80f, .96f, 1.f)))
-		.SetHovered(Surface(FLinearColor(.035f, .14f, .17f), FLinearColor(1.f, .85f, .20f)))
-		.SetPressed(Surface(FLinearColor(.018f, .09f, .12f), FLinearColor(1.f, .85f, .20f)))
+		.SetHovered(Surface(FLinearColor(.035f, .14f, .17f), FLinearColor(1.f, .40f, .62f)))
+		.SetPressed(Surface(FLinearColor(.018f, .09f, .12f), FLinearColor(1.f, .40f, .62f)))
 		.SetDisabled(Surface(FLinearColor(.025f, .051f, .073f), FLinearColor(.12f, .19f, .21f)))
 		.SetNormalForeground(FLinearColor::White).SetHoveredForeground(FLinearColor::White)
 		.SetPressedForeground(FLinearColor::White).SetDisabledForeground(Muted)
