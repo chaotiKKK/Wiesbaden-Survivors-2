@@ -545,8 +545,14 @@ def finalize(
                 tag_sha = _remote_tag(runner, root, remote, tag)
             if not tag_sha:
                 raise FinalizeError(f"tag {tag} does not exist locally or on {remote}")
+            remote_tag = _remote_tag(runner, root, remote, tag)
+            if remote_tag is None:
+                raise FinalizeError(f"tag {tag} is not on {remote}")
+            if remote_tag != tag_sha:
+                raise FinalizeError(f"tag {tag} on {remote} reports {remote_tag[:12]}, local tag is "
+                                    f"{tag_sha[:12]}")
             report["commit"] = tag_sha
-            echo(f"PASS tag: {tag} at {tag_sha[:12]}")
+            echo(f"PASS tag: {tag} at {tag_sha[:12]} (local and {remote})")
         else:
             _check_local_docs(runner, version, root, echo)
             status = _git_ok(runner, root, ["status", "--porcelain"], "git status")

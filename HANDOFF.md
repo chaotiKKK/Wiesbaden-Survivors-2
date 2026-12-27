@@ -13,7 +13,7 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   `--dry-run` zeigt nur den Plan, `--verify-only` läuft ohne Tag/Veröffentlichung
   und ohne `Dist` auch im neuen Workflow `.github/workflows/release-finalize.yml`
   (`workflow_dispatch`, `actions: write`, `contents: read`). Tests:
-  `Tools/test_release_finalize.py` (19 Tests).
+  `Tools/test_release_finalize.py` (20 Tests).
 - **Telefon-/LAN-Testpaket:** `Tools/run_phone_test_round.py` legt pro Runde
   `PRUEFLISTE.md` (Datum, Uhrzeit, Foto), `photos/` und `diagnostics/` an,
   installiert die APK, startet `Tools/check_android_arm64_device.py` (Kaltstart,

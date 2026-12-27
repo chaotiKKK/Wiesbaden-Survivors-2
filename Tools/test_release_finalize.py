@@ -443,11 +443,24 @@ class FinalizeTests(unittest.TestCase):
         self.assertEqual(report["release"]["assets"], 9)
 
     def test_verify_only_accepts_existing_green_docs_step(self):
-        env = FakeEnvironment(verify_only=True, tag_local=HEAD, docs_skip_first=False)
+        env = FakeEnvironment(verify_only=True, tag_local=HEAD, tag_remote=HEAD,
+                              docs_skip_first=False)
         code, report = self.run_finalize(env, verify_only=True)
         self.assertEqual(code, 0, self.output.getvalue())
         self.assertFalse(env.rerun_requested)
         self.assertFalse(report["ci"]["preflight_rerun"])
+
+    def test_verify_only_requires_tag_on_remote(self):
+        env = FakeEnvironment(verify_only=True, tag_local=HEAD, tag_remote=None,
+                              docs_skip_first=False)
+        code, report = self.run_finalize(env, verify_only=True)
+        self.assertEqual(code, 1)
+        self.assertIn("is not on origin", report["error"])
+        env = FakeEnvironment(verify_only=True, tag_local=HEAD, tag_remote=OTHER,
+                              docs_skip_first=False)
+        code, report = self.run_finalize(env, verify_only=True)
+        self.assertEqual(code, 1)
+        self.assertIn("local tag is", report["error"])
 
     def test_verify_only_without_tag_fails(self):
         env = FakeEnvironment(verify_only=True)
