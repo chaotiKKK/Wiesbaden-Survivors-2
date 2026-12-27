@@ -6,7 +6,8 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
 * Historical release notes (``Docs/Release-*.md``, ``Docs/Release/**``),
   evidence folders and ``HANDOFF.md`` are excluded.
 * Colour rules flag positive "gold/yellow/amber/orange" claims for markers,
-  rings, bars, focus, HUD rows and similar elements.  Sentences that clearly
+  rings, bars, focus, HUD rows and similar elements; red/red is outside that
+  palette and is flagged only in a double absence.  Sentences that clearly
   negate, remove or historicise the colour are allowed ("Gelb und Amber kommen
   nicht vor", "Die Markierung ist nicht gelb.", "Historisch war die Markierung
   gelb.", "goldene Bodenkreise ... entfernt").  An exemption must govern the
@@ -81,10 +82,17 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   parenthetical follow-ups after removal do not negate it, double absence
   (nicht ohne/not without) counts as a positive claim only when a negation
   directly precedes the absence (fillers allowed between, while hedges such
-  as unbedingt/necessarily do not assert the colour), while a repeated
+  as unbedingt/necessarily/zwingend do not assert the colour), while a repeated
   absence in a list across slash, ampersand or plus ("Ohne Gelb / ohne
   Orange") stays negating, and post-clause history modifiers have no fixed
-  word limit.
+  word limit. Red/red is outside the tracked palette; only a double absence
+  that directly asserts it is flagged ("nicht ohne Rot", "nicht etwa ohne
+  Rot", "nicht ganz und gar ohne Rot", inflected rotes/rote/roten/roter/rotem,
+  "not without red", "not without a red ...", derived or compound red
+  adjectives such as rötlich..., rotfarben/rotfarbig, dunkelrot/hellrot/tiefrot
+  and reds/reddish, with fillers allowed and hedges such as nicht
+  unbedingt/not necessarily excluded), while plain red descriptions such as
+  "roter Down-Ring" stay clean.
   A later
   "und nicht ...", "und nicht entfernt", "und war früher
   rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
@@ -325,7 +333,8 @@ PENDING_REMOVAL = re.compile(
     re.IGNORECASE)
 DIRECT_FILLERS = (
     r"(?:(?:mehr|more|länger|ganz|vollständig|teilweise|die|der|das|ein|eine|einen|einem|einer"
-    r"|einmal|mal|bisschen|wenig|the|a|an|any|be|been|being|look|looks|looked|looking"
+    r"|einmal|mal|bisschen|wenig|viele|vieles|viel|etwas|genug|einige|mehrere|paar|some|several"
+    r"|the|a|an|any|be|been|being|look|looks|looked|looking"
     r"|appear|appears|appeared|appearing|become|becomes|became|becoming|stay|stays|stayed|staying"
     r"|remain|remains|remained|remaining|seem|seems|seemed|always|usually|fully"
     r"|completely|entirely|yet|to|longer|use|uses|used|using|show|shows|showed|shown|showing"
@@ -352,6 +361,45 @@ DIRECT_FILLERS = (
     r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den|etwa"
     r"|weiteres|weiteren|weiterem|weiterer)\s+){0,6}"
 )
+RED_COLOUR_WORD = (
+    r"(?:(?:(?:dunkel|hell|tief|wein|blut|feuer|kirsch|blass|purpur|karmin"
+    r"|zinnober|bräunlich|orange|rosa|gelb|grau|schwarz|braun)?rot(?:e|en|er|es|em)?"
+    r"|rötlich(?:e|en|er|es|em)?|rotfarb(?:en|ig)(?:e|en|er|es|em)?|red(?:s|dish)?))"
+)
+RED_DOUBLE_ABSENCE = re.compile(
+    rf"\b(?:ohne|without)\s+{DIRECT_FILLERS}{RED_COLOUR_WORD}\b", re.IGNORECASE)
+DOUBLE_ABSENCE_HEDGES = re.compile(
+    r"\b(?:unbedingt|notwendigerweise|zwingend|zwangsläufig|automatisch"
+    r"|selbstverständlich|necessarily|automatically)\b", re.IGNORECASE)
+
+
+def double_absence_bridge(between: str) -> bool:
+    """Return True when only fillers (and the idiom und gar) bridge negation and absence."""
+    bridge = re.sub(r"\b(?:und|and)\s+gar\b", " ", between.strip(), flags=re.IGNORECASE)
+    return (not DOUBLE_ABSENCE_HEDGES.search(between)
+            and (not between.strip() or bool(re.fullmatch(
+                rf"(?:{DIRECT_FILLERS})", bridge + " ", re.IGNORECASE))))
+
+
+def red_double_absence_claim(line: str, negation: re.Pattern) -> str | None:
+    """Return a red/red double-absence colour claim; plain red mentions stay clean."""
+    for match in RED_DOUBLE_ABSENCE.finditer(line):
+        absence = re.match(r"(?:ohne|without)\b", line[match.start():], re.IGNORECASE)
+        if absence and re.match(r"\s+(?:weiteres|weiteren|weiterem|weiterer)\b",
+                                line[match.start() + absence.end():], re.IGNORECASE):
+            continue
+        sentence_start = max(line.rfind(mark, 0, match.start()) for mark in ".!?;") + 1
+        prefix = line[sentence_start:match.start()].lower()
+        previous = list(negation.finditer(prefix))
+        if not previous:
+            continue
+        between = prefix[previous[-1].end():].strip()
+        if not double_absence_bridge(between):
+            continue
+        return line[sentence_start + previous[-1].start():match.end()]
+    return None
+
+
 COLOUR_LIST_GAP = re.compile(
     r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
     re.IGNORECASE)
@@ -544,8 +592,14 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     Markierungsfarbe.") exempts it; "Gelb ist nicht entfernt." stays flagged.
     A later "und nicht gut sichtbar", "und nicht entfernt", "und war früher
     rot" or "nicht nur gelb" does not.  Exemptions must sit in the same clause
-    segment as the colour.
+    segment as the colour.  Red/red is outside the tracked palette, but a
+    double absence that directly asserts it is flagged as the same kind of
+    colour claim.
     """
+    red_claim = red_double_absence_claim(line, negation)
+    if red_claim is not None:
+        return red_claim
+
     def context_governed(context: str, intro_history: bool = False,
                           raw_before: str | None = None) -> bool:
         direct = direct_before.search(context)
@@ -561,13 +615,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                     previous = list(negation.finditer(prefix))
                     if previous:
                         between = prefix[previous[-1].end():].strip()
-                        bridge = re.sub(r"\b(?:und|and)\s+gar\b", " ", between,
-                                        flags=re.IGNORECASE)
-                        hedged = re.search(r"\b(?:unbedingt|necessarily)\b",
-                                           between, re.IGNORECASE)
-                        if not hedged and (not between or re.fullmatch(
-                                rf"(?:{DIRECT_FILLERS})", bridge + " ",
-                                re.IGNORECASE)):
+                        if double_absence_bridge(between):
                             direct = None
                     break
         return (bool(direct)

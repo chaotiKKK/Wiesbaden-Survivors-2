@@ -425,8 +425,13 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   absence (fillers allowed between, hedges such as unbedingt/necessarily do
   not assert the colour), while a repeated absence in a list across slash,
   ampersand or plus stays negating, and post-clause history modifiers have
-  no fixed word limit)
-  and totals
+  no fixed word limit). Red/red is outside the tracked palette; it is
+  flagged only in double absence (a negation directly before ohne/without
+  plus Rot/rotes/rote/roten/roter/rotem/red/reds/reddish, derived or common
+  compound forms such as rötlich..., rotfarben/rotfarbig and
+  dunkelrot/hellrot/tiefrot, with fillers allowed), while plain red
+  descriptions such as "roter Down-Ring" and hedges such as "nicht unbedingt"
+  stay clean. Totals are checked
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.

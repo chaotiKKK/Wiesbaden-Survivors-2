@@ -64,7 +64,7 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   no marker is amber.“ zählen als Verneinung) und Zahlen gegen `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
-  historischen Arbeitsstände sind ausgenommen.
+  historischen Arbeitsstände sind ausgenommen. Rot/red gehört nicht zur erfassten Farbpalette und wird ausschließlich in der Doppelverneinung erfasst (Verneinungswort vor „ohne“/„without“ mit Rot/red dahinter, auch mit Füllwörtern, Formen wie rotes/rote/roten/roter/rotem, rötlich/rotfarben und Komposita wie dunkelrot/hellrot/tiefrot); einfache Rot-Beschreibungen wie „roter Down-Ring“ und Hebungen wie „nicht unbedingt ohne“ bleiben sauber.
   `AGENTS.md` nennt jetzt 8 Arenen (7 + Proberaum), 21 Helden und 48
   Waffen/240 Tiers wie README und Datenbestand. Tests: `Tools/test_release_docs.py`,
   `Tools/test_doc_facts.py`.
