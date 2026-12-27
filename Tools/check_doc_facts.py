@@ -11,11 +11,12 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   nicht vor", "Die Markierung ist nicht gelb.", "Historisch war die Markierung
   gelb.", "goldene Bodenkreise ... entfernt").  An exemption must govern the
   colour claim: it counts before or inside the match, or directly after it as
-  a removal/history verb (policy key ``postfix_exemptions``) or a direct copula
-  negation ("Gelb ist nicht die Markierungsfarbe.").  A negation must sit
+  an affirmative removal verb (policy key ``postfix_exemptions``) or a direct
+  copula negation ("Gelb ist nicht die Markierungsfarbe.").  A negation must sit
   directly before the colour word; a later "und nicht ...", "und nicht
-  entfernt", "sowie kein ..." or "nicht nur gelb" does not exempt a positive
-  claim.
+  entfernt", "und war früher rot", "sowie kein ..." or "nicht nur gelb" does
+  not exempt a positive claim.  Historic words count only before the colour in
+  the same clause segment.
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 
@@ -162,9 +163,10 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     For each colour word in the match, a negation directly before that word
     ("Die Markierung ist nicht gelb.") or a governing/history word before it in
     the clause ("Historisch war die Markierung gelb.") exempts the claim.  After
-    the match only an affirmative removal/history verb ("wurden entfernt") or a
-    direct copula negation ("Gelb ist nicht ...") exempts it.  A later "und
-    nicht gut sichtbar", "und nicht entfernt" or "nicht nur gelb" does not.
+    the match only an affirmative removal verb ("wurden entfernt") or a direct
+    copula negation ("Gelb ist nicht ...") exempts it.  A later "und nicht gut
+    sichtbar", "und nicht entfernt", "und war früher rot" or "nicht nur gelb"
+    does not.  Exemptions must sit in the same clause segment as the colour.
     """
     for pattern in colour_patterns:
         for match in pattern.finditer(line):
@@ -179,7 +181,9 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
             previous_end = 0
             for token in tokens:
                 colour_start = match.start() + token.start()
-                context = line[left:colour_start].lower()
+                colour_end = match.start() + token.end()
+                segment_left, _ = clause_bounds(line, colour_start, colour_end, splitters)
+                context = line[segment_left:colour_start].lower()
                 token_governed = bool(direct_before.search(context)) or any(
                     unnegated_hit(context, word, negation) for word in exemptions)
                 if not token_governed and previous_governed:

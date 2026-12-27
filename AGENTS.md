@@ -367,10 +367,11 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   `Docs/Release-<version>.md` and `Docs/LAN_VALIDATION_RUNBOOK.md`; published
   `NOTIZEN.md` files are verified but never rewritten. `Tools/check_doc_facts.py`
   enforces `Config/WS2DocFactsPolicy.json`: colour claims in all current docs
-  (an exemption must govern the claim: a negation directly before the colour
-  word, a governing history/removal word before it, an affirmative removal/
-  history verb directly after it, or a direct copula negation; a later "und
-  nicht ...", "und nicht entfernt" or "sowie kein ..." does not exempt a
+  (an exemption must govern the claim in the same clause segment: a negation
+  directly before the colour word, a governing history/removal word before it,
+  an affirmative removal verb directly after it, or a direct copula negation;
+  history words count only before the colour; a later "und nicht ...", "und
+  nicht entfernt", "und war früher rot" or "sowie kein ..." does not exempt a
   positive claim) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:

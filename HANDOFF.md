@@ -39,11 +39,12 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   `--check-docs` prüft Manifest, Blöcke und `NOTIZEN.md` gegen `Dist` bzw. eine
   Asset-Liste. `Tools/check_doc_facts.py` mit `Config/WS2DocFactsPolicy.json`
   prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen müssen die
-  Farbaussage regieren: Verneinung direkt vor der Farbnennung, regierendes
-  Historien-/Entfernungswort davor, bejahendes Entfernungs-/Historienverb direkt
-  danach oder direkte Verneinung „Gelb ist nicht …“; ein späteres „und nicht …“,
-  „und nicht entfernt“ oder „sowie kein …“ lässt eine positive Aussage nicht
-  durch) und Zahlen gegen `Content/Data`;
+  Farbaussage im selben Satzteil regieren: Verneinung direkt vor der
+  Farbnennung, regierendes Historien-/Entfernungswort davor, bejahendes
+  Entfernungsverb direkt danach oder direkte Verneinung „Gelb ist nicht …“;
+  Historienwörter zählen nur vor der Farbnennung; ein späteres „und nicht …“,
+  „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“ lässt eine
+  positive Aussage nicht durch) und Zahlen gegen `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
   historischen Arbeitsstände sind ausgenommen.
