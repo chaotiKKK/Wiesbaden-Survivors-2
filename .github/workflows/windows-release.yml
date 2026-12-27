@@ -73,19 +73,24 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Path Build -Force | Out-Null
-          $env:GH_TOKEN = $env:GITHUB_TOKEN
-          & gh api "repos/${{ github.repository }}/releases/tags/$env:GITHUB_REF_NAME" 2>$null | Set-Content -Path Build/release-assets.json -Encoding utf8
-          if ($LASTEXITCODE -eq 0 -and (Test-Path Build/release-assets.json)) {
-            $release = Get-Content Build/release-assets.json -Raw | ConvertFrom-Json
+          $found = $false
+          try {
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$env:GITHUB_REF_NAME"
             if ($null -ne $release -and $release.tag_name -and @($release.assets).Count -gt 0) {
+              $release | ConvertTo-Json -Depth 20 | Set-Content -Path Build/release-assets.json -Encoding utf8
               "release_exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
               Write-Host "Found published release $($release.tag_name) with $(@($release.assets).Count) assets."
-              exit 0
+              $found = $true
             }
+          } catch {
+            Write-Host "No published release exists for $env:GITHUB_REF_NAME yet: $($_.Exception.Message)"
           }
-          Remove-Item Build/release-assets.json -Force -ErrorAction SilentlyContinue
-          "release_exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "No published release exists for $env:GITHUB_REF_NAME yet; artifact docs gate is deferred to the build job."
+          if (-not $found) {
+            Remove-Item Build/release-assets.json -Force -ErrorAction SilentlyContinue
+            "release_exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "No published release exists for $env:GITHUB_REF_NAME yet; artifact docs gate is deferred to the build job."
+          }
 
       - name: Check documented artifacts
         if: steps.release_assets.outputs.release_exists == 'true'
