@@ -11,7 +11,8 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   nicht vor", "Die Markierung ist nicht gelb.", "Historisch war die Markierung
   gelb.", "goldene Bodenkreise ... entfernt").  An exemption must govern the
   colour claim: it counts before or inside the match, or directly after it as
-  an affirmative removal verb (policy key ``postfix_exemptions``) or a direct
+  an affirmative removal verb (policy key ``postfix_exemptions``, including
+  verschwunden/gelöscht/beseitigt/gone/deleted/fehlt) or a direct
   copula negation with a predicate nominal ("Gelb ist nicht die
   Markierungsfarbe.", "Gelb ist der Rahmen nicht.", "Yellow isn't the marker
   colour."), a late clause negation ("Gelb ist auf dem HUD nicht zu sehen.") or
@@ -48,17 +49,26 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   count.  Verb forms and fillers cover turns/gets/grows/stays/remains/shines/
   gleams and wurde/blieb/erstrahlt/glänzt/schimmert/sollte/musste/müsste/
   konnte/könnte/dürfte, German modals in colour-first claims, participial
-  colour claims, prepositional no/kein subject negation ("In no HUD row is
-  yellow shown."), multi-part hyphenated mixed colours such as "grünlich-gelb"
-  and "rot-grün-gelb", "mitnichten" and "unter keinen Umständen" in verb-first
-  order, adverbial and qualifier fillers ("nicht einmal", "kein bisschen",
-  "nicht unbedingt", "nicht dauerhaft", "nicht grundsätzlich", "nicht
-  zwingend", "nicht immer", "nicht wieder", "nicht im Entferntesten"), history
-  words such as "seinerzeit", "zu jener Zeit", "zu dieser Zeit", "back then",
-  "at that time" and "in earlier times", and pending removal (yet/still/
-  likely/unlikely/going/about/due/bound to be removed, to be removed, German
-  zu entfernen/entfernt werden is flagged; affirmative modal forms such as
-  "Yellow may be removed." remain allowed).  A later
+  colour claims, German subjunctive wäre/hätte, prepositional no/kein subject
+  negation with intervening words ("In no HUD row is yellow shown.", "In der
+  Liste ist keine Zeile gelb.", "In keinem Menü ist der Rahmen gelb."),
+  multi-part hyphenated mixed colours such as "grünlich-gelb" and
+  "rot-grün-gelb", em-dash lists, "mitnichten" and "unter keinen Umständen" in
+  verb-first order, adverbial and degree/time fillers plus "in" before the
+  colour ("nicht einmal", "kein bisschen", "nicht unbedingt", "nicht
+  dauerhaft", "nicht grundsätzlich", "nicht zwingend", "nicht immer", "nicht
+  wieder", "nicht im Entferntesten", "nicht sehr", "nicht leuchtend", "nicht
+  derzeit", "nicht in Gelb"), history words such as "seinerzeit", "zu jener
+  Zeit", "zu dieser Zeit", "anno dazumal", "vor Zeiten", "vor Jahren",
+  "back then", "at that time", "long ago", "years ago" and "in earlier
+  times" (also with long post-clause modifiers), and pending removal (yet/
+  still/likely/unlikely/going/about/due/bound to be/get/become removed, to
+  be/get/become removed, German zu entfernen/entfernt werden is flagged;
+  affirmative modal forms such as "Yellow may be removed." remain allowed, as
+  do English double contractions in negated forms; inflected articles and
+  colour adjectives after "in" count as fillers, and comma removal clauses
+  accept arbitrary modifiers before the removal verb, while negation before
+  or after that verb ("Die gelbe Markierung fehlt nicht.") is flagged).  A later
   "und nicht ...", "und nicht entfernt", "und war früher
   rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
   ("Yellow is not only bright.") or a negated removal with adverbs ("Gelb ist
@@ -174,6 +184,9 @@ HISTORY_WORDS = (
     r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet|vormals|einst|seinerzeit"
     r"|zu\s+(?:jener|dieser)\s+Zeit|in\s+earlier\s+times|in\s+former\s+times"
     r"|back\s+then|at\s+that\s+time|at\s+the\s+time|in\s+those\s+days"
+    r"|anno\s+dazumal|vor\s+Zeiten|in\s+früheren\s+Zeiten|zu\s+früheren\s+Zeiten|in\s+alten\s+Zeiten"
+    r"|vor\s+Jahren|vor\s+langer\s+Zeit|in\s+jener\s+Zeit|long\s+ago|years\s+ago|ages\s+ago"
+    r"|in\s+olden\s+times|in\s+bygone\s+days"
     r"|formerly|previously|originally|in\s+the\s+past|in\s+der\s+Vergangenheit"
 )
 HISTORY_MODIFIER = r"(?:wie\s+(?:schon\s+)?|schon\s+|laut\s+doku\s+)?"
@@ -189,6 +202,7 @@ FINITE_VERBS = (
     r"|ist|sind|war|waren|wird|werden|wurde|wurden|bleibt|bleiben|blieb|blieben"
     r"|kann|können|konnte|konnten|muss|müssen|musste|mussten|soll|sollen|sollte|sollten"
     r"|darf|dürfen|durfte|durften|müsste|müssten|könnte|könnten|dürfte|dürften|wollte|wollten|mochte|mochten"
+    r"|wäre|wären|hätte|hätten"
     r"|hat|haben|hatte|hatten|wirkt|wirken|wirkte|wirkten|scheint|scheinen|schien|schienen"
     r"|zeigt|zeigen|zeigte|zeigten|verwendet|verwenden|verwendete|verwendeten"
     r"|nutzt|nutzen|nutzte|nutzten|enthält|enthalten|enthielt|enthielten"
@@ -209,6 +223,13 @@ SUBJECT_FILLERS = (
     r"|indicating|indicated|becoming|became"
     r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
     r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
+    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
+    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
+    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
+    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
+    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
     r"|mehr|länger|ganz|vollständig|teilweise|noch|jemals|überhaupt|einmal|mal|bisschen"
     r"|sichtbar|deutlich|wirklich|tatsächlich|auffällig|erkennbar|angezeigt|gezeigt"
 )
@@ -216,13 +237,21 @@ NEGATION_FILLERS = (
     r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
     r"|entirely|visibly|clearly|shown|show|shows|display|displays"
     r"|still|to|supposed|going|able|likely|unlikely|turns|turn|turned|turning"
-    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stayed|staying"
-    r"|remains|remained|remaining|appears|appeared|seems|seemed|looking|looked"
+    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stay|stayed|staying"
+    r"|remains|remain|remained|remaining|appears|appear|appeared|seems|seem|seemed|looking|looked|look"
     r"|shining|shines|shine|shone|gleams|gleam|glow|glows|glowing|displaying|displayed"
-    r"|using|used|containing|contained|showing|showed|marking|marked|indicating|indicated"
+    r"|using|used|containing|contained|showing|showed|marking|marked|indicating|indicated|mark|indicate"
+    r"|become|becoming|became|glitter|glitters|contain"
     r"|jemals|einmal|mal|bisschen|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
     r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
     r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
+    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
+    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
+    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
+    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
+    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
     r"|sichtbar|deutlich|angezeigt|gezeigt"
 )
 TRAILING_NEGATION_QUALIFIERS = r"mehr|more|länger|ganz|vollständig|teilweise|einmal|mal|bisschen"
@@ -234,6 +263,7 @@ COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "wer
                 "kann", "können", "konnte", "konnten", "muss", "müssen", "musste", "mussten",
                 "soll", "sollen", "sollte", "sollten", "darf", "dürfen", "durfte", "durften",
                 "müsste", "müssten", "könnte", "könnten", "dürfte", "dürften", "wollte", "wollten",
+                "wäre", "wären", "hätte", "hätten",
                 "blieb", "blieben", "schien", "schienen", "wirkte", "wirkten", "erschien", "erschienen",
                 "erstrahlt", "erstrahlen", "erstrahlte", "erstrahlten", "glänzt", "glänzen", "glänzte", "glänzten",
                 "schimmert", "schimmern", "schimmerte", "schimmerten", "leuchtete", "leuchteten",
@@ -264,8 +294,8 @@ NEGATED_COPULAS = (
     "hadn’t", "don't", "don’t", "doesn't", "doesn’t", "didn't", "didn’t",
     "daren't", "daren’t")
 PENDING_REMOVAL = re.compile(
-    r"(?:\b(?:yet|still|unlikely|likely|going|about|due|bound)\s+to\s+(?:be\s+)?"
-    r"|\bto\s+be\s+|\bzu\s+)$",
+    r"(?:\b(?:yet|still|unlikely|likely|going|about|due|bound)\s+to\s+(?:be|get|become)\s+"
+    r"|\bto\s+(?:be|get|become)\s+|\bzu\s+)$",
     re.IGNORECASE)
 DIRECT_FILLERS = (
     r"(?:(?:mehr|more|länger|ganz|vollständig|teilweise|die|der|das|ein|eine|einen|einem|einer"
@@ -285,20 +315,31 @@ DIRECT_FILLERS = (
     r"|leuchtet|leuchten|leuchtete|erstrahlt|erstrahlen|glänzt|glänzen|schimmert|schimmern"
     r"|besitzt|besitzen|steht|stehen|trägt|tragen|bietet|bieten|wirkt|wirken|scheint|scheinen"
     r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
-    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer)\s+){0,3}"
+    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
+    r"|very|particularly|especially|overly|too|quite|totally|currently|consistently|continuously"
+    r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
+    r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
+    r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
+    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den)\s+){0,4}"
 )
 COLOUR_LIST_GAP = re.compile(
-    r"[\s,/&+–-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–-]*)?",
+    r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
     re.IGNORECASE)
 NEGATIVE_CONTINUATION = re.compile(
     r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
     re.IGNORECASE)
 SUBJECT_NEGATION = re.compile(
-    rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|on|at|for|from|with|without|under|over|inside|within)\s+)?"
+    rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\s+)?"
     rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
-    rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,3}}"
-    rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,3}})\s+$",
+    rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,4}}"
+    rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,4}})\s+$",
     re.IGNORECASE)
+PREPOSITIONAL_NEGATION = re.compile(
+    rf"^[^\w]*(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\b[^,;.!?]*?"
+    rf"(?:(?:\b(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b[^,;.!?]*?\b(?:{FINITE_VERBS})\b"
+    rf"|\b(?:{FINITE_VERBS})\s+(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie|kein\w*)\b))[^,;.!?]*\s$", re.IGNORECASE)
 INVERSION_NEGATION = re.compile(
     rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs|mitnichten"
     rf"|unter\s+(?:gar\s+)?keinen\s+Umständen"
@@ -308,13 +349,13 @@ INVERSION_NEGATION = re.compile(
 BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
 NEGATION_PAIR = re.compile(
     rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
-    rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,3}}\s+$)",
+    rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,4}}\s+$)",
     re.IGNORECASE)
 POSTFIX_HISTORY = re.compile(
     rf"\s*{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
     re.IGNORECASE)
 POSTFIX_CLAUSE_HISTORY = re.compile(
-    rf"\s+(?:[a-zäöüß]+\s+){{1,4}}{HISTORY_MODIFIER}(?:{HISTORY_WORDS})"
+    rf"\s+(?:[a-zäöüß]+\s+){{1,8}}{HISTORY_MODIFIER}(?:{HISTORY_WORDS})"
     rf"(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
     re.IGNORECASE)
 TRAILING_HISTORY_TAG = re.compile(
@@ -352,6 +393,12 @@ def unnegated_hit(text: str, word: str, negation: re.Pattern) -> bool:
         start = index + len(word)
 
 
+def postfix_tail_segment(tail: str) -> str:
+    """Return the part of a post-removal tail in the same predicate segment."""
+    return re.split(r"\b(?:und|oder|aber|and|or|but)\b|[,;]", tail, maxsplit=1,
+                    flags=re.IGNORECASE)[0]
+
+
 def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
                         negation: re.Pattern) -> bool:
     """Return True when an affirmative removal verb follows the colour claim."""
@@ -360,26 +407,42 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
             before = after[:match.start()]
             if negation.search(before) or PENDING_REMOVAL.search(before):
                 continue
-            if re.match(r"\s+(?:werden|wird)\b", after[match.end():]):
+            tail = after[match.end():]
+            segment = postfix_tail_segment(tail)
+            if negation.search(segment):
+                continue
+            if re.search(r"\b(?:werden|wird)\b", segment):
                 continue
             return True
     return False
 
 
-def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern]) -> bool:
+def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern],
+                          negation: re.Pattern) -> bool:
     """Return True for an affirmative removal in the clause after a comma."""
     match = re.match(
-        r"^\s*(?:war|waren|ist|sind|wurde|wurden|wird|werden)?\s*,\s*"
-        r"(?:(?:sie|er|es)\s+)?"
-        r"(?:(?:wurde|wurden|war|waren|ist|sind|wird|werden)\b\s*)?"
-        r"(?:(?:aber|jedoch|später|danach|dann|bereits|inzwischen|früher|gestern"
-        r"|sofort|anschließend|vollständig|komplett|endgültig|damals|zuvor|vorher|einst"
-        r"|zuletzt|letztens|kürzlich|jüngst|neulich|vor\s+kurzem)\s+){0,3}",
+        r"^\s*(?:war|waren|ist|sind|wurde|wurden|wird|werden)?\s*,\s*",
         rest, re.IGNORECASE)
     if not match:
         return False
     tail = rest[match.end():]
-    return any(pattern.match(tail) for pattern in postfix_patterns)
+    end = re.search(r"[.!?;]", tail)
+    clause = tail[:end.start()] if end else tail
+    for pattern in postfix_patterns:
+        for found in pattern.finditer(clause):
+            before = clause[:found.start()]
+            after = clause[found.end():]
+            if len(before.split()) > 6 or COLOUR_WORD.search(before):
+                continue
+            if negation.search(before) or PENDING_REMOVAL.search(before):
+                continue
+            segment = postfix_tail_segment(after)
+            if negation.search(segment) or re.search(r"\b(?:werden|wird)\b", segment):
+                continue
+            if PENDING_REMOVAL.search(segment):
+                continue
+            return True
+    return False
 
 
 def late_negation_exempts(after: str, negation: re.Pattern,
@@ -448,6 +511,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                     or bool(TRAILING_HISTORY_TAG.match(token_tail)))
                 token_governed = (bool(direct_before.search(context))
                                   or bool(SUBJECT_NEGATION.search(context))
+                                  or bool(PREPOSITIONAL_NEGATION.search(context))
                                   or bool(INVERSION_NEGATION.search(context))
                                   or bool(NEGATION_PAIR.search(context))
                                   or intro_history or token_postfix_history
@@ -471,7 +535,8 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 continue
             if not negated_copula and (
                     affirmative_postfix(after, postfix_patterns, negation)
-                    or comma_postfix_removal(line[match.end():], postfix_patterns)):
+                    or comma_postfix_removal(line[match.end():], postfix_patterns,
+                                             negation)):
                 continue
             if last in COPULA_VERBS and (
                     direct_after.match(after)
