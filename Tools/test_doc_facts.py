@@ -104,6 +104,14 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Der Rahmen ist gelb und nicht lesbar.",
             "Die Markierung ist gelb sowie kein guter Kontrast.",
             "Der Hinweis ist amber sowie kein Warnsignal.",
+            "Die Markierung ist gelb und nicht entfernt.",
+            "Die Markierung ist gelb und wurde nicht entfernt.",
+            "Der Rahmen ist gelb und nicht abgelöst.",
+            "Die Markierung ist gelb und ohne Entfernung.",
+            "Die Markierung ist nicht gut sichtbar und gelb.",
+            "Der Rahmen ist nicht stabil und gelb.",
+            "Die Markierung ist nicht nur gelb, sondern auch dick.",
+            "Der gelbe Rahmen ist nicht entfernt.",
         )
         for sentence in flagged:
             with self.subTest(sentence=sentence):
@@ -118,6 +126,10 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Früher war der Rahmen orange; heute ist er lavendel.",
             "Gelb ist nicht die Markierungsfarbe.",
             "Historisch war die Markierung gelb und heute ist sie lavendel.",
+            "Die Markierung ist nicht mehr gelb.",
+            "Der gelbe Rahmen wurde entfernt.",
+            "Goldene Bodenkreise wurden entfernt.",
+            "The palette has no yellow/gold/amber entries (removed previously).",
         )
         for sentence in allowed:
             with self.subTest(sentence=sentence):
