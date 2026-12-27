@@ -1,0 +1,59 @@
+name: Release nachprüfen (Tag-CI und veröffentlichtes Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release-Version (leer = ProjectVersion aus Config/DefaultGame.ini)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: release-finalize-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Tag, Release und Tag-CI nachprüfen (gehostet)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Quellcode mit Tags auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Release-Zustand und Tag-CI nachprüfen
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "$env:INPUT_VERSION".Trim()
+          if (-not $version) {
+            $line = Select-String -Path Config/DefaultGame.ini -Pattern '^\s*ProjectVersion\s*=\s*(\S+)\s*$' | Select-Object -First 1
+            if (-not $line) {
+              throw "ProjectVersion fehlt in Config/DefaultGame.ini."
+            }
+            $version = $line.Matches[0].Groups[1].Value
+          }
+          Write-Host "Prüfe Release v$version (verify-only, keine Änderungen am Release)."
+          python Tools/release_finalize.py --version $version --verify-only
+          if ($LASTEXITCODE -ne 0) {
+            throw "release_finalize.py --verify-only failed (exit $LASTEXITCODE)."
+          }
