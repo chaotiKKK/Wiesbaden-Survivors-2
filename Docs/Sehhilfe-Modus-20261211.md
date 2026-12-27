@@ -4,7 +4,7 @@ In den Spieleinstellungen steht die Sehhilfe als eigene Karte an erster Stelle.
 Aktiviert sie, wird die effektive Textgröße in Menüs und HUD auf mindestens
 160 Prozent gesetzt, Schrift erhält eine dunkle Kontur, Schaltflächen erhalten
 stärkeren Kontrast und die Touch-Schaltflächen werden auf mindestens 130 Prozent
-vergrößert. Die Goldmarkierung für Controller-/Tastaturfokus bleibt erhalten.
+vergrößert. Die lavendelfarbene Fokusmarkierung für Controller-/Tastaturfokus bleibt erhalten.
 
 Der Modus wird unter `[WS2.Interface] LowVision` gespeichert. Er überlagert die
 persönlichen Schrift- und Touchgrößen, ändert sie aber nicht: Beim Ausschalten

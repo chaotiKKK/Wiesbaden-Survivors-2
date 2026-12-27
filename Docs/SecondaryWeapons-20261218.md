@@ -48,8 +48,8 @@ Leonidas, David und Petra hinzu (48 Waffen/240 Tiers, siehe
   Serverwerte stehen.
 - HUD-Zeile im linken Statusfeld (`WS2Hud.cpp`), direkt unter der
   Dart-Anzeige: `ZWEITWAFFE · <Name> · Bereit` in Grün oder
-  `ZWEITWAFFE · <Name> · <x,y> s` in Orange, darunter ein 4 px hoher
-  Fortschrittsbalken (grün bei bereit, orange beim Laden, Füllung
+  `ZWEITWAFFE · <Name> · <x,y> s` in Rose, darunter ein 4 px hoher
+  Fortschrittsbalken (grün bei bereit, Rose beim Laden, Füllung
   `1 - Rest/Laenge`). Ohne Zweitwaffe ist die Zeile ausgeblendet. Mobile
   Ansicht: 20-px-Schrift mit Umbruch. Die Layout-Trace-Zeile enthält
   zusätzlich `secondaryRow=<x,y,w,h>`.

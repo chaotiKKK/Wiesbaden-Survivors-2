@@ -161,7 +161,8 @@
       "FColor::Yellow",
       "FLinearColor::Orange",
       "FColor::Orange",
-      "FLinearColor::Gold"
+      "FLinearColor::Gold",
+      "FColor::Gold"
     ],
     "formerly_exempt_files": [
       "Source/WS2Gameplay/Private/WS2Crowd.cpp",
