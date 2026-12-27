@@ -129,6 +129,14 @@ class DocFactsInjectionTests(unittest.TestCase):
             "The marker is yellow.",
             "The marker is yellow and not removed.",
             "Yellow is not removed.",
+            "The HUD is yellow and isn't removed.",
+            "Yellow isn't removed.",
+            "Yellow wasn't removed.",
+            "Gelb ist der Rahmen nicht entfernt.",
+            "Gelb ist der Rahmen nicht mehr entfernt.",
+            "Der Rahmen ist noch gelb.",
+            "Der Rahmen ist gelb noch amber.",
+            "The HUD isn't yellow, it is amber.",
         )
         for sentence in flagged:
             with self.subTest(sentence=sentence):
@@ -155,7 +163,27 @@ class DocFactsInjectionTests(unittest.TestCase):
             "Goldene Bodenkreise wurden entfernt.",
             "The palette has no yellow/gold/amber entries (removed previously).",
             "The marker is not yellow.",
+            "The HUD isn't yellow.",
+            "HUD markers aren't yellow.",
+            "No HUD element is yellow.",
+            "No marker is yellow.",
+            "None of the markers is yellow.",
+            "Yellow isn't the marker colour.",
+            "Yellow isn't visible.",
+            "The HUD is not yellow, nor is it amber.",
+            "The HUD is not yellow, nor is the marker amber.",
+            "No HUD element is yellow, nor is the marker amber.",
+            "No HUD element is yellow, nor is it amber.",
+            "The HUD is neither yellow nor amber.",
             "Gelb ist nicht die Markierungsfarbe.",
+            "Gelb ist der Rahmen nicht.",
+            "Gelb ist der Rahmen nicht mehr.",
+            "Gelb ist der Rahmen nicht, sondern blau.",
+            "Gelb ist der Rahmen nicht und nicht sauber.",
+            "Der Rahmen ist weder gelb noch amber.",
+            "Der Rahmen ist weder gelb noch sauber.",
+            "Der Rahmen ist weder sauber noch gelb.",
+            "The HUD is neither clear nor yellow.",
         )
         for sentence in allowed:
             with self.subTest(sentence=sentence):

@@ -31,25 +31,31 @@
     "number_exclude_note": "Historic release notes, evidence and DATED working snapshots before the 1.1.73 release keep their old totals (for example 45 weapons) as history. Every other current document is checked against Content/Data automatically."
   },
   "colour": {
-    "rule_note": "An exemption must govern the colour claim in the same clause segment. Colour names include gelb/yellow in German and English. A negation in negation_words counts only directly before the colour word (\"Die Markierung ist nicht gelb.\"). A governing/history word in exemptions counts before the colour (\"Historisch war die Markierung gelb.\", \"Die Markierung war früher gelb.\", \"Bei den Helden entfallen die goldenen Bodenkreise.\") unless it is itself negated. After the match only an affirmative removal verb matching postfix_exemptions (\"Goldene Bodenkreise wurden entfernt.\", \"Die Markierung ist gelb und entfernt.\") or a direct copula negation with a predicate nominal (\"Gelb ist nicht die Markierungsfarbe.\") counts; a negated removal state (\"Gelb ist nicht entfernt.\") is a positive colour claim and is flagged. A later \"und nicht ...\", \"und nicht entfernt\", \"und war früher rot\", \"sowie kein ...\" or \"nicht nur gelb\" does not exempt a positive claim.",
+    "rule_note": "An exemption must govern the colour claim in the same clause segment. Colour names include gelb/yellow in German and English. A negation in negation_words counts only directly before the colour word (\"Die Markierung ist nicht gelb.\", \"The HUD isn't yellow.\", \"Die Markierung ist weder gelb noch amber.\"); English subject negation (\"No HUD element is yellow.\", \"None of the markers is yellow.\") and German/English \"weder/neither ... noch/nor\" also negate the colour. A governing/history word in exemptions counts before the colour (\"Historisch war die Markierung gelb.\", \"Die Markierung war früher gelb.\", \"Bei den Helden entfallen die goldenen Bodenkreise.\") unless it is itself negated. After the match only an affirmative removal verb matching postfix_exemptions (\"Goldene Bodenkreise wurden entfernt.\", \"Die Markierung ist gelb und entfernt.\") or a direct copula negation with a predicate nominal (\"Gelb ist nicht die Markierungsfarbe.\", \"Gelb ist der Rahmen nicht.\", \"Yellow isn't the marker colour.\") counts; a negated removal state (\"Gelb ist nicht entfernt.\", \"Yellow isn't removed.\") is a positive colour claim and is flagged. A later \"und nicht ...\", \"und nicht entfernt\", \"und war früher rot\", \"sowie kein ...\" or \"nicht nur gelb\" does not exempt a positive claim.",
     "patterns": [
       "(?i)\\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\s+(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis|glyph\\w*|sehhilfe\\w*|hud|anzeige|auswahl\\w*|menü\\w*|titel\\w*|schrift|text|farbe|palette|stufe\\s*4|beim\\s+Laden)\\b",
       "(?i)\\b(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis|glyph\\w*|sehhilfe\\w*|hud|anzeige|auswahl\\w*|menü\\w*|titel\\w*|schrift|text|farbe|palette)\\b[^.\\n]{0,60}\\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\b",
       "(?i)\\bin\\s+(?:Gelb|Gold|Yellow|Orange|Amber)\\b",
-      "(?i)\\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\s+(?:ist|sind|bleibt|bleiben|war|waren|wird|werden|is|are)\\b",
-      "(?i)\\b(?:ist|sind|bleibt|bleiben|war|waren|wird|werden|is|are)\\s+(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\b"
+      "(?i)\\b(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\s+(?:ist|sind|bleibt|bleiben|war|waren|wird|werden|is|are|isn['’]t|aren['’]t|wasn['’]t|weren['’]t)\\b",
+      "(?i)\\b(?:ist|sind|bleibt|bleiben|war|waren|wird|werden|is|are|isn['’]t|aren['’]t|wasn['’]t|weren['’]t)\\s+(?:gold(?:en)?|gelb|yellow|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\b"
     ],
     "clause_splitters": "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b",
     "negation_words": [
       "nicht",
       "kein\\w*",
       "ohne",
+      "weder",
       "not",
       "no",
       "never",
       "niemals",
       "nie",
-      "without"
+      "without",
+      "neither",
+      "isn['’]t",
+      "aren['’]t",
+      "wasn['’]t",
+      "weren['’]t"
     ],
     "postfix_exemptions": [
       "\\bentfern(?:t|en|te|ten|e)?\\b",

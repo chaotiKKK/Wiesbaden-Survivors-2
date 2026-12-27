@@ -13,11 +13,14 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   colour claim: it counts before or inside the match, or directly after it as
   an affirmative removal verb (policy key ``postfix_exemptions``) or a direct
   copula negation with a predicate nominal ("Gelb ist nicht die
-  Markierungsfarbe."); a negated removal state ("Gelb ist nicht entfernt.") is
-  flagged.  A negation must sit directly before the colour word; a later "und
-  nicht ...", "und nicht entfernt", "und war früher rot", "sowie kein ..." or
-  "nicht nur gelb" does not exempt a positive claim.  Historic words count only
-  before the colour in the same clause segment.
+  Markierungsfarbe.", "Gelb ist der Rahmen nicht.", "Yellow isn't the marker
+  colour."); a negated removal state ("Gelb ist nicht entfernt.", "Yellow
+  isn't removed.") is flagged.  A negation must sit directly before the colour
+  word; English subject negation ("No HUD element is yellow.") and "weder/
+  neither ... noch/nor" also count.  A later "und nicht ...", "und nicht
+  entfernt", "und war früher rot", "sowie kein ..." or "nicht nur gelb" does
+  not exempt a positive claim.  Historic words count only before the colour in
+  the same clause segment.
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 
@@ -116,8 +119,18 @@ COLOUR_WORD = re.compile(
 )
 COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden",
                 "is", "are")
+NEGATED_COPULAS = ("isn't", "isn’t", "aren't", "aren’t", "wasn't", "wasn’t",
+                   "weren't", "weren’t")
 DIRECT_FILLERS = r"(?:(?:mehr|länger|die|der|das|ein|eine|einen|einem|einer|the|a|an|any)\s+)?"
-COLOUR_LIST_GAP = re.compile(r"[\s,/]*(?:(?:und|oder|and|or|nor)\b[\s,/]*)?", re.IGNORECASE)
+COLOUR_LIST_GAP = re.compile(r"[\s,/]*(?:(?:und|oder|noch|and|or|nor)\b[\s,/]*)?", re.IGNORECASE)
+NEGATIVE_CONTINUATION = re.compile(
+    r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
+    re.IGNORECASE)
+SUBJECT_NEGATION = re.compile(
+    r"^[^\w]*(?:no|none)\b(?:(?!\b(?:and|or|but|aber|oder|und)\b)[^,;])*\b(?:is|are|was|were)\s+$",
+    re.IGNORECASE)
+NEGATION_PAIR = re.compile(
+    r"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\s+$", re.IGNORECASE)
 LOOKBACK = 24
 
 
@@ -159,7 +172,7 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
 def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
                      postfix_patterns: list[re.Pattern], negation: re.Pattern,
                      direct_before: re.Pattern, direct_after: re.Pattern,
-                     splitters: re.Pattern) -> str | None:
+                     subject_final_negation: re.Pattern, splitters: re.Pattern) -> str | None:
     """Return a colour match unless an exemption governs its colour predicate.
 
     For each colour word in the match, a negation directly before that word
@@ -188,11 +201,15 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 colour_end = match.start() + token.end()
                 segment_left, _ = clause_bounds(line, colour_start, colour_end, splitters)
                 context = line[segment_left:colour_start].lower()
-                token_governed = bool(direct_before.search(context)) or any(
-                    unnegated_hit(context, word, negation) for word in exemptions)
+                token_governed = (bool(direct_before.search(context))
+                                  or bool(SUBJECT_NEGATION.search(context))
+                                  or bool(NEGATION_PAIR.search(context)) or any(
+                                      unnegated_hit(context, word, negation)
+                                      for word in exemptions))
                 if not token_governed and previous_governed:
                     gap = phrase[previous_end:token.start()]
-                    token_governed = bool(COLOUR_LIST_GAP.fullmatch(gap))
+                    token_governed = bool(COLOUR_LIST_GAP.fullmatch(gap)
+                                          or NEGATIVE_CONTINUATION.fullmatch(gap))
                 if not token_governed:
                     governed = False
                     break
@@ -200,10 +217,15 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 previous_end = token.end()
             if governed:
                 continue
-            if affirmative_postfix(after, postfix_patterns, negation):
-                continue
             words = phrase.lower().split()
-            if words and words[-1] in COPULA_VERBS and direct_after.match(after):
+            last = words[-1] if words else ""
+            negated_copula = last in NEGATED_COPULAS
+            if not negated_copula and affirmative_postfix(after, postfix_patterns, negation):
+                continue
+            if last in COPULA_VERBS and (direct_after.match(after)
+                                         or subject_final_negation.match(after)):
+                continue
+            if negated_copula and not any(pattern.search(after) for pattern in postfix_patterns):
                 continue
             return phrase
     return None
@@ -223,13 +245,18 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
     direct_after = re.compile(
         rf"\s*(?:{negation_source})(?!\s+(?:nur\b|(?:mehr\s+|länger\s+|wieder\s+)?(?:{removal_source})))",
         re.IGNORECASE)
+    subject_final_negation = re.compile(
+        rf"^\s+(?:[a-zäöüß]+\s+){{1,3}}(?:{negation_source})(?:\s+(?:mehr|länger))?"
+        rf"(?:\s+und\s+(?:{negation_source})\s+[a-zäöüß]+)*\s*$",
+        re.IGNORECASE)
     splitters = re.compile(policy["colour"].get(
         "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
     for relative in colour_documents(root, policy):
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
             claim = colour_violation(line, colour_patterns, exemptions, postfix_patterns,
-                                     negation, direct_before, direct_after, splitters)
+                                     negation, direct_before, direct_after,
+                                     subject_final_negation, splitters)
             if claim is not None:
                 violations.append(
                     f"{relative}:{number}: colour claim {claim!r} :: {line.strip()[:160]}"

@@ -47,7 +47,9 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   Farbnennung; ein späteres „und
   nicht …“, „und nicht entfernt“, „und war früher rot“ oder „sowie kein …“
   lässt eine positive Aussage nicht durch; Farbnamen umfassen auch englisch
-  „yellow“) und Zahlen gegen `Content/Data`;
+  „yellow“; Verneinungen wie „weder … noch“, „isn't“, „No HUD element is
+  yellow.“ und „Gelb ist der Rahmen nicht.“ zählen ebenfalls, die Verneinung
+  eines Entfernungszustands dagegen nicht) und Zahlen gegen `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
   historischen Arbeitsstände sind ausgenommen.

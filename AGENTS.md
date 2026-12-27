@@ -374,7 +374,9 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   removal state is flagged; history words count only before the colour; a
   later "und nicht ...", "und nicht entfernt", "und war früher rot" or "sowie
   kein ..." does not exempt a positive claim; colour names include English
-  "yellow") and totals
+  "yellow"; negations such as "weder ... noch", "isn't", "No HUD element is
+  yellow." and "Gelb ist der Rahmen nicht." count, a negated removal state
+  does not) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
