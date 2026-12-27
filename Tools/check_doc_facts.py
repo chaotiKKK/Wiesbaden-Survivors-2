@@ -71,9 +71,16 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   or after that verb ("Die gelbe Markierung fehlt nicht.") is flagged).
   Negation after aber/but or a dash still governs the removal verb, while
   ohne/without modifiers keep it affirmative; listed German/English
-  prepositions (including German durch and seit), articles, inflected
-  adjectives and perfect auxiliaries (have/has/had) count as fillers, list governance propagates through em dash, comma and repeated
-  conjunction gaps, and post-clause history modifiers have no fixed word limit.
+    prepositions (including German durch and seit), articles, inflected
+  adjectives (including dunklen/dunklem) and perfect auxiliaries
+  (have/has/had) count as fillers, with up to six fillers recognised; list
+  governance propagates through em dash, comma and repeated conjunction gaps
+  but stops at independent clauses (after a finite preceding clause across
+  dash, slash, ampersand or plus, and across comma or dash when the next
+  colour starts its own predicate without a longer list or conjunction);
+  parenthetical follow-ups after removal do not negate it, double absence
+  (nicht ohne) counts as a positive claim, and post-clause history modifiers
+  have no fixed word limit.
   A later
   "und nicht ...", "und nicht entfernt", "und war früher
   rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
@@ -240,7 +247,7 @@ SUBJECT_FILLERS = (
     r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
     r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
     r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
     r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
     rf"|{NEGATION_FILLER_PREPOSITIONS}"
     r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
@@ -263,7 +270,7 @@ NEGATION_FILLERS = (
     r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
     r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
     r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
     r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
     rf"|{NEGATION_FILLER_PREPOSITIONS}"
     r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den"
@@ -335,10 +342,10 @@ DIRECT_FILLERS = (
     r"|anywhere|near|nearly|as|that|so|noticeably|just|recently|already"
     r"|sehr|besonders|sonderlich|allzu|derzeit|momentan|aktuell|zurzeit|ständig|durchgehend|ununterbrochen"
     r"|gelegentlich|manchmal|selten|häufig|meistens|meist|normalerweise|üblicherweise|gewöhnlich"
-    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunkel\w*|blass\w*|kräftig\w*|intensiv\w*"
+    r"|annähernd|leuchtend\w*|strahlend\w*|glänzend\w*|schimmernd\w*|grell\w*|hell\w*|dunk\w*|blass\w*|kräftig\w*|intensiv\w*"
     r"|bright|dark|pale|vivid|vibrant|bold|light|deep"
     rf"|{NEGATION_FILLER_PREPOSITIONS}"
-    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den)\s+){0,4}"
+    r"|total|völlig|komplett|absolut|recht|ziemlich|relativ|übermäßig|extrem|in|einem|einen|einer|ein|eine|der|die|das|dem|den)\s+){0,6}"
 )
 COLOUR_LIST_GAP = re.compile(
     r"[\s,/&+–—-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–—-]*)?",
@@ -349,8 +356,8 @@ NEGATIVE_CONTINUATION = re.compile(
 SUBJECT_NEGATION = re.compile(
     rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\s+)?"
     rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
-    rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,4}}"
-    rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,4}})\s+$",
+    rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,6}}"
+    rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,6}})\s+$",
     re.IGNORECASE)
 PREPOSITIONAL_NEGATION = re.compile(
     rf"^[^\w]*(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|über|unter|vor|nach|seit|gegen|trotz|hinter|neben|zwischen|durch|um|bis|on|at|for|from|with|without|under|over|inside|within|behind|beside|between|above|below|across|along|around|near|through|against|despite|during|beyond)\b[^,;.!?]*?"
@@ -365,7 +372,7 @@ INVERSION_NEGATION = re.compile(
 BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
 NEGATION_PAIR = re.compile(
     rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
-    rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,4}}\s+$)",
+    rf"(?:\s*$|[^,;.!?]*\b(?:{FINITE_VERBS})(?:\s+(?:{NEGATION_FILLERS})){{0,6}}\s+$)",
     re.IGNORECASE)
 POSTFIX_HISTORY = re.compile(
     rf"\s*{HISTORY_MODIFIER}(?:{HISTORY_WORDS})(?:\s+(?:betrachtet|gesehen|einmal))?\s*[“”\"'»«]?\s*",
@@ -479,7 +486,10 @@ def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern],
         for found in pattern.finditer(clause):
             before = clause[:found.start()]
             after = clause[found.end():]
-            if len(before.split()) > 6 or COLOUR_WORD.search(before):
+            paren = after.find("(")
+            if paren >= 0:
+                after = after[:paren]
+            if COLOUR_WORD.search(before):
                 continue
             if has_removal_negation(before, negation) or PENDING_REMOVAL.search(before):
                 continue
@@ -532,7 +542,14 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
     segment as the colour.
     """
     def context_governed(context: str, intro_history: bool = False) -> bool:
-        return (bool(direct_before.search(context))
+        direct = direct_before.search(context)
+        if direct:
+            for absence in re.finditer(r"\b(?:ohne|without)\b", context, re.IGNORECASE):
+                if absence.start() == direct.start():
+                    if negation.search(context[:absence.start()]):
+                        direct = None
+                    break
+        return (bool(direct)
                 or bool(SUBJECT_NEGATION.search(context))
                 or bool(PREPOSITIONAL_NEGATION.search(context))
                 or bool(INVERSION_NEGATION.search(context))
@@ -541,7 +558,8 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                 or any(unnegated_hit(context, word, negation)
                        for word in exemptions))
 
-    def list_predecessor_governed(colour_start: int, depth: int = 0) -> bool:
+    def list_predecessor_governed(colour_start: int, colour_end: int,
+                                  depth: int = 0) -> bool:
         """Return True when the previous list colour in this clause is governed."""
         if depth > 8:
             return False
@@ -559,15 +577,22 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
         prev_end = window_start + token.end()
         prev_left, _ = clause_bounds(line, prev_start, prev_end, splitters)
         prev_context = line[prev_left:prev_start].lower()
-        if (re.search(r"[,;]|\b(?:und|oder|and|or|sowie|noch)\b", gap, re.IGNORECASE)
+        if (re.search(r"[,;/&+–—-]|\b(?:und|oder|and|or|sowie|noch)\b", gap, re.IGNORECASE)
                 and re.search(rf"\b(?:{FINITE_VERBS})\b", prev_context,
                               re.IGNORECASE)):
+            return False
+        if (re.search(r"[,;–—-]", gap)
+                and not re.search(r"\b(?:und|oder|noch|sowie|and|or|nor)\b", gap,
+                                  re.IGNORECASE)
+                and re.match(rf"\s+(?:{FINITE_VERBS})\b", line[colour_end:],
+                             re.IGNORECASE)
+                and len(previous) < 2):
             return False
         prev_intro = bool(INTRO_HISTORY.search(
             line[max(0, prev_left - 50):prev_left]))
         if context_governed(prev_context, prev_intro):
             return True
-        return list_predecessor_governed(prev_start, depth + 1)
+        return list_predecessor_governed(prev_start, prev_end, depth + 1)
 
     for pattern in colour_patterns:
         for match in pattern.finditer(line):
@@ -605,7 +630,7 @@ def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: l
                     token_governed = bool(COLOUR_LIST_GAP.fullmatch(gap)
                                           or NEGATIVE_CONTINUATION.fullmatch(gap))
                 if not token_governed:
-                    token_governed = list_predecessor_governed(colour_start)
+                    token_governed = list_predecessor_governed(colour_start, colour_end)
                 if not token_governed:
                     governed = False
                     break

@@ -411,11 +411,18 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   flagged) and affirmative removal synonyms
   (verschwunden/gelöscht/beseitigt/gone/deleted/fehlt) count; removal
   modifiers with ohne/without stay affirmative, a negation after the removal
-  verb (also after aber/but or a dash) is flagged, German/English
-  listed prepositions (including durch and seit), articles, inflected
-  adjectives and perfect auxiliaries (have/has/had) count as fillers, list governance carries across em dash,
-  comma and repeated conjunctions, and post-clause history modifiers have no
-  fixed word limit) and totals
+  verb (also after aber/but or a dash) is flagged, listed German/English
+  prepositions (including durch and seit) and absence negation (ohne/without),
+  articles, inflected
+  adjectives (including dunklen/dunklem) and perfect auxiliaries (have/has/had)
+  count as fillers, with up to six fillers recognised; list governance carries
+  across em dash, comma and repeated conjunctions but ends at independent
+  clauses (after a finite preceding clause across dash, slash, ampersand or
+  plus, and across comma or dash when the next colour starts its own
+  predicate without a longer list or conjunction); parenthetical follow-ups
+  after removal do not negate it, double absence (nicht ohne) counts as a
+  positive claim, and post-clause history modifiers have no fixed word limit)
+  and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
