@@ -8,7 +8,12 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
 * Colour rules flag positive "gold/yellow/amber/orange" claims for markers,
   rings, bars, focus, HUD rows and similar elements.  Sentences that clearly
   negate, remove or historicise the colour are allowed ("Gelb und Amber kommen
-  nicht vor", "goldene Bodenkreise ... entfernt").
+  nicht vor", "Die Markierung ist nicht gelb.", "Historisch war die Markierung
+  gelb.", "goldene Bodenkreise ... entfernt").  An exemption must govern the
+  colour claim: it counts before or inside the match, or directly after it as
+  a removal/history verb (policy key ``postfix_exemptions``) or a direct copula
+  negation ("Gelb ist nicht die Markierungsfarbe.").  A later "und nicht ..."
+  or "sowie kein ..." in the same clause does not exempt a positive claim.
 * Number rules compare totals in the current documents with the real data
   files (weapons, tiers, heroes, items, bosses, arenas, enemies).
 

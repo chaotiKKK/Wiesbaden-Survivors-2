@@ -31,6 +31,7 @@
     "number_exclude_note": "Historic release notes, evidence and DATED working snapshots before the 1.1.73 release keep their old totals (for example 45 weapons) as history. Every other current document is checked against Content/Data automatically."
   },
   "colour": {
+    "rule_note": "An exemption must govern the colour claim: it counts before or inside the match (\"Die Markierung ist nicht gelb.\", \"Historisch war die Markierung gelb.\") or directly after it as a removal/history verb in postfix_exemptions (\"Goldene Bodenkreise wurden entfernt.\") or a direct copula negation (\"Gelb ist nicht die Markierungsfarbe.\"). A later \"und nicht ...\" or \"sowie kein ...\" does not exempt a positive claim.",
     "patterns": [
       "(?i)\\b(?:gold(?:en)?|gelb|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\s+(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis|glyph\\w*|sehhilfe\\w*|hud|anzeige|auswahl\\w*|menü\\w*|titel\\w*|schrift|text|farbe|palette|stufe\\s*4|beim\\s+Laden)\\b",
       "(?i)\\b(?:markierung|marker|ring|kreis|boden\\w*|balken|fokus\\w*|akzent\\w*|fortschritt\\w*|leiste|rahmen|umriss|pfeil|hinweis|glyph\\w*|sehhilfe\\w*|hud|anzeige|auswahl\\w*|menü\\w*|titel\\w*|schrift|text|farbe|palette)\\b[^.\\n]{0,60}\\b(?:gold(?:en)?|gelb|amber|orange)(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\\w*)?\\b",

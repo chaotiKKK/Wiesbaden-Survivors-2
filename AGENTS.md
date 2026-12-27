@@ -367,7 +367,9 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   `Docs/Release-<version>.md` and `Docs/LAN_VALIDATION_RUNBOOK.md`; published
   `NOTIZEN.md` files are verified but never rewritten. `Tools/check_doc_facts.py`
   enforces `Config/WS2DocFactsPolicy.json`: colour claims in all current docs
-  (exemptions only within the same clause as the colour match) and totals
+  (an exemption must govern the claim: before or inside the match, a removal/
+  history verb directly after it, or a direct copula negation; a later "und
+  nicht ..." or "sowie kein ..." does not exempt a positive claim) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.

@@ -38,8 +38,11 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   `Docs/Release-1.1.73.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`,
   `--check-docs` prüft Manifest, Blöcke und `NOTIZEN.md` gegen `Dist` bzw. eine
   Asset-Liste. `Tools/check_doc_facts.py` mit `Config/WS2DocFactsPolicy.json`
-  prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen gelten nur
-  in derselben Satzteil wie die Farbnennung) und Zahlen gegen `Content/Data`;
+  prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen müssen die
+  Farbaussage regieren: vor/in der Nennung, Entfernungs-/Historienverb direkt
+  danach oder direkte Verneinung „Gelb ist nicht …“; ein späteres „und nicht …“
+  oder „sowie kein …“ lässt eine positive Aussage nicht durch) und Zahlen gegen
+  `Content/Data`;
   Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
   `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
   historischen Arbeitsstände sind ausgenommen.

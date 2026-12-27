@@ -98,6 +98,38 @@ class DocFactsInjectionTests(unittest.TestCase):
         )
         self.assertTrue(any("Markierung ist gelb" in item for item in violations), violations)
 
+    def test_und_nicht_and_sowie_kein_are_flagged(self):
+        flagged = (
+            "Die Markierung ist gelb und nicht gut sichtbar.",
+            "Der Rahmen ist gelb und nicht lesbar.",
+            "Die Markierung ist gelb sowie kein guter Kontrast.",
+            "Der Hinweis ist amber sowie kein Warnsignal.",
+        )
+        for sentence in flagged:
+            with self.subTest(sentence=sentence):
+                violations = self.scan_with(
+                    "Docs/SecondaryWeapons-20261218.md", f"# HUD\n\n{sentence}\n")
+                self.assertTrue(any("colour claim" in item for item in violations), violations)
+
+    def test_real_negation_and_history_sentences_stay_clean(self):
+        allowed = (
+            "Die Markierung ist nicht gelb.",
+            "Historisch war die Markierung gelb.",
+            "Früher war der Rahmen orange; heute ist er lavendel.",
+            "Gelb ist nicht die Markierungsfarbe.",
+            "Historisch war die Markierung gelb und heute ist sie lavendel.",
+        )
+        for sentence in allowed:
+            with self.subTest(sentence=sentence):
+                violations = self.scan_with(
+                    "Docs/SecondaryWeapons-20261218.md", f"# HUD\n\n{sentence}\n")
+                self.assertEqual(violations, [])
+
+    def test_weapon_compound_sentence_stays_clean(self):
+        violations = self.scan_with(
+            "Docs/Android-Download-Groesse.md", "# Größe\n\n15 Waffen-Texturen auf 1024.\n")
+        self.assertEqual(violations, [])
+
     def test_wrong_hud_colour_claim_is_detected(self):
         violations = self.scan_with(
             "Docs/SecondaryWeapons-20261218.md",
