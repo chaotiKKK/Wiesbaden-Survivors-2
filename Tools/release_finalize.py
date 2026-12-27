@@ -117,10 +117,12 @@ def expected_release_assets(version: str, manifest: dict) -> list[str]:
 
 
 def _gh_api(runner, repo: str, endpoint: str, *, method: str | None = None,
-            timeout: float = 120.0) -> str:
+            headers: list[str] | None = None, timeout: float = 120.0) -> str:
     command = ["gh", "api"]
     if method:
         command += ["--method", method]
+    for header in headers or []:
+        command += ["-H", header]
     command.append(endpoint.replace("{repo}", repo))
     rc, stdout, stderr = runner(command, timeout=timeout)
     if rc != 0:
@@ -370,7 +372,7 @@ def _check_tag_ci_docs(runner, repo: str, run: dict, *, deadline: float, poll: f
         sleep(poll)
 
 
-def _wait_ci(runner, repo: str, version: str, sha: str, *, timeout: float, poll: float,
+def _wait_ci(runner, repo: str, sha: str, *, timeout: float, poll: float,
              sleep, clock, echo) -> dict:
     deadline = clock() + timeout
     windows = _wait_for_run(runner, repo, WINDOWS_WORKFLOW, sha, deadline=deadline, poll=poll,
@@ -469,6 +471,40 @@ def verify_release(runner, repo: str, version: str, root: Path, manifest: dict, 
         if sizes.get(alias) is not None and sizes.get(apk) is not None \
                 and sizes[alias] != sizes[apk]:
             problems.append(f"{alias}: size differs from {apk}")
+    # The checksum files are tiny; read them through the Actions/Releases API so
+    # verify-only also rejects corrupted sidecars or SHA256SUMS.txt without Dist.
+    def asset_text(name: str) -> str | None:
+        asset = assets.get(name)
+        if asset is None or not isinstance(asset.get("id"), int):
+            return None
+        try:
+            return _gh_api(runner, repo, f"repos/{{repo}}/releases/assets/{asset['id']}",
+                           headers=["Accept: application/octet-stream"], timeout=120)
+        except FinalizeError as error:
+            problems.append(f"{name}: cannot read asset content: {error}")
+            return None
+
+    def check_checksum_file(name: str, expected: dict[str, str]) -> None:
+        if name not in assets or not all(expected.values()):
+            return
+        text = asset_text(name)
+        if text is None:
+            return
+        try:
+            parsed = release_all.parse_checksums(text)
+        except release_all.ReleaseError as error:
+            problems.append(f"{name}: invalid checksum file: {error}")
+            return
+        if parsed != expected:
+            problems.append(f"{name}: checksum content differs from the release assets ({parsed})")
+
+    check_checksum_file(names["sums"], {
+        names["windows_zip"]: digests.get(names["windows_zip"], ""),
+        apk: digests.get(apk, ""),
+    })
+    for key, asset_key in (("windows_sha", "windows_zip"), ("android_sha", "android_apk")):
+        target = names[asset_key]
+        check_checksum_file(names[key], {target: digests.get(target, "")})
     if problems:
         raise FinalizeError(f"release {tag} failed final verification:\n  " + "\n  ".join(problems))
     return {
@@ -596,7 +632,7 @@ def finalize(
                 _publish(runner, version, root, echo)
                 report["published"] = True
             if not skip_ci:
-                report["ci"] = _wait_ci(runner, repo, version, head, timeout=timeout, poll=poll,
+                report["ci"] = _wait_ci(runner, repo, head, timeout=timeout, poll=poll,
                                         sleep=sleep, clock=clock, echo=echo)
             confirmed = _remote_tag(runner, root, remote, tag)
             if confirmed != head:
@@ -605,7 +641,7 @@ def finalize(
             tag_sha = head
 
         if verify_only and not skip_ci:
-            report["ci"] = _wait_ci(runner, repo, version, tag_sha, timeout=timeout, poll=poll,
+            report["ci"] = _wait_ci(runner, repo, tag_sha, timeout=timeout, poll=poll,
                                     sleep=sleep, clock=clock, echo=echo)
         report["release"] = verify_release(
             runner, repo, version, root, manifest, allow_not_latest=allow_not_latest,

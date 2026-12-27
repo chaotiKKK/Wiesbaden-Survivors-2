@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -99,7 +100,7 @@ def locate_adb(explicit: str | None = None) -> Path | None:
     if explicit:
         path = Path(explicit)
         return path if path.is_file() else None
-    env = __import__("os").environ.get("ADB")
+    env = os.environ.get("ADB")
     if env and Path(env).is_file():
         return Path(env)
     for root in device_check.sdk_roots():
@@ -168,7 +169,7 @@ def checklist_text(version: str, version_code: str, session: Path) -> str:
         "- **Prüfer/in:** ____________________  **Telefonmodell:** ____________________",
         "- **Android-Version:** ________  **ADB-Seriennummer:** ____________________",
         f"- **Spielversion laut Titel:** {version} (Versionscode {version_code})  "
-        "**Titel zeigt Version 1.1.73:** [ ] ja [ ] nein",
+        f"**Titel zeigt Version {version}:** [ ] ja [ ] nein",
         "- **WLAN/LAN:** Host-IP ____________________  Gast-IP ____________________  "
         "Firewall-Regel gesetzt: [ ] ja [ ] nein",
         "",
@@ -207,7 +208,7 @@ def checklist_text(version: str, version_code: str, session: Path) -> str:
         "",
         "## C. Automatische Belege dieser Runde",
         "",
-        "- `photosp/` – Screenshot aus dem Kaltstart (automatisch), weitere Fotos ergänzen.",
+        "- `photos/` – Screenshot aus dem Kaltstart (automatisch), weitere Fotos ergänzen.",
         "- `diagnostics/check-report.json` – Ergebnis von `check_android_arm64_device.py` "
         "(Version, Hash, Kaltstart, Vordergrund, Abstürze).",
         "- `diagnostics/logcat.txt`, `diagnostics/logcat-crash.txt` – Log und Absturzpuffer.",
@@ -216,7 +217,7 @@ def checklist_text(version: str, version_code: str, session: Path) -> str:
         "- `diagnosebericht.md`, `report.json` – Zusammenfassung und Maschinenbericht.",
         "",
     ]
-    return "\n".join(lines).replace("photosp/", "photos/")
+    return "\n".join(lines)
 
 
 def prepare_session(session: Path, version: str, version_code: str) -> list[str]:
@@ -425,7 +426,6 @@ def run_round(
     runner=run_process,
     check_runner=None,
     explicit_adb: str | None = None,
-    stamp: str | None = None,
 ) -> tuple[int, dict]:
     """Run one phone test round; returns (exit code, report dict)."""
     started = now_local()

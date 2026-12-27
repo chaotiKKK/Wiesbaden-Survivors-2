@@ -44,6 +44,8 @@ class FakeEnvironment:
         self.release_not_latest = options.get("release_not_latest", False)
         self.release_body_mismatch = options.get("release_body_mismatch", False)
         self.docs_check_ok = options.get("docs_check_ok", True)
+        self.corrupt_sums = options.get("corrupt_sums", False)
+        self.corrupt_sidecar = options.get("corrupt_sidecar", False)
         self.release_published = options.get("release_published", False)
         self.assets_uploaded = options.get("assets_uploaded", False)
         self.calls: list[list[str]] = []
@@ -102,6 +104,23 @@ class FakeEnvironment:
             }
         if self.release_missing:
             assets.pop(self.release_missing, None)
+        for index, asset in enumerate(assets.values(), start=1000):
+            asset["id"] = index
+        self.asset_contents = {}
+        windows = names["windows_zip"]
+        sums_text = release_all.sums_text(
+            (windows, assets[windows]["digest"].removeprefix("sha256:")),
+            (names["android_apk"], assets[names["android_apk"]]["digest"].removeprefix("sha256:")),
+        )
+        if self.corrupt_sums:
+            sums_text = sums_text.replace(assets[windows]["digest"].removeprefix("sha256:"), "0" * 64)
+        self.asset_contents[assets[names["sums"]]["id"]] = sums_text
+        for key, target in (("windows_sha", windows), ("android_sha", names["android_apk"])):
+            sidecar = release_all.sidecar_text(
+                target, assets[target]["digest"].removeprefix("sha256:"))
+            if self.corrupt_sidecar and key == "windows_sha":
+                sidecar = release_all.sidecar_text(target, "1" * 64)
+            self.asset_contents[assets[names[key]]["id"]] = sidecar
         raw_assets = list(assets.values())
         body = notes
         if self.release_body_mismatch:
@@ -221,8 +240,9 @@ class FakeEnvironment:
         if args[:1] == ["api"]:
             args = args[1:]
         method = "GET"
-        if args[:1] == ["--method"]:
-            method = args[1]
+        while args[:1] in (["--method"], ["-H"]):
+            if args[0] == "--method":
+                method = args[1]
             args = args[2:]
         endpoint = args[0] if args else ""
         if method == "POST" and "/actions/jobs/9001/rerun" in endpoint:
@@ -249,6 +269,12 @@ class FakeEnvironment:
         if endpoint.endswith("/actions/runs/501"):
             return 0, json.dumps({"id": 501, "status": "completed", "conclusion": "success",
                                   "html_url": "https://example.invalid/runs/501"}), ""
+        if endpoint.startswith("repos/example/repo/releases/assets/"):
+            asset_id = int(endpoint.rsplit("/", 1)[1])
+            release = self._release_json()
+            if release is None or asset_id not in self.asset_contents:
+                return 1, "", "HTTP 404: Not Found"
+            return 0, self.asset_contents[asset_id], ""
         if endpoint == f"repos/example/repo/releases/tags/{TAG}":
             release = self._release_json()
             if release is None:
@@ -420,6 +446,16 @@ class FinalizeTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(missing, report["error"])
         self.assertIn("expected 9 release assets", report["error"])
+
+    def test_release_verification_detects_corrupt_checksum_files(self):
+        env = FakeEnvironment(docs_skip_first=False, corrupt_sums=True)
+        code, report = self.run_finalize(env)
+        self.assertEqual(code, 1)
+        self.assertIn("SHA256SUMS.txt: checksum content differs", report["error"])
+        env = FakeEnvironment(docs_skip_first=False, corrupt_sidecar=True)
+        code, report = self.run_finalize(env)
+        self.assertEqual(code, 1)
+        self.assertIn(".sha256: checksum content differs", report["error"])
 
     def test_release_verification_detects_draft_and_notes_drift(self):
         env = FakeEnvironment(docs_skip_first=False, release_draft=True)

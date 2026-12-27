@@ -124,12 +124,20 @@ class PhoneRoundTests(unittest.TestCase):
         checklist = (self.out / "PRUEFLISTE.md").read_text(encoding="utf-8")
         for needle in ("Datum", "Uhrzeit", "Foto", "BINKA 40", "Flash-Empfänger",
                        "Ergebnisbildschirm", "Beitritt", "Händlerpause", "Rollen tauschen",
-                       "Version 1.1.73 (Versionscode 90)"):
+                       "Version 1.1.73 (Versionscode 90)", "Titel zeigt Version 1.1.73:",
+                       "`photos/` – Screenshot"):
             self.assertIn(needle, checklist)
+        self.assertNotIn("photosp", checklist)
         self.assertTrue((self.out / "photos").is_dir())
         self.assertTrue((self.out / "diagnostics").is_dir())
         self.assertTrue((self.out / "report.json").is_file())
         self.assertTrue((self.out / "diagnosebericht.md").is_file())
+
+    def test_checklist_uses_the_requested_version(self):
+        text = phone.checklist_text("1.2.0", "95", Path("PhoneTest-1.2.0"))
+        self.assertIn("Version 1.2.0 (Versionscode 95)", text)
+        self.assertIn("Titel zeigt Version 1.2.0:", text)
+        self.assertNotIn("1.1.73", text)
 
     def test_prepare_only_keeps_existing_filled_checklist(self):
         self.out.mkdir()

@@ -73,6 +73,13 @@ def colour_documents(root: Path, policy: dict) -> list[str]:
     return result
 
 
+def number_documents(root: Path, policy: dict) -> list[str]:
+    """Current documents for the number rules: all colour docs minus historic snapshots."""
+    excluded = list(policy["documents"].get("number_exclude", []))
+    return [relative for relative in colour_documents(root, policy)
+            if not any(fnmatch.fnmatch(relative, pattern) for pattern in excluded)]
+
+
 def expected_counts(root: Path, policy: dict) -> dict[str, int]:
     counts: dict[str, int] = {}
     for rule in policy["numbers"]["rules"]:
@@ -95,30 +102,48 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
     return counts
 
 
+def clause_around(line: str, start: int, end: int, splitters: re.Pattern) -> str:
+    """Return the clause that contains the match, so a negation elsewhere does not count."""
+    left = 0
+    for splitter in splitters.finditer(line):
+        if splitter.end() <= start:
+            left = splitter.end()
+        elif splitter.start() >= end:
+            return line[left:splitter.start()]
+    return line[left:]
+
+
+def colour_violation(line: str, colour_patterns: list[re.Pattern], exemptions: list[str],
+                     splitters: re.Pattern) -> str | None:
+    for pattern in colour_patterns:
+        for match in pattern.finditer(line):
+            clause = clause_around(line, match.start(), match.end(), splitters).lower()
+            if any(word in clause for word in exemptions):
+                continue
+            return match.group(0)
+    return None
+
+
 def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str]:
     policy = load_policy(root)
     violations: list[str] = []
     colour_patterns = [re.compile(pattern) for pattern in policy["colour"]["patterns"]]
     exemptions = [item.lower() for item in policy["colour"]["exemptions"]]
+    splitters = re.compile(policy["colour"].get(
+        "clause_splitters", "[.,;:!?()]|\\b(?:aber|jedoch|sondern|allerdings)\\b"), re.IGNORECASE)
     for relative in colour_documents(root, policy):
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
-            lowered = line.lower()
-            for pattern in colour_patterns:
-                match = pattern.search(line)
-                if match is None:
-                    continue
-                if any(word in lowered for word in exemptions):
-                    continue
+            claim = colour_violation(line, colour_patterns, exemptions, splitters)
+            if claim is not None:
                 violations.append(
-                    f"{relative}:{number}: colour claim {match.group(0)!r} :: {line.strip()[:160]}"
+                    f"{relative}:{number}: colour claim {claim!r} :: {line.strip()[:160]}"
                 )
-                break
     counts = expected_counts(root, policy)
     exempt_phrases = [item.lower() for item in policy["numbers"].get("exempt_line_contains", [])]
-    for relative in policy["documents"].get("number_files", []):
+    for relative in number_documents(root, policy):
         if not (root / relative).is_file() and not (overrides and relative in overrides):
-            violations.append(f"{relative}: configured number document is missing")
+            violations.append(f"{relative}: current number document is missing")
             continue
         text = read_document(root, relative, overrides)
         for number, line in enumerate(text.splitlines(), 1):
@@ -155,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"DOC_FACTS_FAILED: {violation}", file=sys.stderr)
         return 1
     print(f"DOC_FACTS_OK documents={len(colour_documents(root, policy))} "
-          f"number_documents={len(policy['documents'].get('number_files', []))} "
+          f"number_documents={len(number_documents(root, policy))} "
           f"rules={len(policy['numbers']['rules'])}")
     return 0
 

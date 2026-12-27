@@ -366,8 +366,10 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   `DIST_ARTIFACTS` blocks in README.md, AGENTS.md, HANDOFF.md,
   `Docs/Release-<version>.md` and `Docs/LAN_VALIDATION_RUNBOOK.md`; published
   `NOTIZEN.md` files are verified but never rewritten. `Tools/check_doc_facts.py`
-  enforces `Config/WS2DocFactsPolicy.json` (colour claims in current docs plus
-  totals against `Content/Data`; historical release notes are excluded). Tests:
+  enforces `Config/WS2DocFactsPolicy.json`: colour claims in all current docs
+  (exemptions only within the same clause as the colour match) and totals
+  against `Content/Data` in every current doc except release notes, evidence
+  and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
 - `Tools/run_phone_test_round.py` is the one-step phone test package: session
   folder with fillable `PRUEFLISTE.md` (date, time, photo), `photos/` and
@@ -382,8 +384,9 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   waits for `windows-release.yml` and `python-tests.yml`, checks the hosted
   preflight step `Check documented artifacts` after publication (reruns only the
   preflight job when the step was skipped), and verifies tag, public/latest
-  release, 9 assets and the release body against `NOTIZEN.md`. `--verify-only`
-  (`actions: write`, `contents: read`) is also exposed by
+  release, 9 assets, the release body against `NOTIZEN.md` and the content of
+  `SHA256SUMS.txt` plus both `.sha256` sidecars via the Releases API.
+  `--verify-only` (`actions: write`, `contents: read`) is also exposed by
   `.github/workflows/release-finalize.yml` via `workflow_dispatch`. Tests:
   `Tools/test_release_finalize.py`. The Windows self-hosted runner itself stays
   with the user.
@@ -587,9 +590,11 @@ Sizes, hashes and check values come from the build manifest
 `Docs/Release/v1.1.73/manifest.json`; `python Tools/release_docs.py --sync
 --version 1.1.73` renders both generated blocks and `--check-docs` verifies
 them together with the release notes. `python Tools/check_doc_facts.py` checks
-the current design docs for wrong colour claims and wrong totals; historical
-release notes (`Docs/Release-*.md`, `Docs/Release/**`, `Docs/evidence/**`) and
-`HANDOFF.md` are excluded.
+all current docs for wrong colour claims (exemptions are scoped to the clause)
+and wrong totals against `Content/Data`; historical release notes
+(`Docs/Release-*.md`, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
+`Docs/evidence/**`), `HANDOFF.md` and the dated historical working snapshots
+listed in the policy are excluded.
 
 <!-- RELEASE_VALUES:BEGIN -->
 - Windows-ZIP: 427.578.951 Bytes, SHA-256 `e50cd5ccd285e21e15cd9c626ddb7c0098d4d12795b1d4535e98288c1df80282`

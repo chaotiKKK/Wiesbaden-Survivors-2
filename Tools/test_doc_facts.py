@@ -38,6 +38,21 @@ class DocFactsRepositoryTests(unittest.TestCase):
         self.assertFalse(any(name.startswith("Docs/evidence/") for name in documents))
         self.assertNotIn("HANDOFF.md", documents)
 
+    def test_number_rules_cover_current_docs_and_skip_historic_snapshots(self):
+        policy = check_doc_facts.load_policy(ROOT)
+        numbers = check_doc_facts.number_documents(ROOT, policy)
+        colours = check_doc_facts.colour_documents(ROOT, policy)
+        for name in ("README.md", "AGENTS.md", "Docs/Plan-Naechstes-Release.md",
+                     "Docs/LAN_VALIDATION_RUNBOOK.md", "Docs/Sehhilfe-Modus-20261211.md",
+                     "Docs/SecondaryWeapons-20261218.md", "Docs/Android-Download-Groesse.md"):
+            self.assertIn(name, numbers)
+        # Historic dated working snapshots stay colour-checked but keep their old totals.
+        for name in ("Docs/Balance-Matrix-20261220.md", "Docs/Waffen-Weiterentwicklung.md"):
+            self.assertIn(name, colours)
+            self.assertNotIn(name, numbers)
+        self.assertFalse(any(name.startswith("Docs/Release") for name in numbers))
+        self.assertGreater(len(numbers), 60)
+
     def test_agents_totals_match_readme(self):
         text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("48\nweapons/240 tiers", text)
@@ -61,6 +76,21 @@ class DocFactsInjectionTests(unittest.TestCase):
         self.assertTrue(any("Docs/Sehhilfe-Modus-20261211.md:3: colour claim" in item
                             for item in violations), violations)
 
+    def test_colour_copula_and_colour_first_claims_are_detected(self):
+        for sentence in ("Die Sehhilfe ist gelb.", "Gelb ist die Markierungsfarbe.",
+                         "Der Rahmen wird amber.", "Orange sind die Hinweise."):
+            with self.subTest(sentence=sentence):
+                violations = self.scan_with(
+                    "Docs/Sehhilfe-Modus-20261211.md", f"# Farbe\n\n{sentence}\n")
+                self.assertTrue(any("colour claim" in item for item in violations), violations)
+
+    def test_negation_in_another_clause_does_not_hide_wrong_claim(self):
+        violations = self.scan_with(
+            "Docs/SecondaryWeapons-20261218.md",
+            "# HUD\n\nDie Markierung ist gelb, aber das Bild flackert nicht.\n",
+        )
+        self.assertTrue(any("Die Markierung ist gelb" in item for item in violations), violations)
+
     def test_wrong_hud_colour_claim_is_detected(self):
         violations = self.scan_with(
             "Docs/SecondaryWeapons-20261218.md",
@@ -71,7 +101,10 @@ class DocFactsInjectionTests(unittest.TestCase):
     def test_negated_or_historic_colour_claims_are_allowed(self):
         allowed = (
             "# Farbe\n\nGelb und Amber kommen im Markierungssystem nicht vor "
-            "(früher goldene Bodenkreise wurden entfernt).\n"
+            "(früher goldene Bodenkreise wurden entfernt).\n\n"
+            "Bei den Helden entfallen die goldenen Bodenkreise; sie sind entfernt.\n\n"
+            "Die Markierung ist nicht gelb, sondern lavendel.\n\n"
+            "The palette has no yellow/gold/amber entries (removed previously).\n"
         )
         violations = self.scan_with("Docs/Sehhilfe-Modus-20261211.md", allowed)
         self.assertEqual(violations, [])
@@ -90,6 +123,29 @@ class DocFactsInjectionTests(unittest.TestCase):
         self.assertIn("arenas says 7, data has 8", joined)
         self.assertIn("tiers says 160, data has 240", joined)
         self.assertIn("heroes says 20, data has 21", joined)
+
+    def test_wrong_totals_in_any_current_doc_are_detected(self):
+        violations = self.scan_with(
+            "Docs/Plan-Naechstes-Release.md",
+            "# Plan\n\nDie Matrix prüft 7 Arenen und 40 Waffen.\n",
+        )
+        joined = "\n".join(violations)
+        self.assertIn("Docs/Plan-Naechstes-Release.md:3: arenas says 7, data has 8", joined)
+        self.assertIn("weapons says 40, data has 48", joined)
+
+    def test_historic_snapshot_totals_are_not_flagged(self):
+        violations = self.scan_with(
+            "Docs/Balance-Matrix-20261220.md",
+            "# Alt\n\n- 7 Arenen, 7 Helden, 45 Waffen.\n",
+        )
+        self.assertEqual(violations, [])
+
+    def test_weapon_compound_nouns_are_not_counted_as_totals(self):
+        violations = self.scan_with(
+            "Docs/Android-Download-Groesse.md",
+            "# Größe\n\n15 Waffen-Texturen auf 1024, 12 Waffen-Skins.\n",
+        )
+        self.assertEqual(violations, [])
 
     def test_correct_and_historic_numbers_are_allowed(self):
         text = (

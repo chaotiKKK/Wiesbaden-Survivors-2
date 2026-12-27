@@ -11,9 +11,10 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   wird nur der Preflight-Job per Actions-API wiederholt) und verifiziert Tag,
   öffentliches/latest-Release, 9 Assets und den Release-Text gegen `NOTIZEN.md`.
   `--dry-run` zeigt nur den Plan, `--verify-only` läuft ohne Tag/Veröffentlichung
-  und ohne `Dist` auch im neuen Workflow `.github/workflows/release-finalize.yml`
-  (`workflow_dispatch`, `actions: write`, `contents: read`). Tests:
-  `Tools/test_release_finalize.py` (20 Tests).
+  und ohne `Dist` (prüft zusätzlich den Inhalt von `SHA256SUMS.txt` und beiden
+  `.sha256`-Sidecars über die Releases-API) auch im neuen Workflow
+  `.github/workflows/release-finalize.yml` (`workflow_dispatch`, `actions: write`,
+  `contents: read`). Tests: `Tools/test_release_finalize.py` (21 Tests).
 - **Telefon-/LAN-Testpaket:** `Tools/run_phone_test_round.py` legt pro Runde
   `PRUEFLISTE.md` (Datum, Uhrzeit, Foto), `photos/` und `diagnostics/` an,
   installiert die APK, startet `Tools/check_android_arm64_device.py` (Kaltstart,
@@ -22,7 +23,7 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   schreibt `diagnosebericht.md` und `report.json`. Ohne Gerät:
   `PHONE_TEST_ROUND_BLOCKED`; `--prepare-only` erzeugt nur den Ordner. Vorlage:
   `Docs/Pruefliste-Telefon-LAN-Test.md`; Tests: `Tools/test_phone_test_round.py`
-  (12 Tests). Die eigentliche Testrunde bleibt beim Nutzer.
+  (13 Tests). Die eigentliche Testrunde bleibt beim Nutzer.
 - **Paket-Prüfsumme getrennt:** `Tools/package_android.py` nutzt
   Fingerprint-Schema 2 (`code_sha256` nur Laufzeit/Paket, `support_sha256` für
   Werkzeuge/Tests/Doku/Workflows und die Werkzeug-Policies
@@ -37,8 +38,11 @@ und dokumentiert; 1.1.73 bleibt der letzte veröffentlichte Stand.
   `Docs/Release-1.1.73.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`,
   `--check-docs` prüft Manifest, Blöcke und `NOTIZEN.md` gegen `Dist` bzw. eine
   Asset-Liste. `Tools/check_doc_facts.py` mit `Config/WS2DocFactsPolicy.json`
-  prüft aktuelle Designdokumente auf falsche Farbaussagen und Zahlen (Release-
-  Notizen, `Docs/Release/**`, `Docs/evidence/**`, `HANDOFF.md` ausgenommen).
+  prüft alle aktuellen Dokumente auf falsche Farbaussagen (Ausnahmen gelten nur
+  in derselben Satzteil wie die Farbnennung) und Zahlen gegen `Content/Data`;
+  Release-Notizen, `Docs/ReleaseCandidate-*.md`, `Docs/Release/**`,
+  `Docs/evidence/**`, `HANDOFF.md` und die in der Policy gelisteten datierten
+  historischen Arbeitsstände sind ausgenommen.
   `AGENTS.md` nennt jetzt 8 Arenen (7 + Proberaum), 21 Helden und 48
   Waffen/240 Tiers wie README und Datenbestand. Tests: `Tools/test_release_docs.py`,
   `Tools/test_doc_facts.py`.
