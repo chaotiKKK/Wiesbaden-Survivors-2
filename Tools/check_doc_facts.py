@@ -45,7 +45,21 @@ The rules live in ``Config/WS2DocFactsPolicy.json``:
   yellow.", "Niemals ist der Rahmen gelb.", "Nirgends im HUD ist gelb zu
   sehen.", "Der Rahmen ist nirgends gelb.", "The HUD is nowhere yellow.",
   "Keineswegs ist der Rahmen gelb.") and "weder/neither ... noch/nor" also
-  count.  A later "und nicht ...", "und nicht entfernt", "und war früher
+  count.  Verb forms and fillers cover turns/gets/grows/stays/remains/shines/
+  gleams and wurde/blieb/erstrahlt/glänzt/schimmert/sollte/musste/müsste/
+  konnte/könnte/dürfte, German modals in colour-first claims, participial
+  colour claims, prepositional no/kein subject negation ("In no HUD row is
+  yellow shown."), multi-part hyphenated mixed colours such as "grünlich-gelb"
+  and "rot-grün-gelb", "mitnichten" and "unter keinen Umständen" in verb-first
+  order, adverbial and qualifier fillers ("nicht einmal", "kein bisschen",
+  "nicht unbedingt", "nicht dauerhaft", "nicht grundsätzlich", "nicht
+  zwingend", "nicht immer", "nicht wieder", "nicht im Entferntesten"), history
+  words such as "seinerzeit", "zu jener Zeit", "zu dieser Zeit", "back then",
+  "at that time" and "in earlier times", and pending removal (yet/still/
+  likely/unlikely/going/about/due/bound to be removed, to be removed, German
+  zu entfernen/entfernt werden is flagged; affirmative modal forms such as
+  "Yellow may be removed." remain allowed).  A later
+  "und nicht ...", "und nicht entfernt", "und war früher
   rot", "sowie kein ...", a negation followed by nur/lediglich/bloß/only/just
   ("Yellow is not only bright.") or a negated removal with adverbs ("Gelb ist
   nicht ganz entfernt.") does not exempt a positive claim.  Historic words
@@ -157,46 +171,85 @@ def expected_counts(root: Path, policy: dict) -> dict[str, int]:
 
 
 HISTORY_WORDS = (
-    r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet|vormals|einst"
+    r"früher|ehemals|zuvor|vorher|bisher|damals|anfangs|ursprünglich|historisch|veraltet|vormals|einst|seinerzeit"
+    r"|zu\s+(?:jener|dieser)\s+Zeit|in\s+earlier\s+times|in\s+former\s+times"
+    r"|back\s+then|at\s+that\s+time|at\s+the\s+time|in\s+those\s+days"
     r"|formerly|previously|originally|in\s+the\s+past|in\s+der\s+Vergangenheit"
 )
 HISTORY_MODIFIER = r"(?:wie\s+(?:schon\s+)?|schon\s+|laut\s+doku\s+)?"
 FINITE_VERBS = (
     r"is|are|was|were|has|have|had|will|can|could|should|would|must|may|might"
-    r"|shall|ought|do|does|did|remains|stays|becomes|looks|appears|seems"
-    r"|shows|show|displays|display|uses|use|contains|contain|marks|mark"
-    r"|indicates|indicate|glows|glow"
-    r"|ist|sind|war|waren|wird|werden|bleibt|bleiben|kann|können|muss|müssen"
-    r"|soll|sollen|darf|dürfen|hat|haben|hatte|hatten|wirkt|wirken|scheint|scheinen"
-    r"|zeigt|zeigen|verwendet|verwenden|nutzt|nutzen|enthält|enthalten"
-    r"|markiert|markieren|kennzeichnet|kennzeichnen|erscheint|erscheinen"
-    r"|leuchtet|leuchten|trägt|tragen|bietet|bieten"
+    r"|shall|ought|do|does|did|need|needs|needed|remains|remain|remained|remaining"
+    r"|stays|stay|stayed|staying|becomes|become|became|becoming|looks|look|looked|looking"
+    r"|appears|appear|appeared|appearing|seems|seem|seemed|shows|show|showed|shown"
+    r"|displays|display|displayed|displaying|uses|use|used|using|contains|contain|contained|containing"
+    r"|marks|mark|marked|marking|indicates|indicate|indicated|indicating|glows|glow|glowed|glowing"
+    r"|turns|turn|turned|turning|gets|get|got|getting|grows|grow|grew|grown|growing"
+    r"|shines|shine|shone|shining|gleams|gleam|gleamed|gleaming|glitters|glitter|glittered"
+    r"|ist|sind|war|waren|wird|werden|wurde|wurden|bleibt|bleiben|blieb|blieben"
+    r"|kann|können|konnte|konnten|muss|müssen|musste|mussten|soll|sollen|sollte|sollten"
+    r"|darf|dürfen|durfte|durften|müsste|müssten|könnte|könnten|dürfte|dürften|wollte|wollten|mochte|mochten"
+    r"|hat|haben|hatte|hatten|wirkt|wirken|wirkte|wirkten|scheint|scheinen|schien|schienen"
+    r"|zeigt|zeigen|zeigte|zeigten|verwendet|verwenden|verwendete|verwendeten"
+    r"|nutzt|nutzen|nutzte|nutzten|enthält|enthalten|enthielt|enthielten"
+    r"|markiert|markieren|kennzeichnet|kennzeichnen|erscheint|erscheinen|erschien|erschienen"
+    r"|leuchtet|leuchten|leuchtete|leuchteten|trägt|tragen|trug|trugen|bietet|bieten|bot|boten"
+    r"|erstrahlt|erstrahlen|erstrahlte|erstrahlten|glänzt|glänzen|glänzte|glänzten"
+    r"|schimmert|schimmern|schimmerte|schimmerten|besitzt|besitzen|besaß|besaßen|steht|stehen|stand|standen"
 )
 SUBJECT_FILLERS = (
     r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
     r"|entirely|really|actually|still|look|appear|become|stay|remain|seem"
     r"|visibly|clearly|shown|show|shows|display|displays|use|uses|contain|contains"
-    r"|mehr|länger|ganz|vollständig|teilweise|noch|jemals|überhaupt"
+    r"|to|supposed|going|able|likely|unlikely|turns|turn|turned|turning"
+    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stayed|staying"
+    r"|remains|remained|remaining|appears|appeared|appearing|seems|seemed|looking|looked"
+    r"|shining|shines|shine|shone|gleams|gleam|glitter|glitters|glows|glow|glowing"
+    r"|displaying|displayed|using|used|containing|contained|showing|showed|marking|marked"
+    r"|indicating|indicated|becoming|became"
+    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
+    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
+    r"|mehr|länger|ganz|vollständig|teilweise|noch|jemals|überhaupt|einmal|mal|bisschen"
     r"|sichtbar|deutlich|wirklich|tatsächlich|auffällig|erkennbar|angezeigt|gezeigt"
 )
 NEGATION_FILLERS = (
     r"be|been|not|never|ever|always|usually|longer|more|yet|fully|completely"
     r"|entirely|visibly|clearly|shown|show|shows|display|displays"
-    r"|jemals|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
+    r"|still|to|supposed|going|able|likely|unlikely|turns|turn|turned|turning"
+    r"|gets|get|got|getting|grows|grow|grew|grown|growing|stays|stayed|staying"
+    r"|remains|remained|remaining|appears|appeared|seems|seemed|looking|looked"
+    r"|shining|shines|shine|shone|gleams|gleam|glow|glows|glowing|displaying|displayed"
+    r"|using|used|containing|contained|showing|showed|marking|marked|indicating|indicated"
+    r"|jemals|einmal|mal|bisschen|mehr|länger|ganz|vollständig|teilweise|noch|überhaupt"
+    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
+    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer"
     r"|sichtbar|deutlich|angezeigt|gezeigt"
 )
-TRAILING_NEGATION_QUALIFIERS = r"mehr|more|länger|ganz|vollständig|teilweise"
+TRAILING_NEGATION_QUALIFIERS = r"mehr|more|länger|ganz|vollständig|teilweise|einmal|mal|bisschen"
 COLOUR_WORD = re.compile(
-    r"(?i)\b(?:goldgelb\w*|gelblich\w*|goldig\w*|gold(?:en)?|gelb|yellow|amber|orange)"
+    r"(?i)\b(?:[a-zäöüß]+-)*(?:goldgelb\w*|gelblich\w*|goldig\w*|gold(?:en)?|gelb|yellow|amber|orange)"
     r"(?:e|en|er|es|em|ne|nen|ner|nes|nem|farben\w*|ton|töne|tön\w*|stich\w*|schimmer\w*|misch\w*)?\b"
 )
-COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden",
+COPULA_VERBS = ("ist", "sind", "bleibt", "bleiben", "war", "waren", "wird", "werden", "wurde", "wurden",
+                "kann", "können", "konnte", "konnten", "muss", "müssen", "musste", "mussten",
+                "soll", "sollen", "sollte", "sollten", "darf", "dürfen", "durfte", "durften",
+                "müsste", "müssten", "könnte", "könnten", "dürfte", "dürften", "wollte", "wollten",
+                "blieb", "blieben", "schien", "schienen", "wirkte", "wirkten", "erschien", "erschienen",
+                "erstrahlt", "erstrahlen", "erstrahlte", "erstrahlten", "glänzt", "glänzen", "glänzte", "glänzten",
+                "schimmert", "schimmern", "schimmerte", "schimmerten", "leuchtete", "leuchteten",
+                "zeigte", "zeigten", "verwendete", "verwendeten", "nutzte", "nutzten", "enthielt", "enthielten",
+                "trug", "trugen", "bot", "boten", "besitzt", "besitzen", "besaß", "besaßen",
+                "steht", "stehen", "stand", "standen",
                 "is", "are", "was", "were", "will", "can", "should", "would",
                 "could", "must", "may", "might", "shall", "ought", "do", "does",
-                "did", "need", "has", "have", "had", "shows", "show", "displays", "display",
-                "uses", "use", "contains", "contain", "marks", "mark", "indicates",
-                "indicate", "glows", "glow", "appears", "appear", "remains", "remain",
-                "stays", "stay", "becomes", "become", "looks", "look", "seems", "seem",
+                "did", "need", "needs", "has", "have", "had", "shows", "show", "showed", "shown",
+                "displays", "display", "displayed", "uses", "use", "used", "contains", "contain", "contained",
+                "marks", "mark", "marked", "indicates", "indicate", "indicated",
+                "glows", "glow", "glowed", "appears", "appear", "appeared", "remains", "remain", "remained",
+                "stays", "stay", "stayed", "becomes", "become", "became", "looks", "look", "looked",
+                "seems", "seem", "seemed", "turns", "turn", "turned", "gets", "get", "got",
+                "grows", "grow", "grew", "grown", "shines", "shine", "shone", "gleams", "gleam",
+                "glitter", "glitters",
                 "markiert",
                 "markieren", "kennzeichnet", "kennzeichnen", "erscheint", "erscheinen",
                 "leuchtet", "leuchten", "zeigt", "zeigen", "verwendet", "verwenden",
@@ -208,16 +261,31 @@ NEGATED_COPULAS = (
     "wouldn't", "wouldn’t", "couldn't", "couldn’t", "mustn't", "mustn’t",
     "mightn't", "mightn’t", "needn't", "needn’t", "oughtn't", "oughtn’t",
     "shan't", "shan’t", "hasn't", "hasn’t", "haven't", "haven’t", "hadn't",
-    "hadn’t", "don't", "don’t", "doesn't", "doesn’t", "didn't", "didn’t")
+    "hadn’t", "don't", "don’t", "doesn't", "doesn’t", "didn't", "didn’t",
+    "daren't", "daren’t")
+PENDING_REMOVAL = re.compile(
+    r"(?:\b(?:yet|still|unlikely|likely|going|about|due|bound)\s+to\s+(?:be\s+)?"
+    r"|\bto\s+be\s+|\bzu\s+)$",
+    re.IGNORECASE)
 DIRECT_FILLERS = (
     r"(?:(?:mehr|more|länger|ganz|vollständig|teilweise|die|der|das|ein|eine|einen|einem|einer"
-    r"|the|a|an|any|be|been|look|appear|become|stay|remain|seem|always|usually|fully"
-    r"|completely|entirely|yet|to|longer|use|im|geringsten|mindesten|entferntesten"
-    r"|sichtbar|deutlich|wirklich|tatsächlich|erkennbar|clearly|visibly|really|actually"
-    r"|still|definitely|ever|immer|früher|ursprünglich|anfangs|vormals|einst"
-    r"|formerly|previously|originally|show|shows|display|displays|uses|use|contains|contain"
-    r"|marks|mark|indicates|indicate|glow|glows|appear|appears|zeigt|zeigen|verwendet|verwenden"
-    r"|nutzt|nutzen|enthält|enthalten|markiert|markieren|kennzeichnet|erscheint|leuchtet)\s+){0,3}"
+    r"|einmal|mal|bisschen|wenig|the|a|an|any|be|been|being|look|looks|looked|looking"
+    r"|appear|appears|appeared|appearing|become|becomes|became|becoming|stay|stays|stayed|staying"
+    r"|remain|remains|remained|remaining|seem|seems|seemed|always|usually|fully"
+    r"|completely|entirely|yet|to|longer|use|uses|used|using|show|shows|showed|shown|showing"
+    r"|display|displays|displayed|displaying|contain|contains|contained|containing"
+    r"|im|geringsten|mindesten|entferntesten|sichtbar|deutlich|wirklich|tatsächlich"
+    r"|erkennbar|clearly|visibly|really|actually|still|definitely|ever|immer|früher|ursprünglich"
+    r"|anfangs|vormals|einst|seinerzeit|formerly|previously|originally|supposed|going|able|likely|unlikely"
+    r"|marks|mark|marked|marking|indicates|indicate|indicated|indicating|glow|glows|glowed|glowing"
+    r"|turns|turn|turned|turning|gets|get|got|getting|grows|grow|grew|grown|growing"
+    r"|shines|shine|shone|gleams|gleam|glitters|glitter"
+    r"|zeigt|zeigen|zeigte|verwendet|verwenden|verwendete|nutzt|nutzen|nutzte"
+    r"|enthält|enthalten|enthielt|markiert|markieren|kennzeichnet|erscheint|erscheinen|erschien"
+    r"|leuchtet|leuchten|leuchtete|erstrahlt|erstrahlen|glänzt|glänzen|schimmert|schimmern"
+    r"|besitzt|besitzen|steht|stehen|trägt|tragen|bietet|bieten|wirkt|wirken|scheint|scheinen"
+    r"|necessarily|permanently|normally|typically|generally|temporarily|dauernd|konstant"
+    r"|generell|prinzipiell|ausnahmslos|vorübergehend|unbedingt|dauerhaft|grundsätzlich|zwingend|wieder|immer)\s+){0,3}"
 )
 COLOUR_LIST_GAP = re.compile(
     r"[\s,/&+–-]*(?:(?:und/oder|and/or|und|oder|noch|sowie|and|or|nor)\b[\s,/&+–-]*)?",
@@ -226,15 +294,17 @@ NEGATIVE_CONTINUATION = re.compile(
     r"^\s*,\s*(?:nor|noch)\s+(?:is|are|was|were|ist|sind|war|waren)\s+\w+(?:\s+\w+)?\s*$",
     re.IGNORECASE)
 SUBJECT_NEGATION = re.compile(
-    rf"^[^\w]*(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
+    rf"^[^\w]*(?:(?:in|im|auf|am|an|bei|beim|für|von|vom|zu|zum|zur|aus|on|at|for|from|with|without|under|over|inside|within)\s+)?"
+    rf"(?:(?:no|none|neither|never|nowhere|nirgends|nirgendwo|niemals|nie)\b.*"
     rf"\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,3}}"
     rf"|kein\w*\b.*\b(?:{FINITE_VERBS})(?:\s+(?:{SUBJECT_FILLERS})){{0,3}})\s+$",
     re.IGNORECASE)
 INVERSION_NEGATION = re.compile(
-    rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs"
+    rf"^[^\w]*(?:never|nowhere|niemals|nie|nirgends|nirgendwo|neither|weder|keinesfalls|keineswegs|mitnichten"
+    rf"|unter\s+(?:gar\s+)?keinen\s+Umständen"
     rf"|auf\s+(?:gar\s+)?keinen\s+Fall|in\s+keinster\s+Weise|in\s+keiner\s+Weise"
     rf"|in\s+keinerlei\s+Weise|durchaus\s+nicht)\b"
-    rf"(?:\s+[a-zäöüß']+){{0,4}}\s+(?:{FINITE_VERBS})\b.*\s$", re.IGNORECASE)
+    rf"(?:\s+[a-zäöüß']+){{0,8}}\s+(?:{FINITE_VERBS})\b.*\s$", re.IGNORECASE)
 BLOCKED_AFTER_NEGATION = r"(?:nur|lediglich|bloß|only|just|merely|solely|erst)\b"
 NEGATION_PAIR = re.compile(
     rf"\b(?:weder|neither)\b[^,;.!?]*\b(?:noch|nor)\b"
@@ -287,8 +357,12 @@ def affirmative_postfix(after: str, postfix_patterns: list[re.Pattern],
     """Return True when an affirmative removal verb follows the colour claim."""
     for pattern in postfix_patterns:
         for match in pattern.finditer(after):
-            if not negation.search(after[:match.start()]):
-                return True
+            before = after[:match.start()]
+            if negation.search(before) or PENDING_REMOVAL.search(before):
+                continue
+            if re.match(r"\s+(?:werden|wird)\b", after[match.end():]):
+                continue
+            return True
     return False
 
 
@@ -299,7 +373,8 @@ def comma_postfix_removal(rest: str, postfix_patterns: list[re.Pattern]) -> bool
         r"(?:(?:sie|er|es)\s+)?"
         r"(?:(?:wurde|wurden|war|waren|ist|sind|wird|werden)\b\s*)?"
         r"(?:(?:aber|jedoch|später|danach|dann|bereits|inzwischen|früher|gestern"
-        r"|sofort|anschließend|vollständig|komplett|endgültig|damals|zuvor|vorher|einst)\s+){0,3}",
+        r"|sofort|anschließend|vollständig|komplett|endgültig|damals|zuvor|vorher|einst"
+        r"|zuletzt|letztens|kürzlich|jüngst|neulich|vor\s+kurzem)\s+){0,3}",
         rest, re.IGNORECASE)
     if not match:
         return False
@@ -427,13 +502,14 @@ def scan(root: Path = ROOT, overrides: dict[str, str] | None = None) -> list[str
     subject_final_negation = re.compile(
         rf"^\s+(?:[a-zäöüß]+\s+){{1,5}}(?:{negation_source})"
         rf"(?:\s+(?:{TRAILING_NEGATION_QUALIFIERS})){{0,2}}"
-        rf"(?:\s+im\s+(?:geringsten|mindesten))?"
+        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?"
         rf"(?:\s+und\s+(?:{negation_source})\s+[a-zäöüß]+)*\s*$",
         re.IGNORECASE)
     trailing_negation = re.compile(
         rf"^(?:\s*(?:[a-zäöüß]+(?:\s+[a-zäöüß]+){{0,4}})?\s*,\s*|\s*)"
         rf"(?:{negation_source})"
-        rf"(?:\s+(?:{TRAILING_NEGATION_QUALIFIERS})){{0,2}}[“”\"'»«]?\s*"
+        rf"(?:\s+(?:{TRAILING_NEGATION_QUALIFIERS})){{0,2}}"
+        rf"(?:\s+im\s+(?:geringsten|mindesten|entferntesten))?[“”\"'»«]?\s*"
         rf"(?=[.,;:!?)]|$)",
         re.IGNORECASE)
     splitters = re.compile(policy["colour"].get(

@@ -396,7 +396,13 @@ Release tooling added after 1.1.73 (all run in both CI gates and the preflight):
   a negated removal state does not; qualifiers such as "nicht ganz gelb" and
   "Gelb ist der Rahmen nicht ganz." count; nur/lediglich/bloß/only/just after
   a negation cancels it, adverbs before a negated removal verb are flagged,
-  and und/and/sowie start a new segment for history exemptions) and totals
+  and und/and/sowie start a new segment for history exemptions; further
+  subject, modal, qualifier, history and mixed-colour forms stay clean
+  (for example "Der Rahmen ist nicht einmal gelb."); pending removal
+  (yet/still/likely/unlikely/going/about/due/bound to be removed, to be
+  removed, German zu entfernen/entfernt werden) and positive participle or
+  German modal colour claims are flagged; multi-part hyphenated mixed colours
+  such as "grünlich-gelb" count) and totals
   against `Content/Data` in every current doc except release notes, evidence
   and the listed dated historical working snapshots. Tests:
   `Tools/test_release_docs.py`, `Tools/test_doc_facts.py`.
