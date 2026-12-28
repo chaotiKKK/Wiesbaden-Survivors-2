@@ -1,6 +1,6 @@
 # Plan: Folgeaufgaben für das nächste Release
 
-Stand: 27. Dezember 2026, nach Release 1.1.74. Release 1.1.74 ist veröffentlicht; die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft.
+Stand: 28. Dezember 2026, nach Release 1.1.75. Release 1.1.75 ist veröffentlicht; die zwei menschlichen Testrunden sind offen. Die Werkzeug-Aufgaben sind umgesetzt und geprüft; die offline prüfbaren Teile der Telefonrunde sind in `Docs/evidence/phone-offline-1.1.75/INDEX.md` belegt.
 
 **Werkzeugstand für die Testrunden:**
 - Telefon-Test in einem Schritt: `python Tools/run_phone_test_round.py` legt
@@ -15,7 +15,7 @@ Skript `PHONE_TEST_ROUND_BLOCKED`. Vorlage: `Docs/Pruefliste-Telefon-LAN-Test.md
 abwarten → Doku-Schritt nach der Veröffentlichung prüfen → Endkontrolle);
 `--dry-run` und `--verify-only` sind möglich, letzteres auch über den Workflow
 `Release nachprüfen` (`workflow_dispatch`).
-- Release-Doku und Paket-Prüfsumme: `Docs/Release/v1.1.74/manifest.json` ist die
+- Release-Doku und Paket-Prüfsumme: `Docs/Release/v1.1.75/manifest.json` ist die
 zentrale Wertquelle für `Tools/release_docs.py --sync/--check-docs`;
 `Tools/check_doc_facts.py` prüft Farbaussagen und Zahlen der aktuellen
 Designdokumente; `Tools/package_android.py` trennt Laufzeit- und
@@ -27,8 +27,8 @@ Werkzeug-Drift ohne Paket-Neubau.
 **Ziel:** Prüfen, was ein Mensch nur mit dem Telefon sehen oder hören kann.
 
 **Vorbereitung:**
-- Die Android-Datei (APK) von Release 1.1.74 auf das Telefon installieren.
-- Prüfen, dass der Titel `Version 1.1.74` zeigt.
+- Die Android-Datei (APK) von Release 1.1.75 auf das Telefon installieren.
+- Prüfen, dass der Titel `Version 1.1.75` zeigt.
 - Telefon laden, WLAN an, Ton an. Andere Apps schließen.
 
 **Schritte und Prüfpunkte:**
@@ -52,14 +52,19 @@ Werkzeug-Drift ohne Paket-Neubau.
 **Umgesetzt im Repository:** `Tools/run_phone_test_round.py` (Ein-Schritt-Ablauf
 mit Installationscheck, Kaltstart, Datensammlung, `diagnosebericht.md`,
 `report.json`) und die Vorlage `Docs/Pruefliste-Telefon-LAN-Test.md`. Die
-Durchführung der Runde bleibt beim Nutzer.
+offline prüfbaren Teile sind für 1.1.75 vorbereitet: Musik- und SFX-Pegel
+(`WS2.Audio.Binka40Probe`, `Tools/measure_binka_levels.py`),
+Ergebnisbildschirm-Screenshots und der Zwei-Prozess-Beleg für den
+Empfänger-Flash der Schelle, dokumentiert in
+`Docs/evidence/phone-offline-1.1.75/INDEX.md`. Die Durchführung der Runde am
+Telefon bleibt beim Nutzer.
 
 ## 2. LAN-Test mit zwei echten Geräten
 
 **Ziel:** Prüfen, dass zwei Telefone oder PCs im selben Netzwerk (LAN) zusammen spielen können.
 
 **Vorbereitung:**
-- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.74.
+- Zwei Geräte im selben WLAN oder Kabelnetz. Beide mit Version 1.1.75.
 - Auf dem Host: Firewall-Regel wie im `Docs/LAN_VALIDATION_RUNBOOK.md` (Abschnitt 1).
 - IP-Adresse des Hosts notieren (z. B. aus den Netzwerkeinstellungen).
 - Beide Geräte laden; Bildschirm bleibt an.
@@ -98,14 +103,16 @@ Geräten bleibt beim Nutzer.
   `self-hosted, windows, x64, unreal-5.9`. Die Vorprüfung
   `Tools/check_release_workflow.py` prüft den Standard, und
   `Tools/test_release_runner_fallback.py` testet das Lesen der Labels.
-- `Docs/Runner-Ersatz.md` beschreibt das Einrichten und Umstellen in kurzen
-  Schritten, auch den lokalen Weg ohne Runner.
+- `Docs/Runner-Ersatz.md` beschreibt das Einrichten, die Auswahl über gleiche
+  oder eigene Labels, die Wiederholung eines übersprungenen Workflow-Laufs und
+  den lokalen Weg ohne Runner.
 
 **Noch offen (nur der Nutzer):**
 - Einen zweiten Windows-Rechner mit UE 5.9 als Runner registrieren und dort
   den Probelauf `python Tools/release_all.py --version <Version> --ue-root
   <Pfad> --stop-after-sim` machen.
-- Dann `RELEASE_RUNNER_LABELS` auf die Labels dieses Runners setzen.
+- Dann die Labels dieses Runners prüfen und `RELEASE_RUNNER_LABELS` setzen
+  oder löschen; danach den Tag pushen oder den Workflow-Lauf wiederholen.
 
 ## Reihenfolge
 
@@ -117,4 +124,4 @@ Geräten bleibt beim Nutzer.
 
 - Termin für die Telefon-Testrunde festlegen.
 - Zwei Geräte für den LAN-Test bereitstellen.
-- Ersatz-Runner registrieren und `RELEASE_RUNNER_LABELS` setzen.
+- Ersatz-Runner registrieren und die Labels prüfen sowie `RELEASE_RUNNER_LABELS` setzen oder löschen.

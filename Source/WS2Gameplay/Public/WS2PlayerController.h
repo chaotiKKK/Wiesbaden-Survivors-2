@@ -112,10 +112,10 @@ public:
 	void SkipFirstSteps();
 	void RequestShopSlap();
 
-	UFUNCTION(Server, Unreliable)
+	UFUNCTION(Server, Reliable)
 	void ServerRequestShopSlap();
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientPlayShopSlap();
 
 	UFUNCTION(Client, Reliable)

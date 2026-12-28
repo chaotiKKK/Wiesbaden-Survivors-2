@@ -1,3 +1,60 @@
+## Release 1.1.75 (28. Dezember 2026)
+
+1.1.75 ist ein Wartungsupdate: Spiel, Balance und Darstellung bleiben wie in
+1.1.74; die Shop-Schelle im LAN kommt jetzt zuverlässig beim Gegenüber an
+(Flash und Ton). Version `1.1.75`, Android-Versionscode `92`; Details in
+`Docs/Release-1.1.75.md` und `Docs/Release/v1.1.75/NOTIZEN.md`.
+
+- **Shop-Schelle im LAN:** `ServerRequestShopSlap` und `ClientPlayShopSlap`
+  sind jetzt zuverlässig (Reliable) statt unzuverlässig; der Empfänger-Flash
+  und der Treffer-Ton gingen im Zwei-Prozess-Beleg vorher in rund der Hälfte
+  der Läufe verloren. Der Proof `WS2ShopIndependentNetProof` vergibt zwei
+  echte Stufenaufstiege statt fester 20 XP und hält beide Prüf-Figuren für
+  Welle 1 unverwundbar.
+- **Release-Werkzeuge:** `Tools/release_finalize.py` wiederholt leere oder
+  fehlerhafte Preflight-Job-Abfragen kurz und begrenzt (6 Versuche, 5 s
+  Abstand) und bricht bei dauerhaften HTTP-Fehlern (401/403/404) sofort ab;
+  Tests in `Tools/test_release_finalize.py`. `Docs/Runner-Ersatz.md` ist neu
+  gegliedert (Einrichten, Labels, Wiederholung, lokaler Weg) und wird durch
+  `Tools/test_release_runner_fallback.py` gesichert.
+- **Offline-Vorprüfung der Telefonrunde:** Der Editor-Test
+  `WS2.Audio.Binka40Probe` decodiert die drei Musik-Titel und misst Spitzen,
+  RMS und integrierte Lautheit (ITU-R BS.1770-4) sowie repräsentative
+  SFX-Clips; `Tools/measure_binka_levels.py` rechnet die Ausgabepegel mit den
+  Musik- und Mixer-Konstanten und das Verhältnis Musik zu SFX. Die Belege für
+  Ergebnisbildschirm-Scrollen (Screenshots) und den Empfänger-Flash der Schelle
+  (Zwei-Prozess-Automation, `SHOP SLAP accepted by recipient`) stehen unter
+  `Docs/evidence/phone-offline-1.1.75/INDEX.md`. Der Rundenordner wurde mit
+  `python Tools/run_phone_test_round.py --prepare-only` angelegt.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.75
+  --ue-root D:/Epic-Unreal/UE_5.9 --stop-after-sim` → `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.75_local.log`); Veröffentlichung über `python
+  Tools/release_finalize.py --version 1.1.75` (ruft `release_all.py --version
+  1.1.75 --skip-build --skip-package --skip-sim` auf) → `RELEASE_ALL_OK v1.1.75
+  verified and public (9 assets)` (`Build/release_all_1.1.75_publish.log`).
+- **Werte aus dem Build-Manifest:** `Docs/Release/v1.1.75/manifest.json` ist
+  die einzige Quelle für Größen, Hashes und Prüfwerte; `python
+  Tools/release_docs.py --sync --version 1.1.75` setzt den folgenden Block in
+  die Dokumente ein.
+
+<!-- RELEASE_VALUES:BEGIN -->
+- Windows-ZIP: 428.586.185 Bytes, SHA-256 `4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26`
+- Android-APK: 233.916.991 Bytes, SHA-256 `e19bf6a546f4a0a8aab8d267696c6c746f3b6110ff407425215eefe57cf8273a`
+- Delta 1.1.74 → 1.1.75: 428.452.461 Bytes, SHA-256 `7b9a5ad622a42382e73b0584b29854bf8b28d18a1b0fc2681f85be5c0f1e360c`
+- Debug-Symbole: 77.970.929 Bytes, SHA-256 `6dadff1378756972395a618e31869f819da59f2c5dd68b1cbbbc5375f1d9a2e8`
+- Engine-Extras: 21.828.119 Bytes, SHA-256 `8b286804fd39d0b5ae7e40457d9ec3800e49d9bf1c8f53c28b6b95425ee1e0d8`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `e8268acb68edf586c931b902847edeac596331cd89cbd5cae6e7b246e7fe90de`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `4b2078697c0ae3ddf6037e9810003ac4779a476a666ccd4292d3de571a98fcbe`
+- Update-Simulation: 533.523.222 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 233.916.991 Bytes, Luft 51.083.009 Bytes, Python-Tests 468 OK (1 Skip), Delta 18 geändert / 0 entfernt
+- Version 1.1.75 · Android-Versionscode 92 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+
+| Artefakt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.75-Windows-x64.zip` | 428.586.185 | `4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26` |
+| `WiesbadenSurvivors2-1.1.75-Android-arm64.apk` | 233.916.991 | `e19bf6a546f4a0a8aab8d267696c6c746f3b6110ff407425215eefe57cf8273a` |
+<!-- RELEASE_VALUES:END -->
+
 ## Release 1.1.74 (27. Dezember 2026)
 
 1.1.74 ist ein Wartungsupdate: Spiel, Balance und Bedienung bleiben wie in
@@ -86,23 +143,7 @@ Die vier priorisierten Werkzeug-Punkte sind in 1.1.74 veröffentlicht.
   Tools/release_docs.py --sync --version 1.1.74` setzt den folgenden Block in
   die Dokumente ein.
 
-<!-- RELEASE_VALUES:BEGIN -->
-- Windows-ZIP: 427.577.562 Bytes, SHA-256 `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106`
-- Android-APK: 232.961.011 Bytes, SHA-256 `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc`
-- Delta 1.1.73 → 1.1.74: 101.503.049 Bytes, SHA-256 `0d2e3282ed56c348f69b6ce4e0c89269ff57ae34be04fdb0a1e621422fdbf6cb`
-- Debug-Symbole: 76.685.417 Bytes, SHA-256 `3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449`
-- Engine-Extras: 21.828.121 Bytes, SHA-256 `8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46`
-- Äußere `.sha256`: 319 Bytes, SHA-256 `4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e`
-- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7d874be6a4d9ea2c9db24bc4a4521f704447ad4c609417ffae29f10917e61618`
-- Update-Simulation: 531.198.315 Bytes, 30 Einträge
-- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.961.011 Bytes, Luft 52.038.989 Bytes, Python-Tests 463 OK (1 Skip), Delta 6 geändert / 0 entfernt
-- Version 1.1.74 · Android-Versionscode 91 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
-
-| Artefakt | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.74-Windows-x64.zip` | 427.577.562 | `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106` |
-| `WiesbadenSurvivors2-1.1.74-Android-arm64.apk` | 232.961.011 | `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc` |
-<!-- RELEASE_VALUES:END -->
+Der aktuelle Werteblock steht im Abschnitt Release 1.1.75.
 
 ## Release 1.1.73 (26. Dezember 2026)
 

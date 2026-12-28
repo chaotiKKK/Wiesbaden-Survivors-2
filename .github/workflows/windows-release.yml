@@ -161,7 +161,7 @@ jobs:
           } else {
             Write-Host "No online self-hosted runner with labels $($labels -join ', '). Skipping Windows build job."
             "runner_available=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "### Windows release job`nNo online self-hosted runner with labels ``$($labels -join '`, `')``. This job is skipped cleanly and documented; the hosted preflight checks are green and the release was built/published locally." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            "### Windows release job`nNo online self-hosted runner with labels ``$($labels -join '`, `')``. This job is skipped cleanly and documented. Start a matching runner and re-run this workflow (Re-run all jobs), or publish locally with Tools/release_all.py. See Docs/Runner-Ersatz.md." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
 
   build:
@@ -173,9 +173,12 @@ jobs:
     # UE 5.9 is not available on GitHub-hosted runners. Register a Windows
     # runner with these labels and either set the repository variable UE_ROOT
     # or install UE 5.9 in a default location checked below.
-    # Primary runner labels are the default. If WS2-HP-UE59 is offline, set the
-    # repository variable RELEASE_RUNNER_LABELS to the labels of a second Windows
-    # runner with UE 5.9, as JSON, e.g. ["self-hosted","windows","x64","unreal-5.9"].
+    # Primary runner labels are the default. If WS2-HP-UE59 is offline, register
+    # a second Windows runner with UE 5.9: either with the same labels (picked
+    # automatically while online) or with a unique extra label such as
+    # "ws2-backup" and set RELEASE_RUNNER_LABELS to the full JSON list, e.g.
+    # ["self-hosted","windows","x64","unreal-5.9","ws2-backup"]. See
+    # Docs/Runner-Ersatz.md for selection, rerun and local fallback steps.
     runs-on: ${{ fromJSON(vars.RELEASE_RUNNER_LABELS || '["self-hosted","windows","x64","unreal-5.9"]') }}
     timeout-minutes: 240
     defaults:

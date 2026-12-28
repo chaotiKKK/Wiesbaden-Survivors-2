@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "version": "1.1.75",
+  "artifacts": {
+    "WiesbadenSurvivors2-1.1.75.zip": {
+      "bytes": 428586185,
+      "sha256": "4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26"
+    },
+    "WiesbadenSurvivors2-1.1.75-debug-symbols.zip": {
+      "bytes": 77970929,
+      "sha256": "6dadff1378756972395a618e31869f819da59f2c5dd68b1cbbbc5375f1d9a2e8"
+    },
+    "WiesbadenSurvivors2-1.1.75-engine-extras.zip": {
+      "bytes": 21828119,
+      "sha256": "8b286804fd39d0b5ae7e40457d9ec3800e49d9bf1c8f53c28b6b95425ee1e0d8"
+    },
+    "WiesbadenSurvivors2-1.1.75.sha256": {
+      "bytes": 319,
+      "sha256": "e8268acb68edf586c931b902847edeac596331cd89cbd5cae6e7b246e7fe90de"
+    },
+    "WiesbadenSurvivors2-1.1.75-Windows-x64.zip": {
+      "bytes": 428586185,
+      "sha256": "4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26"
+    },
+    "WiesbadenSurvivors2-1.1.75-Android-arm64.apk": {
+      "bytes": 233916991,
+      "sha256": "e19bf6a546f4a0a8aab8d267696c6c746f3b6110ff407425215eefe57cf8273a"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 220,
+      "sha256": "4b2078697c0ae3ddf6037e9810003ac4779a476a666ccd4292d3de571a98fcbe"
+    },
+    "WiesbadenSurvivors2-1.1.74-to-1.1.75-Windows-x64-delta.zip": {
+      "bytes": 428452461,
+      "sha256": "7b9a5ad622a42382e73b0584b29854bf8b28d18a1b0fc2681f85be5c0f1e360c"
+    }
+  },
+  "checks": {
+    "store_version": "92",
+    "package": "de.wiesbadensurvivors.ws2",
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "abi": "arm64-v8a",
+    "assets": 9,
+    "apk_bytes": 233916991,
+    "budget_bytes": 285000000,
+    "headroom_bytes": 51083009,
+    "python_tests_ok": 468,
+    "python_tests_skipped": 1,
+    "delta_from": "1.1.74",
+    "delta_changed": 18,
+    "delta_removed": 0,
+    "delta_bytes": 428452461,
+    "simulation_bytes": 533523222,
+    "simulation_entries": 30
+  }
+}

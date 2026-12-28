@@ -34,6 +34,9 @@ class FakeEnvironment:
         self.tag_local = options.get("tag_local")
         self.tag_remote = options.get("tag_remote")
         self.docs_skip_first = options.get("docs_skip_first", True)
+        self.jobs_first_reply = options.get("jobs_first_reply")
+        self.jobs_always_empty = options.get("jobs_always_empty", False)
+        self.jobs_http_status = options.get("jobs_http_status")
         self.windows_fail = options.get("windows_fail", False)
         self.python_fail = options.get("python_fail", False)
         self.publish_ok = options.get("publish_ok", True)
@@ -263,6 +266,12 @@ class FakeEnvironment:
         if endpoint.endswith("/actions/runs/501/jobs?per_page=100"):
             if self.rerun_requested:
                 self.jobs_polls_after_rerun += 1
+                if self.jobs_http_status is not None:
+                    return 1, "", f"HTTP {self.jobs_http_status}: simulated error"
+                if self.jobs_always_empty:
+                    return 0, json.dumps({"total_count": 0, "jobs": []}), ""
+                if self.jobs_polls_after_rerun == 1 and self.jobs_first_reply is not None:
+                    return 0, json.dumps(self.jobs_first_reply), ""
                 if self.jobs_polls_after_rerun == 1:
                     return 0, json.dumps({"jobs": [{
                         "id": 9001, "name": "Hosted preflight (tests, version, docs, workflow)",
@@ -345,6 +354,55 @@ class FinalizeTests(unittest.TestCase):
         publish_command = env.calls[publish_index]
         for flag in ("--version", VERSION, "--skip-build", "--skip-package", "--skip-sim"):
             self.assertIn(flag, publish_command)
+
+    def test_preflight_rerun_retries_empty_job_list_once(self):
+        env = FakeEnvironment(docs_skip_first=True,
+                              jobs_first_reply={"total_count": 0, "jobs": []})
+        code, report = self.run_finalize(env)
+        self.assertEqual(code, 0, self.output.getvalue())
+        self.assertEqual(report["verdict"], finalize.VERDICT_OK)
+        self.assertTrue(report["ci"]["preflight_rerun"])
+        self.assertEqual(report["ci"]["docs_step"], "success")
+        self.assertEqual(env.jobs_polls_after_rerun, 2)
+        self.assertIn(finalize.PREFLIGHT_JOB_RETRY_DELAY, env.sleeps)
+        text = self.output.getvalue()
+        self.assertIn("WAIT preflight: run 501 has 0 hosted preflight jobs", text)
+        self.assertIn("retrying in", text)
+        self.assertIn("PASS ci-docs:", text)
+
+    def test_preflight_rerun_retries_malformed_job_list(self):
+        env = FakeEnvironment(docs_skip_first=True,
+                              jobs_first_reply={"jobs": "not-a-list"})
+        code, report = self.run_finalize(env)
+        self.assertEqual(code, 0, self.output.getvalue())
+        self.assertEqual(report["verdict"], finalize.VERDICT_OK)
+        self.assertEqual(env.jobs_polls_after_rerun, 2)
+        self.assertIn("returned no jobs list", self.output.getvalue())
+
+    def test_preflight_rerun_permanent_http_error_fails_fast_without_retry(self):
+        env = FakeEnvironment(verify_only=True, tag_remote=HEAD, docs_skip_first=True,
+                              assets_uploaded=True, jobs_http_status=404)
+        code, report = self.run_finalize(env, verify_only=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["verdict"], finalize.VERDICT_FAILED)
+        self.assertEqual(env.jobs_polls_after_rerun, 1)
+        self.assertIn("HTTP 404", report["error"])
+        self.assertIn("not retried", report["error"])
+        self.assertNotIn("WAIT preflight:", self.output.getvalue())
+
+    def test_preflight_rerun_empty_job_list_stops_after_bounded_attempts(self):
+        env = FakeEnvironment(verify_only=True, tag_remote=HEAD, docs_skip_first=True,
+                              assets_uploaded=True, jobs_always_empty=True)
+        code, report = self.run_finalize(env, verify_only=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["verdict"], finalize.VERDICT_FAILED)
+        self.assertEqual(env.jobs_polls_after_rerun, finalize.PREFLIGHT_JOB_MAX_ATTEMPTS)
+        error = report["error"]
+        self.assertIn("has 0 hosted preflight jobs, expected exactly one", error)
+        self.assertIn(f"after {finalize.PREFLIGHT_JOB_MAX_ATTEMPTS} attempts", error)
+        self.assertIn("--verify-only", error)
+        self.assertEqual(self.output.getvalue().count("WAIT preflight:"),
+                         finalize.PREFLIGHT_JOB_MAX_ATTEMPTS - 1)
 
     def test_preflight_docs_step_success_does_not_rerun(self):
         env = FakeEnvironment(docs_skip_first=False)

@@ -53,22 +53,26 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current build: **1.1.74** (`StoreVersion=91`, Android version code 91), built
-locally on 27 December 2026 and published as public latest (tag `v1.1.74`).
-1.1.74 is a maintenance release: game, balance and controls are unchanged
-from 1.1.73. It adds the one-step release finalizer (`Tools/release_finalize.py`)
-with hosted verify-only workflow, manifest-based release docs
-(`Tools/release_docs.py`, `Docs/Release/v1.1.74/manifest.json`), the design
-document fact checker (`Tools/check_doc_facts.py` with
-`Config/WS2DocFactsPolicy.json`), the phone/LAN test round package
-(`Tools/run_phone_test_round.py`, `Docs/Pruefliste-Telefon-LAN-Test.md`) and
-the split Android fingerprint schema 2 (`code_sha256`/`support_sha256`).
-Local release build (`Tools/release_all.py --version 1.1.74 --ue-root
+Current build: **1.1.75** (`StoreVersion=92`, Android version code 92), built
+locally on 28 December 2026 and published as public latest (tag `v1.1.75`).
+1.1.75 is a maintenance release: game, balance and controls are unchanged
+from 1.1.74. It hardens the preflight retry in `Tools/release_finalize.py`
+(short bounded retries for empty or failed job lists, immediate exit on
+permanent HTTP 401/403/404), restructures `Docs/Runner-Ersatz.md` with guard
+tests (`Tools/test_release_runner_fallback.py`, `Tools/test_release_finalize.py`),
+and completes the offline phone-round preparation: the editor probe
+`WS2.Audio.Binka40Probe` with `Tools/measure_binka_levels.py` measures the
+three music tracks and representative SFX, and
+`Docs/evidence/phone-offline-1.1.75/INDEX.md` documents the result-screen
+scroll screenshots plus the two-process shop-slap recipient proof
+(`SHOP SLAP accepted by recipient`). The phone round folder is prepared with
+`Tools/run_phone_test_round.py --prepare-only`.
+Local release build (`Tools/release_all.py --version 1.1.75 --ue-root
 D:/Epic-Unreal/UE_5.9 --stop-after-sim`) is recorded in
-`Build/release_all_1.1.74_local.log`; publication from the prepared `Dist`
-packages is recorded in `Build/release_all_1.1.74_publish.log`. Local `Dist`
-holds the final 1.1.74 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.74. See `Docs/Release/v1.1.74/NOTIZEN.md` and `Docs/Release-1.1.74.md`
+`Build/release_all_1.1.75_local.log`; publication from the prepared `Dist`
+packages is recorded in `Build/release_all_1.1.75_publish.log`. Local `Dist`
+holds the final 1.1.75 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.75. See `Docs/Release/v1.1.75/NOTIZEN.md` and `Docs/Release-1.1.75.md`
 for changes, sizes and SHA-256 values. The manual human test round (phone test
 round and the two-device LAN test, see `Docs/Plan-Naechstes-Release.md`) is
 the user's remaining step. Runner `WS2-HP-UE59` is offline; set
@@ -78,7 +82,13 @@ sync, docs artifact gate and workflow preflight, then skips the Windows `build`
 job cleanly and documents it when no matching self-hosted runner is online;
 the `Python-Tests` workflow also runs on tags `v*`.
 
-Previous release: **1.1.73** (`StoreVersion=90`, Android version code 90, tag
+Previous release: **1.1.74** (`StoreVersion=91`, Android version code 91, tag
+`v1.1.74`, published as public latest): maintenance release for release
+tooling, manifest-based release docs, design-doc fact checks, phone/LAN test
+round package and split Android fingerprint schema 2; see
+`Docs/Release/v1.1.74/NOTIZEN.md`.
+
+Earlier release: **1.1.73** (`StoreVersion=90`, Android version code 90, tag
 `v1.1.73`, published as public latest): moved every ground and target marker
 colour into the shared `WS2GroundMarkers` palette, recoloured warm literals and
 tightened the arena accents and docs; see `Docs/Release/v1.1.73/NOTIZEN.md`.
@@ -331,10 +341,10 @@ python -m unittest Tools.test_lan_session -v        # real LAN session, host res
 python Tools/check_release_workflow.py              # release-workflow preflight, prints RELEASE_WORKFLOW_PREFLIGHT_OK
 python Tools/package_windows_release.py --verify    # staged manifest + all archive manifests/hashes + outer .sha256
 python Tools/package_windows_release.py --check-docs  # DIST_ARTIFACTS block + inline Dist hash claims vs real Dist
-python Tools/release_docs.py --check-docs --version 1.1.74  # build manifest + generated blocks + release notes
+python Tools/release_docs.py --check-docs --version 1.1.75  # build manifest + generated blocks + release notes
 python Tools/check_doc_facts.py                     # current design docs: colour claims and data totals
-python Tools/check_android_release.py --version 1.1.74  # APK receipt/fingerprint; tooling drift is reported separately
-python Tools/release_finalize.py --version 1.1.74 --dry-run  # plan notes -> tag -> publish -> CI -> docs step -> verify
+python Tools/check_android_release.py --version 1.1.75  # APK receipt/fingerprint; tooling drift is reported separately
+python Tools/release_finalize.py --version 1.1.75 --dry-run  # plan notes -> tag -> publish -> CI -> docs step -> verify
 python Tools/run_phone_test_round.py --prepare-only  # phone test session folder with PRUEFLISTE.md
 python -m unittest Tools.test_package_fingerprint Tools.test_release_docs Tools.test_doc_facts Tools.test_phone_test_round Tools.test_release_finalize
 git diff --check                                    # whitespace
@@ -348,6 +358,20 @@ and then runs `package_windows_release.py --check-docs`, `release_docs.py
 --check-docs` and `check_doc_facts.py` against the real tree, so a stale hash,
 byte size, colour claim or data total fails the preflight. The packager must
 have run before the preflight.
+
+Offline phone-round preparation added for 1.1.75 (no phone or second device required):
+- `WS2.Audio.Binka40Probe` (editor automation test) decodes the imported PCM of the three
+  recorded music tracks and computes sample peak, RMS and integrated loudness
+  (ITU-R BS.1770-4) plus levels of representative procedural SFX.
+  `Tools/measure_binka_levels.py` combines the probe log with the music and mixer
+  constants into the music-to-SFX ratio (JSON and Markdown tables).
+- `Docs/evidence/phone-offline-1.1.75/INDEX.md` records the probe log and measurement
+  output, the result-screen scroll screenshots (death HUD touch 135 %, multi-source)
+  and the two-process shop-slap proof (`SHOP SLAP accepted by recipient`) for the
+  recipient flash.
+- The phone round folder is prepared with `python Tools/run_phone_test_round.py
+  --prepare-only` (under `Build/`); the human phone test round and the two-device LAN
+  test remain open.
 
 Release tooling added for 1.1.74 (all run in both CI gates and the preflight):
 - `Tools/package_android.py` writes fingerprint schema 2: `code_sha256` covers
@@ -648,8 +672,8 @@ Generating an asset:
   an old release.
 
 Sizes, hashes and check values come from the build manifest
-`Docs/Release/v1.1.74/manifest.json`; `python Tools/release_docs.py --sync
---version 1.1.74` renders both generated blocks and `--check-docs` verifies
+`Docs/Release/v1.1.75/manifest.json`; `python Tools/release_docs.py --sync
+--version 1.1.75` renders both generated blocks and `--check-docs` verifies
 them together with the release notes. `python Tools/check_doc_facts.py` checks
 all current docs for wrong colour claims (exemptions are scoped to the clause)
 and wrong totals against `Content/Data`; historical release notes
@@ -658,29 +682,29 @@ and wrong totals against `Content/Data`; historical release notes
 listed in the policy are excluded.
 
 <!-- RELEASE_VALUES:BEGIN -->
-- Windows-ZIP: 427.577.562 Bytes, SHA-256 `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106`
-- Android-APK: 232.961.011 Bytes, SHA-256 `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc`
-- Delta 1.1.73 → 1.1.74: 101.503.049 Bytes, SHA-256 `0d2e3282ed56c348f69b6ce4e0c89269ff57ae34be04fdb0a1e621422fdbf6cb`
-- Debug-Symbole: 76.685.417 Bytes, SHA-256 `3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449`
-- Engine-Extras: 21.828.121 Bytes, SHA-256 `8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46`
-- Äußere `.sha256`: 319 Bytes, SHA-256 `4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e`
-- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `7d874be6a4d9ea2c9db24bc4a4521f704447ad4c609417ffae29f10917e61618`
-- Update-Simulation: 531.198.315 Bytes, 30 Einträge
-- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 232.961.011 Bytes, Luft 52.038.989 Bytes, Python-Tests 463 OK (1 Skip), Delta 6 geändert / 0 entfernt
-- Version 1.1.74 · Android-Versionscode 91 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
+- Windows-ZIP: 428.586.185 Bytes, SHA-256 `4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26`
+- Android-APK: 233.916.991 Bytes, SHA-256 `e19bf6a546f4a0a8aab8d267696c6c746f3b6110ff407425215eefe57cf8273a`
+- Delta 1.1.74 → 1.1.75: 428.452.461 Bytes, SHA-256 `7b9a5ad622a42382e73b0584b29854bf8b28d18a1b0fc2681f85be5c0f1e360c`
+- Debug-Symbole: 77.970.929 Bytes, SHA-256 `6dadff1378756972395a618e31869f819da59f2c5dd68b1cbbbc5375f1d9a2e8`
+- Engine-Extras: 21.828.119 Bytes, SHA-256 `8b286804fd39d0b5ae7e40457d9ec3800e49d9bf1c8f53c28b6b95425ee1e0d8`
+- Äußere `.sha256`: 319 Bytes, SHA-256 `e8268acb68edf586c931b902847edeac596331cd89cbd5cae6e7b246e7fe90de`
+- `SHA256SUMS.txt`: 220 Bytes, SHA-256 `4b2078697c0ae3ddf6037e9810003ac4779a476a666ccd4292d3de571a98fcbe`
+- Update-Simulation: 533.523.222 Bytes, 30 Einträge
+- Prüfwerte: Download-Budget 285.000.000 Bytes, APK 233.916.991 Bytes, Luft 51.083.009 Bytes, Python-Tests 468 OK (1 Skip), Delta 18 geändert / 0 entfernt
+- Version 1.1.75 · Android-Versionscode 92 · Paket `de.wiesbadensurvivors.ws2` · minSdk 26 · targetSdk 36 · `arm64-v8a`
 
 | Artefakt | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.74-Windows-x64.zip` | 427.577.562 | `0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106` |
-| `WiesbadenSurvivors2-1.1.74-Android-arm64.apk` | 232.961.011 | `6549f13256b6d49d638aed16f6179ff6228280ee89534482577a057c3543e9bc` |
+| `WiesbadenSurvivors2-1.1.75-Windows-x64.zip` | 428.586.185 | `4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26` |
+| `WiesbadenSurvivors2-1.1.75-Android-arm64.apk` | 233.916.991 | `e19bf6a546f4a0a8aab8d267696c6c746f3b6110ff407425215eefe57cf8273a` |
 <!-- RELEASE_VALUES:END -->
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-0dbf87fb7bc439870c8e39fe50b189b328ed5fd1829e332fde28a209e3c44106   427577562  WiesbadenSurvivors2-1.1.74.zip
-3187bb3e5d23ef9ea702c88c249721688873f63979ea2b15cf3709831281f449    76685417  WiesbadenSurvivors2-1.1.74-debug-symbols.zip
-8f867a2effd6224d041ddec1332722a6b4ec8d0bf1328917e8f34e32578cdf46    21828121  WiesbadenSurvivors2-1.1.74-engine-extras.zip
-4679b54039497161252bf5cb82950c1e86270d64fbacff65a0511beaeb07af2e         319  WiesbadenSurvivors2-1.1.74.sha256
+4cbf3fcdcffba4e037193e7ba4fa639a5e54cefd6c1f97fcae649975c91f5b26   428586185  WiesbadenSurvivors2-1.1.75.zip
+6dadff1378756972395a618e31869f819da59f2c5dd68b1cbbbc5375f1d9a2e8    77970929  WiesbadenSurvivors2-1.1.75-debug-symbols.zip
+8b286804fd39d0b5ae7e40457d9ec3800e49d9bf1c8f53c28b6b95425ee1e0d8    21828119  WiesbadenSurvivors2-1.1.75-engine-extras.zip
+e8268acb68edf586c931b902847edeac596331cd89cbd5cae6e7b246e7fe90de         319  WiesbadenSurvivors2-1.1.75.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

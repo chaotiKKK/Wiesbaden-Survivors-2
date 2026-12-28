@@ -70,8 +70,18 @@ class RunnerLabelTests(unittest.TestCase):
         for needle in ("Tools.test_marker_palette", "Tools/bump_release.py --check",
                        "Tools/package_windows_release.py --check-docs",
                        "Tools/check_release_workflow.py", "/actions/runners",
-                       "runner_available=false", "GITHUB_STEP_SUMMARY"):
+                       "RELEASE_RUNNER_LABELS", "runner_available=false",
+                       "GITHUB_STEP_SUMMARY", "Docs/Runner-Ersatz.md"):
             self.assertIn(needle, commands)
+
+    def test_shipped_runner_guide_documents_selection_and_local_rescue(self):
+        guide = (ROOT / "Docs" / "Runner-Ersatz.md").read_text(encoding="utf-8")
+        for needle in ("RELEASE_RUNNER_LABELS", "ws2-backup", "config.cmd",
+                       "run.cmd", "git tag -a", "gh variable set",
+                       "gh variable delete", "gh run rerun", "--stop-after-sim",
+                       "Tools/release_finalize.py", "--verify-only",
+                       "Tools/release_all.py", "lokal"):
+            self.assertIn(needle, guide)
 
     def test_python_tests_workflow_also_runs_for_tags(self):
         import yaml

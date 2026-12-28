@@ -1,0 +1,45 @@
+{
+  "pass": true,
+  "runtime": "editor",
+  "executable": "D:\\Epic-Unreal\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe",
+  "port": 27777,
+  "limits": [
+    "Same machine, loopback and null renderer; no real WLAN or visual acceptance."
+  ],
+  "checks": {
+    "host_ordered": true,
+    "client_ordered": true,
+    "no_failure_marker": true
+  },
+  "shop": {
+    "pass": true,
+    "checks": {
+      "host_two_levels_and_merchant": true,
+      "guest_two_levels_and_merchant": true,
+      "both_purchases_preserve_peer_material": true,
+      "no_shop_failure_marker": true,
+      "guest_received_slap": true
+    },
+    "first_buyer": "host",
+    "wallets": {
+      "host": {
+        "buyer_before": 65,
+        "buyer_after": 47,
+        "cost": 18,
+        "peer_before": 65,
+        "peer_after": 65
+      },
+      "guest": {
+        "buyer_before": 65,
+        "buyer_after": 45,
+        "cost": 20,
+        "peer_before": 47,
+        "peer_after": 47
+      }
+    }
+  },
+  "pids": {
+    "host": 33248,
+    "client": 30704
+  }
+}

@@ -14,7 +14,8 @@ One command performs the complete repository-side release sequence:
    ``python-tests.yml`` at the tag commit,
 5. check the hosted preflight step "Check documented artifacts" after the
    release exists; if it was skipped on the first run, rerun only the preflight
-   job through the Actions API and wait again,
+   job through the Actions API and wait again (transient empty or malformed job
+   listings during the restart are retried a bounded number of times),
 6. verify the final state: remote tag at HEAD, release public, stable and
    latest, 9 uploaded assets matching the build manifest, release body equal to
    ``NOTIZEN.md``.
@@ -55,6 +56,9 @@ VERDICT_OK = "RELEASE_FINALIZE_OK"
 VERDICT_DRY_RUN = "RELEASE_FINALIZE_DRY_RUN"
 VERDICT_FAILED = "RELEASE_FINALIZE_FAILED"
 RELEASE_ASSET_COUNT = 9
+PREFLIGHT_JOB_MAX_ATTEMPTS = 6
+PREFLIGHT_JOB_RETRY_DELAY = 5.0
+PERMANENT_HTTP_ERROR = re.compile(r"(?:HTTP\s+|status\s+)(401|403|404)\b", re.IGNORECASE)
 
 
 class FinalizeError(RuntimeError):
@@ -300,19 +304,67 @@ def _wait_for_run(runner, repo: str, workflow: str, sha: str, *, deadline: float
         sleep(poll)
 
 
-def _preflight_job(runner, repo: str, run_id, *, label: str = "preflight") -> dict:
+def _preflight_error_is_permanent(message: str) -> bool:
+    """Auth, not-found and missing-tool errors do not get better by waiting."""
+    return "(exit 127)" in message or PERMANENT_HTTP_ERROR.search(message) is not None
+
+
+def _preflight_job_once(runner, repo: str, run_id) -> tuple[dict | None, str | None]:
+    """Fetch one preflight job, or return a readable problem for a retry."""
     data = _gh_json(runner, repo, f"repos/{{repo}}/actions/runs/{run_id}/jobs?per_page=100")
     jobs = data.get("jobs") if isinstance(data, dict) else None
     if not isinstance(jobs, list):
-        raise FinalizeError(f"{label}: run {run_id} returned no jobs list")
+        return None, f"run {run_id} returned no jobs list"
     matches = [
         job for job in jobs
         if isinstance(job, dict) and "preflight" in str(job.get("name", "")).lower()
     ]
     if len(matches) != 1:
-        raise FinalizeError(f"{label}: run {run_id} has {len(matches)} hosted preflight jobs, "
-                            "expected exactly one")
-    return matches[0]
+        return None, (f"run {run_id} has {len(matches)} hosted preflight jobs, "
+                      "expected exactly one")
+    job = matches[0]
+    if not isinstance(job.get("id"), int) or isinstance(job.get("id"), bool):
+        return None, f"run {run_id} returned a preflight job without a numeric id"
+    if not isinstance(job.get("steps"), list):
+        return None, f"run {run_id} returned a preflight job without a steps list"
+    return job, None
+
+
+def _preflight_job(runner, repo: str, run_id, *, label: str = "preflight",
+                   sleep=time.sleep, echo=None) -> dict:
+    """Return the preflight job, retrying brief empty or malformed job listings.
+
+    GitHub can briefly return an empty or incomplete jobs list right after a
+    job rerun starts.  Retry a bounded number of times with a short pause; a
+    permanently wrong response fails with the last problem and the attempt
+    limit instead of hanging or reporting a misleading zero-job error.
+    """
+    last_problem = f"run {run_id} returned no usable jobs list"
+    for attempt in range(1, PREFLIGHT_JOB_MAX_ATTEMPTS + 1):
+        try:
+            job, problem = _preflight_job_once(runner, repo, run_id)
+        except FinalizeError as error:
+            problem = str(error)
+            if _preflight_error_is_permanent(problem):
+                raise FinalizeError(
+                    f"{label}: {problem} (permanent error; not retried; "
+                    "check token, permissions and run)"
+                ) from error
+            job = None
+        if job is not None:
+            return job
+        last_problem = problem or last_problem
+        if attempt < PREFLIGHT_JOB_MAX_ATTEMPTS:
+            if echo is not None:
+                echo(f"WAIT {label}: {last_problem}; retrying in "
+                     f"{PREFLIGHT_JOB_RETRY_DELAY:g}s "
+                     f"(attempt {attempt}/{PREFLIGHT_JOB_MAX_ATTEMPTS})")
+            sleep(PREFLIGHT_JOB_RETRY_DELAY)
+    raise FinalizeError(
+        f"{label}: {last_problem} (gave up after {PREFLIGHT_JOB_MAX_ATTEMPTS} attempts, "
+        f"{PREFLIGHT_JOB_RETRY_DELAY:g}s apart; check the run and rerun with "
+        "--verify-only later)"
+    )
 
 
 def _docs_step(job: dict, *, label: str) -> dict:
@@ -335,7 +387,7 @@ def _check_tag_ci_docs(runner, repo: str, run: dict, *, deadline: float, poll: f
     started), rerun only the hosted preflight job through the Actions API.
     """
     run_id = run.get("id")
-    job = _preflight_job(runner, repo, run_id)
+    job = _preflight_job(runner, repo, run_id, sleep=sleep, echo=echo)
     step = _docs_step(job, label=f"run {run_id}")
     conclusion = step.get("conclusion")
     if conclusion == "success":
@@ -350,7 +402,7 @@ def _check_tag_ci_docs(runner, repo: str, run: dict, *, deadline: float, poll: f
          "release existed")
     _gh_api(runner, repo, f"repos/{{repo}}/actions/jobs/{job_id}/rerun", method="POST")
     while True:
-        job = _preflight_job(runner, repo, run_id)
+        job = _preflight_job(runner, repo, run_id, sleep=sleep, echo=echo)
         attempt = int(job.get("run_attempt") or 1)
         if attempt > old_attempt and job.get("status") == "completed":
             break

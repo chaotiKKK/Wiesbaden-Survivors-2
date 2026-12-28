@@ -70,7 +70,17 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 	if (bHost && !Proof.bInjected)
 	{
 		if (!Mode || Mode->GetPlayerPawns().Num() != 2) return;
-		Mode->AddKill(20); // Enough for two distinct level-up decisions.
+		// Keep both proof pawns alive through wave 1: a downed guest is skipped by
+		// TryShopSlap and made the shop/slap proof depend on wave damage rolls.
+		for (AWS2PlayerPawn* Pawn : Mode->GetPlayerPawns())
+		{
+			if (IsValid(Pawn)) Pawn->bInvulnerable = true;
+		}
+		// Two distinct level-up decisions: the early curve costs 20 XP for level 2
+		// and 30 XP for level 3, so grant the current threshold twice instead of
+		// the stale fixed 20 XP.
+		Mode->AddKill(Mode->GetState().XpNext);
+		Mode->AddKill(Mode->GetState().XpNext);
 		Proof.bInjected = true;
 		Marker(TEXT("HOST_TWO_LEVELS_QUEUED"));
 		return;

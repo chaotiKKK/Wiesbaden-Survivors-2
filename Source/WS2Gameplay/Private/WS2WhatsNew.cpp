@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.75"),
+			{
+				TEXT("Wartungsupdate: Spiel, Balance und Darstellung wie 1.1.74. Die Shop-Schelle im LAN kommt jetzt zuverlässig an (Flash und Ton)."),
+				TEXT("Release-Werkzeuge: Der Abschluss wartet nach der Veröffentlichung auf den Preflight-Job, wiederholt leere oder fehlerhafte Abfragen kurz und bricht bei dauerhaften HTTP-Fehlern sofort mit klarer Meldung ab."),
+				TEXT("Ersatz-Runner und Prüfungen: Docs/Runner-Ersatz.md beschreibt Einrichtung, Labels und den lokalen Weg; neue Tests sichern Preflight-Wiederholung und Doku. Eine Offline-Vorprüfung misst Musik- und SFX-Pegel."),
+				TEXT("Android: Versionscode 92; das Update von 1.1.74 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.74"),
 			{
 				TEXT("Wartungsupdate: Spiel, Balance, Bedienung und Darstellung bleiben wie in 1.1.73."),
